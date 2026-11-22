@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, first, firstValueFrom, timeout } from 'rxjs';
+import { debounceTime, filter, first, firstValueFrom, timeout } from 'rxjs';
 import { desktop } from './desktop';
 import { Navigator } from './nav/navigator.service';
 import { Profile, ProfilesService } from './profiles.service';
@@ -63,10 +63,11 @@ export async function startOnConsole(injector:Injector):Promise<boolean> {
   injector.get(Location).replaceState(navigator.urlFor({ screen: 'core.home' }));
   console.info('[console] opened on the console\'s profile', profile.name);
   // started by a `playpex:` link (the console's Watch): that screen over Home,
-  // once Home is up
+  // once the start has settled (Home's own redirects run after the first
+  // navigation and would replace it)
   let intent = await bridge!.console!.intent?.().catch(() => null);
   if (intent) {
-    injector.get(Router).events.pipe(filter(e => e instanceof NavigationEnd), first())
+    injector.get(Router).events.pipe(filter(e => e instanceof NavigationEnd), debounceTime(600), first())
       .subscribe(() => open(injector, intent!));
   }
   return true;
