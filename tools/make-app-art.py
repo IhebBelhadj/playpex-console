@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The art of the console's own apps for the home (contents/art/<id>/):
-Media Manager (playpex-tv), Downloads and Files, each with its gold mark
+Media Manager (playpex-tv), Downloads, Files and Add a game, each with its gold mark
 (brand/<mark>.svg). Below, Media Manager's; the others' are the same with
 their mark and name.
 
@@ -26,6 +26,7 @@ APPS = [  # (art folder, mark, name)
     ("playpex-tv", "media-manager", "Media Manager"),
     ("playpex-downloads", "downloads", "Downloads"),
     ("playpex-files", "files", "Files"),
+    ("playpex-add-game", "add-game", "Add a game"),
 ]
 JOST = CONTENTS / "fonts/Jost.woff2"
 INK = (13, 13, 13)

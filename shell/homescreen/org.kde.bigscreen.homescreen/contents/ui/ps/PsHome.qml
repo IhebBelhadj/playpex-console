@@ -66,6 +66,8 @@ FocusScope {
     }
     signal closeRequested(string id)
     signal searchRequested()
+    // a game added on the console (playpex-custom-<slug>.desktop): its form
+    signal editGameRequested(string id)
     signal settingsRequested()
     // the profile on the console (its picture top right): A opens "Choose a profile"
     property string profileName: ""
@@ -963,6 +965,9 @@ FocusScope {
                                 if (closeButton.visible) {
                                     sounds.play(sounds.move);
                                     closeButton.forceActiveFocus();
+                                } else if (editButton.visible) {
+                                    sounds.play(sounds.move);
+                                    editButton.forceActiveFocus();
                                 } else {
                                     sounds.play(sounds.edge);
                                 }
@@ -983,6 +988,31 @@ FocusScope {
                             Keys.onLeftPressed: {
                                 sounds.play(sounds.move);
                                 openButton.forceActiveFocus();
+                            }
+                            Keys.onRightPressed: {
+                                if (editButton.visible) {
+                                    sounds.play(sounds.move);
+                                    editButton.forceActiveFocus();
+                                } else {
+                                    sounds.play(sounds.edge);
+                                }
+                            }
+                            onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
+                        }
+
+                        // a game added on the console: its name, program, art, options
+                        PsButton {
+                            id: editButton
+                            u: root.u
+                            visible: !!root.current && String(root.current.id).indexOf("playpex-custom-") === 0
+                            text: root.translate("Edit")
+                            onClicked: {
+                                sounds.play(sounds.select);
+                                root.editGameRequested(root.current.id);
+                            }
+                            Keys.onLeftPressed: {
+                                sounds.play(sounds.move);
+                                (closeButton.visible ? closeButton : openButton).forceActiveFocus();
                             }
                             Keys.onRightPressed: sounds.play(sounds.edge)
                             onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()

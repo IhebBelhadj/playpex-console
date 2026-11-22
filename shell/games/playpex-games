@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""playpex-games: the games added by hand on Playpex Console (Games › Add a
+game). Does for the home what QML can't: files, the network, processes.
+Every command prints one JSON value.
+
+    playpex-games compat                 the ways to run a program: native,
+                                         the Proton builds found, Wine
+    playpex-games guess <program>        the game's name, from its path
+    playpex-games search <words>         matches on the Steam store (no key):
+                                         [{appid, name, image}]
+    playpex-games add <b64 json>         adds one: {name, exe, compat,
+                                         options, appid?, art: {poster,
+                                         backdrop, logo, card}} (each a URL,
+                                         a file, or "" for Steam's / none)
+    playpex-games update <slug> <b64 json>   the same, for one already added
+    playpex-games show <slug>            its game.json
+    playpex-games remove <slug>          forgets it (the game's files stay)
+    playpex-games run <slug>             starts it (play-game --custom)
+
+Each game: ~/.local/share/playpex-console/games/<slug>/ (game.json and the
+art: poster.jpg square, card.jpg 16:9, backdrop.jpg 1920x620, logo.png), and
+~/.local/share/applications/playpex-custom-<slug>.desktop (Categories=Game,
+the poster as its icon: the home finds the art beside it).
+
+<b64 json>: base64 of the URI-encoded JSON (the home's Qt.btoa(encodeURIComponent(…))).
+"""
+import base64
+import glob
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+HOME = os.path.expanduser("~")
+DATA = os.path.join(HOME, ".local/share/playpex-console/games")
+APPS = os.path.join(HOME, ".local/share/applications")
+PREFIXES = os.path.join(HOME, ".local/share/proton-prefixes")
+WINE_PREFIXES = os.path.join(HOME, ".local/share/wine-prefixes")
+STEAM_CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps/%s/%s"
+UA = {"User-Agent": "playpex-console"}
+
+
+def out(value):
+    print(json.dumps(value))
+
+
+def fail(message):
+    out({"error": message})
+    sys.exit(1)
+
+
+def decode(arg):
+    return json.loads(urllib.parse.unquote(base64.b64decode(arg).decode("latin-1")))
+
+
+# ── compatibility layers ──────────────────────────────────────────────────────
+
+def compat():
+    found = [{"id": "native", "label": "Linux (run it as it is)"}]
+    seen = set()
+    roots = ["/opt/ge-proton", os.path.join(HOME, ".steam/root/compatibilitytools.d"),
+             os.path.join(HOME, ".local/share/Steam/compatibilitytools.d"), "/usr/share/steam/compatibilitytools.d"]
+    dirs = []
+    for r in roots:
+        dirs += sorted(glob.glob(os.path.join(r, "*")), reverse=True)
+    dirs += sorted(glob.glob(os.path.join(HOME, ".local/share/Steam/steamapps/common/Proton*")), reverse=True)
+    for d in dirs:
+        name = os.path.basename(d)
+        if os.path.isfile(os.path.join(d, "proton")) and name not in seen:
+            seen.add(name)
+            found.append({"id": "proton:" + d, "label": name.replace("-x86_64", "")})
+    if shutil.which("wine"):
+        found.append({"id": "wine", "label": "Wine (the system's)"})
+    return found
+
+
+# ── the game's name ───────────────────────────────────────────────────────────
+
+SKIP = {"bin", "bin32", "bin64", "binaries", "win64", "win32", "x64", "x86", "x86_64", "game", "games",
+        "release", "shipping", "retail", "client", "launcher", "app", "build", "exe", "windows", "windowsnoeditor",
+        "common", "steamapps", "data", "mnt", "home", "programs", "program files", "program files (x86)"}
+GENERIC = {"launcher", "game", "start", "play", "setup", "run", "main", "app", "client", "unins000", "gog"}
+
+
+def clean(text):
+    text = re.sub(r"\.(exe|sh|x86_64|x86|appimage|bat)$", "", text, flags=re.I)
+    text = re.sub(r"[\[(].*?[\])]", " ", text)
+    text = re.sub(r"(-|_)?(win64|win32|shipping|x64|dx11|dx12|vulkan)", " ", text, flags=re.I)
+    text = re.sub(r"\b(v?\d+(\.\d+){1,3}[a-z]?|build\s*\d+|gog|repack|fitgirl|dodi|portable|goty|multi\d*)\b", " ", text, flags=re.I)
+    text = re.sub(r"[._]+", " ", text)
+    text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text) if " " not in text.strip() else text
+    return re.sub(r"\s+", " ", text).strip(" -")
+
+
+def guess(path):
+    path = os.path.abspath(path)
+    stem = os.path.basename(path)
+    parts = path.split("/")
+    # an Unreal game: <Game>/<Project>/Binaries/Win64/<Project>-Win64-Shipping.exe;
+    # the program's name says it, else the folder above the project's
+    if "Binaries" in parts:
+        i = parts.index("Binaries")
+        named = clean(stem)
+        if named and named.lower() not in GENERIC:
+            return {"name": named, "others": [clean(parts[i - 2])] if i >= 2 else []}
+        if i >= 2:
+            return {"name": clean(parts[i - 2]), "others": []}
+    candidates = []
+    base = clean(stem)
+    if base and base.lower() not in GENERIC:
+        candidates.append(base)
+    d = os.path.dirname(path)
+    while d and d != "/":
+        name = os.path.basename(d)
+        if name.lower() not in SKIP:
+            candidates.append(clean(name))
+            break
+        d = os.path.dirname(d)
+    # the folder's name first: games ship as "<Game>/<Game>.exe" or "<Game>/bin/x.exe"
+    name = candidates[-1] if len(candidates) > 1 else (candidates[0] if candidates else stem)
+    return {"name": name, "others": [c for c in candidates if c != name]}
+
+
+# ── Steam: the matches, the art ───────────────────────────────────────────────
+
+def search(words):
+    url = "https://store.steampowered.com/api/storesearch/?" + urllib.parse.urlencode({"term": words, "l": "english", "cc": "US"})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=12) as r:
+            items = json.load(r).get("items", [])
+    except Exception as e:  # offline, Steam down
+        return {"error": "The Steam store didn't answer", "detail": str(e), "items": []}
+    # the search's own capsule: every app has one (not every one a header.jpg)
+    return {"items": [{"appid": i["id"], "name": i["name"], "image": i.get("tiny_image") or STEAM_CDN % (i["id"], "header.jpg")}
+                      for i in items if i.get("type") == "app"]}
+
+
+def fetch(source):
+    """the bytes of a URL or a file, or None"""
+    if not source:
+        return None
+    try:
+        if re.match(r"https?://", source):
+            with urllib.request.urlopen(urllib.request.Request(source, headers=UA), timeout=20) as r:
+                return r.read()
+        path = source[7:] if source.startswith("file://") else source
+        with open(path, "rb") as f:
+            return f.read()
+    except Exception:
+        return None
+
+
+def image(data):
+    from PIL import Image
+    return Image.open(io.BytesIO(data))
+
+
+def cover(im, w, h, top=0.5):
+    """crops to w:h (keeping `top` of the spare height above) and resizes"""
+    from PIL import Image
+    im = im.convert("RGB")
+    sw, sh = im.size
+    if sw / sh > w / h:
+        nw = int(sh * w / h)
+        im = im.crop(((sw - nw) // 2, 0, (sw - nw) // 2 + nw, sh))
+    else:
+        nh = int(sw * h / w)
+        y = int((sh - nh) * top)
+        im = im.crop((0, y, sw, y + nh))
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def make_art(folder, appid, art):
+    """poster, card, backdrop, logo from what was chosen, else Steam's"""
+    from PIL import Image
+    art = art or {}
+    steam = lambda f: STEAM_CDN % (appid, f) if appid else ""
+    made = {}
+
+    data = fetch(art.get("poster")) or fetch(steam("library_600x900_2x.jpg")) or fetch(steam("header.jpg"))
+    if data:
+        # square, from a tall cover: its upper part, where titles and faces are
+        cover(image(data), 512, 512, top=0.18).save(os.path.join(folder, "poster.jpg"), quality=92)
+        made["poster"] = True
+    hero = fetch(art.get("backdrop")) or fetch(steam("library_hero.jpg")) or fetch(steam("header.jpg"))
+    if hero:
+        cover(image(hero), 1920, 620).save(os.path.join(folder, "backdrop.jpg"), quality=90)
+        made["backdrop"] = True
+    card = fetch(art.get("card")) or hero
+    if card:
+        cover(image(card), 960, 540).save(os.path.join(folder, "card.jpg"), quality=92)
+        made["card"] = True
+    logo = fetch(art.get("logo")) or fetch(steam("logo.png"))
+    if logo:
+        im = image(logo).convert("RGBA")
+        im.thumbnail((1200, 400), Image.LANCZOS)
+        im.save(os.path.join(folder, "logo.png"))
+        made["logo"] = True
+    return made
+
+
+# ── adding, changing ──────────────────────────────────────────────────────────
+
+def slug_of(name):
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "game"
+    base, n = s, 2
+    while os.path.exists(os.path.join(DATA, s)):
+        s, n = "%s-%d" % (base, n), n + 1
+    return s
+
+
+def desktop(slug, game):
+    folder = os.path.join(DATA, slug)
+    icon = os.path.join(folder, "poster.jpg")
+    os.makedirs(APPS, exist_ok=True)
+    path = os.path.join(APPS, "playpex-custom-%s.desktop" % slug)
+    with open(path, "w") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=/usr/local/bin/play-game --custom %s\n"
+                "Icon=%s\nCategories=Game;\nTerminal=false\nX-Playpex-Custom=%s\n%s"
+                % (game["name"], game.get("comment") or "Added on Playpex Console", slug,
+                   icon if os.path.exists(icon) else "applications-games", slug,
+                   "X-Playpex-SteamAppId=%s\n" % game["appid"] if game.get("appid") else ""))
+    # the app lists see it now
+    for tool in ("kbuildsycoca6", "update-desktop-database"):
+        if shutil.which(tool):
+            subprocess.run([tool] + ([APPS] if tool == "update-desktop-database" else []),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return path
+
+
+def save(slug, spec, old=None):
+    folder = os.path.join(DATA, slug)
+    os.makedirs(folder, exist_ok=True)
+    game = dict(old or {})
+    for k in ("name", "exe", "compat", "options", "appid", "steamName", "comment"):
+        if k in spec:
+            game[k] = spec[k]
+    if not game.get("name") or not game.get("exe"):
+        fail("A game needs a name and a program")
+    # the art: Steam's for a new game or a new match, plus what was replaced
+    # (on a change, only that)
+    rematched = old is None or game.get("appid") != old.get("appid")
+    made = make_art(folder, game.get("appid") if rematched else None, spec.get("art") or {})
+    game["art"] = dict(game.get("art") or {}, **made)
+    with open(os.path.join(folder, "game.json"), "w") as f:
+        json.dump(game, f, indent=2)
+    desktop(slug, game)
+    return {"slug": slug, "id": "playpex-custom-%s.desktop" % slug, "folder": folder, "game": game}
+
+
+def show(slug):
+    try:
+        with open(os.path.join(DATA, slug, "game.json")) as f:
+            return json.load(f)
+    except OSError:
+        fail("No game " + slug)
+
+
+def remove(slug):
+    path = os.path.join(APPS, "playpex-custom-%s.desktop" % slug)
+    if os.path.exists(path):
+        os.remove(path)
+    shutil.rmtree(os.path.join(DATA, slug), ignore_errors=True)
+    if shutil.which("kbuildsycoca6"):
+        subprocess.run(["kbuildsycoca6"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"removed": slug}
+
+
+# ── starting one ──────────────────────────────────────────────────────────────
+
+def command(game, slug):
+    """the command line and environment, from its compatibility layer and its
+    launch options (Steam's way: `VAR=1 gamescope -f -- %command% -dx11`)"""
+    exe = game["exe"]
+    env = dict(os.environ)
+    layer = game.get("compat") or "native"
+    if layer.startswith("proton:"):
+        prefix = os.path.join(PREFIXES, slug)
+        os.makedirs(prefix, exist_ok=True)
+        client = os.path.join(HOME, ".local/share/proton-client")
+        os.makedirs(client, exist_ok=True)
+        env.update(STEAM_COMPAT_DATA_PATH=prefix, STEAM_COMPAT_CLIENT_INSTALL_PATH=client,
+                   STEAM_COMPAT_INSTALL_PATH=os.path.dirname(exe))
+        if game.get("appid"):
+            env.update(SteamAppId=str(game["appid"]), SteamGameId=str(game["appid"]))
+        base = [os.path.join(layer[7:], "proton"), "waitforexitandrun", exe]
+    elif layer == "wine":
+        prefix = os.path.join(WINE_PREFIXES, slug)
+        os.makedirs(prefix, exist_ok=True)
+        env["WINEPREFIX"] = prefix
+        base = ["wine", exe]
+    else:
+        base = [exe]
+    words = shlex.split(game.get("options") or "")
+    if "%command%" in words:
+        i = words.index("%command%")
+        before, after = words[:i], words[i + 1:]
+    else:
+        before, after = [], words
+    while before and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", before[0]):
+        k, v = before.pop(0).split("=", 1)
+        env[k] = v
+    return before + base + after, env
+
+
+def suppress(on):
+    subprocess.run(["busctl", "--user", "set-property", "org.kde.plasma.bigscreen.inputhandler", "/InputHandler",
+                    "org.kde.plasma.bigscreen.inputhandler", "inputSuppressed", "b", "true" if on else "false"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def run(slug):
+    game = show(slug)
+    cmd, env = command(game, slug)
+    log = os.path.join(HOME, ".cache", "play-game-%s.log" % slug)
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    # while it runs the controller is the game's (as play-game does)
+    suppress(True)
+    try:
+        with open(log, "w") as f:
+            code = subprocess.call(cmd, env=env, cwd=os.path.dirname(game["exe"]) or None, stdout=f, stderr=f)
+    finally:
+        suppress(False)
+    sys.exit(code)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        sys.exit(2)
+    cmd, args = argv[1], argv[2:]
+    if cmd == "compat":
+        out(compat())
+    elif cmd == "guess" and args:
+        out(guess(args[0]))
+    elif cmd == "search" and args:
+        out(search(" ".join(args)))
+    elif cmd == "add" and args:
+        spec = decode(args[0])
+        out(save(slug_of(spec.get("name") or "game"), spec))
+    elif cmd == "update" and len(args) > 1:
+        out(save(args[0], decode(args[1]), show(args[0])))
+    elif cmd == "show" and args:
+        out(show(args[0]))
+    elif cmd == "remove" and args:
+        out(remove(args[0]))
+    elif cmd == "run" and args:
+        run(args[0])
+    elif cmd == "command" and args:      # what run would start (for checking)
+        c, env = command(show(args[0]), args[0])
+        out({"command": c, "env": {k: v for k, v in env.items() if os.environ.get(k) != v}})
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

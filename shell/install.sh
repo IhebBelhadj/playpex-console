@@ -204,6 +204,8 @@ if [ ! -x "$GE_NEW/proton" ]; then
     chmod -R a+rX "$GE_NEW"
 fi
 install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
+# the games added on the console (Games › Add a game): their files, their art
+install -m755 "$HERE/games/playpex-games" /usr/local/bin/playpex-games
 
 PREFIXES="$TV_HOME/.local/share/proton-prefixes"
 install -d -o "$TV_USER" -g "$TV_USER" "$PREFIXES"

@@ -30,6 +30,7 @@ import "boot" as Boot
 import "settings" as SettingsUi
 import "watch" as Watch
 import "files" as FilesUi
+import "games" as GamesUi
 import "playpex"
 import "../art/index.js" as Art
 
@@ -38,8 +39,8 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active
-    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active
+    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active || addGame.active
+    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active || addGame.active
 
     // "Choose a profile": at start, and from the Home overlay
     function openProfiles() {
@@ -96,6 +97,8 @@ Item {
                         boot.forceActiveFocus();
                     } else if (files.active) {
                         files.forceActiveFocus();
+                    } else if (addGame.active) {
+                        addGame.forceActiveFocus();
                     } else if (picker.active) {
                         picker.forceActiveFocus();
                     } else if (settingsScreen.active) {
@@ -261,12 +264,13 @@ Item {
     // Manager (art in contents/art/<id>/). A starts them here (launch()).
     readonly property var builtins: [
         { id: "playpex-downloads", name: i18n("Downloads"), comment: i18n("Torrents on your Playpex server: what downloads, its files, peers and trackers"), icon: "folder-download" },
-        { id: "playpex-files", name: i18n("Files"), comment: i18n("The folders and disks of this console"), icon: "system-file-manager" }
+        { id: "playpex-files", name: i18n("Files"), comment: i18n("The folders and disks of this console"), icon: "system-file-manager" },
+        { id: "playpex-add-game", name: i18n("Add a game"), comment: i18n("A game on this console that isn't here yet: its program, then its name and art"), icon: "list-add", category: "games" }
     ]
     function builtinEntry(b) {
         const dir = Qt.resolvedUrl("../art/" + b.id + "/");
         return {
-            id: b.id, name: b.name, icon: b.icon, comment: b.comment, category: "apps",
+            id: b.id, name: b.name, icon: b.icon, comment: b.comment, category: b.category || "apps",
             running: false, favourite: false, builtin: true,
             poster: dir + "poster.jpg", card: dir + "card.jpg", backdrop: dir + "backdrop.jpg", logo: dir + "logo.png",
             tint: Art.tints[b.id] || ""
@@ -275,6 +279,7 @@ Item {
     function openBuiltin(id) {
         if (id === "playpex-downloads") downloads.open();
         else if (id === "playpex-files") files.browse();
+        else if (id === "playpex-add-game") addGame.start();
     }
 
     function entry(o, favourite) {
@@ -287,6 +292,17 @@ Item {
             running: root.taskIndex(o.storageId) >= 0,
             favourite: favourite
         };
+        // a game added on the console: its art is beside its icon (the poster)
+        const icon = String(o.icon || "");
+        if (o.storageId.indexOf("playpex-custom-") === 0 && /\/poster\.jpg$/.test(icon)) {
+            const dir = "file://" + icon.slice(0, icon.lastIndexOf("/") + 1);
+            e.poster = dir + "poster.jpg";
+            e.card = dir + "card.jpg";
+            e.backdrop = dir + "backdrop.jpg";
+            e.logo = dir + "logo.png";
+            e.category = "games";
+            return e;
+        }
         // the app's own art (contents/art/<id>/), when it has some
         const bare = root.bareId(o.storageId);
         if (Art.ids.indexOf(bare) >= 0) {
@@ -319,7 +335,7 @@ Item {
         if (byId[root.playpexId]) {
             add(root.entry(byId[root.playpexId], false));
         }
-        for (const b of root.builtins) {
+        for (const b of root.builtins.filter(b => !b.category)) {
             const e = root.builtinEntry(b);
             add(e);
             everything.push(e);
@@ -353,6 +369,10 @@ Item {
             rows[key].sort((a, b) => rank(a) - rank(b));   // stable: the rest keep their order
         }
         rows.apps.sort((a, b) => (b.id === root.playpexId) - (a.id === root.playpexId));
+        // Add a game: the last game
+        for (const b of root.builtins.filter(b => b.category === "games")) {
+            rows.games.push(root.builtinEntry(b));
+        }
 
         root.libraryApps = everything.sort((a, b) => a.name.localeCompare(b.name));
         root.rows = rows;
@@ -393,6 +413,7 @@ Item {
         handleBackKeys: true
 
         onLaunchRequested: (id) => root.launch(id)
+        onEditGameRequested: (id) => addGame.edit(id.replace(/^playpex-custom-/, "").replace(/\.desktop$/, ""))
         onCloseRequested: (id) => root.close(id)
         onSearchRequested: Plasmoid.openSearch()
         onSettingsRequested: settingsScreen.open()
@@ -437,6 +458,20 @@ Item {
         files: files
     }
 
+    // ── Add a game, Edit (a game added on the console) ──
+    GamesUi.AddGame {
+        id: addGame
+        anchors.fill: parent
+        z: active ? 6 : 0
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+        files: files
+        onDone: Qt.callLater(() => { if (!files.active) home.forceActiveFocus(); })
+        // the new game's .desktop: the app list reads it again
+        onSaved: (id) => rebuild.start()
+        onRemoved: (id) => rebuild.start()
+    }
+
     // ── Files: the file explorer, an app of Apps and the picker of every
     // screen that needs a file or a folder (over them all) ──
     FilesUi.FileExplorer {
@@ -448,6 +483,7 @@ Item {
         // back to what had the focus (a picker's screen), else the home
         onDone: Qt.callLater(() => {
             if (settingsScreen.active) settingsScreen.forceActiveFocus();
+            else if (addGame.active) addGame.forceActiveFocus();
             else if (downloads.active) downloads.forceActiveFocus();
             else home.forceActiveFocus();
         })
@@ -528,6 +564,7 @@ Item {
         u: root.height / 1080
         visible: !boot.running && !picker.active
         hints: files.active ? files.hints
+            : addGame.active ? addGame.hints
             : settingsScreen.active ? settingsScreen.hints
             : titleSheet.active ? titleSheet.hints
             : watchSearch.active ? watchSearch.hints

@@ -34,7 +34,7 @@ committed.
   a game (a picture). Also an app of Apps ("Files"). Torrent files: the
   server's add takes links only from the console, so not yet.
 
-## 4. Add a game by hand (Games)
+## 4. Add a game by hand (Games) ✓
 
 - An "Add a game" tile in Games (and the library).
 - Pick the game's .exe (or a Linux binary) with the file explorer.
@@ -52,3 +52,15 @@ committed.
   starts it (`play-game --custom <slug>`).
 - A helper does what QML can't (files, network, processes):
   `playpex-games` (shell/games/), run through Plasma's executable engine.
+
+## Notes
+
+- Telling a keyboard from a controller: the controller's buttons arrive as
+  key presses (the input handler sends them through the portal), so the keys
+  both send (arrows, Enter, Esc, Tab) keep the device in use; only a
+  controller's own keys (X's Menu, Select's Back, B's Cancel) switch to it.
+- A game's Edit (Games, a game added here: Open, Edit) changes its name, its
+  match, its program, its layer, its options and any picture; Remove forgets
+  it (its files stay).
+- Achievements later: each added game keeps its Steam app id (game.json,
+  X-Playpex-SteamAppId in its .desktop).

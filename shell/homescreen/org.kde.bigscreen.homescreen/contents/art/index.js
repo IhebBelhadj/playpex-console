@@ -4,7 +4,7 @@
 // They also lead the home row, in this order, before the other favourites.
 .pragma library
 var ids = ["playpex-game-god-of-war", "playpex-game-rdr2", "playpex-game-black-ops-2", "playpex-game-rocket-league", "playpex-tv",
-    "playpex-downloads", "playpex-files"];
+    "playpex-downloads", "playpex-files", "playpex-add-game"];
 // each one's colour, for its tile's glass and the home's ambience (fixed here:
 // reading posters with Kirigami's ImageColors while the row changes crashed the shell)
 var tints = {
@@ -14,5 +14,6 @@ var tints = {
     "playpex-game-rocket-league": "#3a86d0",
     "playpex-tv": "#ffc107",
     "playpex-downloads": "#ffc107",
-    "playpex-files": "#ffc107"
+    "playpex-files": "#ffc107",
+    "playpex-add-game": "#ffc107"
 };
