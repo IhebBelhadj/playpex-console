@@ -1,9 +1,9 @@
 # Playpex Media Server, headless, from boot: one server for every session on
-# this machine (Hyprland, Plasma Bigscreen). Runs as the owner of the library,
-# with their data (~/.config/Playpex, ~/.cache/Playpex, ~/.local/state/Playpex).
-# The release package's own Electron runs as Node; ffmpeg is the bundled one.
+# this machine. Runs as the owner of the library, with their data
+# (~/.config/Playpex, ~/.cache/Playpex, ~/.local/state/Playpex), from Playpex
+# Console's source (@REPO@/apps/server) with the system's Node and ffmpeg.
 [Unit]
-Description=Playpex Media Server
+Description=Playpex Media Server (Playpex Console)
 Wants=network-online.target
 After=network-online.target
 
@@ -11,9 +11,9 @@ After=network-online.target
 Type=simple
 User=@USER@
 Group=@USER@
-Environment=ELECTRON_RUN_AS_NODE=1
-Environment=PLAYPEX_FFMPEG_DIR=/opt/playpex-media-server/resources/ffmpeg
-ExecStart=/opt/playpex-media-server/playpex-media-server /opt/playpex-media-server/resources/app.asar/node_modules/@playpex/server/bin/playpex-server.js
+WorkingDirectory=@REPO@
+Environment=NODE_ENV=production
+ExecStart=@NODE@ @REPO@/apps/server/bin/playpex-server.js
 # a graceful stop closes the torrent engines and the database
 KillSignal=SIGINT
 TimeoutStopSec=20

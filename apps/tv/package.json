@@ -100,12 +100,6 @@
         "to": "LICENSE.md"
       }
     ],
-    "publish": [
-      {
-        "provider": "generic",
-        "url": "https://github.com/IhebBelhadj/Playpex/releases/download/tv-channel"
-      }
-    ],
     "win": {
       "target": [
         "nsis"

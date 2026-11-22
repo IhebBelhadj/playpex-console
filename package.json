@@ -33,7 +33,8 @@
     "build:tv-web": "npm run build:web -w apps/tv",
     "theme": "tools/sync-playpex.sh",
     "shaders": "tools/build-shaders.sh",
-    "fake-server": "tools/fake-server.py"
+    "fake-server": "tools/fake-server.py",
+    "console:build": "tools/build-console.sh"
   },
   "overrides": {
     "react": "19.3.0",

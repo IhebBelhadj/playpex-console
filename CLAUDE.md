@@ -36,5 +36,7 @@ npm run shaders                      # the shell's shaders (.qsb)
 tools/fake-server.py &               # a stand-in server for the shell's harnesses (port 28479)
 /usr/lib/qt6/bin/qml shell/homescreen/ps-harness.qml -- <shots dir>         # the home, without Plasma
 /usr/lib/qt6/bin/qml shell/homescreen/profiles-harness.qml -- <shots dir>   # "Choose a profile"
+npm run console:build                # the dashboard + Playpex TV's AppImage (into ~/.local/opt/playpex-tv/)
+sudo shell/server/install-server.sh  # the server as a system service, from this repo's source
 sudo shell/install.sh                # onto the TV user (log it out first)
 ```

@@ -1,6 +1,6 @@
 # Playpex Console: plan
 
-Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2026-11-22** (not yet tried in the TV session; needs the Playpex Media Server and Playpex TV built from this repo's `apps/server` and `apps/tv`):
+Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2026-11-22** (not yet tried in the TV session; the server runs from `apps/server` as a service, `shell/server/install-server.sh`; Playpex TV is built from `apps/tv` by `npm run console:build`, with no update channel):
 - console side: the boot sequence (KSplash), "Choose a profile" (PIN pad, Add Profile, on-screen keyboard), the mark and the profile in the top bar, Switch profile in the Home overlay;
 - the forked parts (`apps/server`, `apps/tv`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
 

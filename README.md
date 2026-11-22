@@ -13,7 +13,7 @@ The shell's paths below are inside `shell/` (`contents/` is the home's package, 
 - `contents/ui/profiles/`: "Choose a profile" (plan P1), in Playpex's look: `ProfilePicker` (at start and from the Home overlay's profile control), `PinPad`, `ProfileEditor` (Add Profile), `TextKeyboard`, `ProfileAvatar`, `PxButton`. The profiles are the Playpex server's; choosing one signs it in on the console (`PUT /console/profile`), and Playpex TV, started in the TV session (`PLAYPEX_CONSOLE=1`, set by the installer), opens on it.
 - Try it without Plasma: `tools/fake-server.py &` then `/usr/lib/qt6/bin/qml shell/homescreen/profiles-harness.qml -- <screenshot dir>`.
 - The boot sequence: `look-and-feel/tv.playpex.bigscreen/contents/splash/` (`Splash.qml`, the mark's shader `shaders/mark.frag`, the chord `sounds/boot.wav` from `sounds/make-sounds.py`).
-- The server runs as a system service from boot (`server/install-server.sh`, `playpex-media-server.service`), as the owner of the library, with their data: every session on this machine uses the same one.
+- The server runs as a system service from boot, from this repo's source (`apps/server`) with the system's Node 22 and ffmpeg (`shell/server/install-server.sh`, `playpex-media-server.service`), as the owner of the library, with their data: every session on this machine uses the same one.
 
 ## The Bigscreen dressing
 
@@ -26,13 +26,15 @@ Dresses Plasma Bigscreen as Playpex, for the TV user (`tv`):
 
 ## Install
 
-Log the TV user out of Bigscreen first, then:
+Build as yourself, install the server, then log the TV user out of Bigscreen and install the console:
 
 ```sh
-sudo shell/install.sh          # or: sudo shell/install.sh <tv user>
+npm install && npm run console:build    # the dashboard, and Playpex TV's AppImage into ~/.local/opt/playpex-tv/
+sudo shell/server/install-server.sh     # the server as a service, from this repo
+sudo shell/install.sh                   # or: sudo shell/install.sh <tv user>
 ```
 
-It takes Playpex TV from `~/.local/opt/playpex-tv/Playpex-TV.AppImage` (copy a newer build there, then run it again to update).
+`shell/install.sh` takes Playpex TV from `~/.local/opt/playpex-tv/Playpex-TV.AppImage` (`npm run console:build` puts it there; run both again to update). The console's Playpex TV never updates itself: its build has no update channel.
 
 ## Files
 

@@ -32,6 +32,10 @@ function supported() {
   if (!app.isPackaged) {
     return false;
   }
+  // Playpex Console's build has no update channel: the console updates it
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
+    return false;
+  }
   if (process.platform === 'linux') {
     return !!process.env.APPIMAGE || fs.existsSync(path.join(process.resourcesPath, 'package-type'));
   }
