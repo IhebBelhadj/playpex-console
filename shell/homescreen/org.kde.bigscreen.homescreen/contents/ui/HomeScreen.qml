@@ -254,6 +254,25 @@ Item {
         return c.indexOf("Game") >= 0 ? "games" : "apps";
     }
 
+    // the console's own apps: screens of the home, listed in Apps after Media
+    // Manager (art in contents/art/<id>/). A starts them here (launch()).
+    readonly property var builtins: [
+        { id: "playpex-downloads", name: i18n("Downloads"), comment: i18n("Torrents on your Playpex server: what downloads, its files, peers and trackers"), icon: "folder-download" }
+    ]
+    function builtinEntry(b) {
+        const dir = Qt.resolvedUrl("../art/" + b.id + "/");
+        return {
+            id: b.id, name: b.name, icon: b.icon, comment: b.comment, category: "apps",
+            running: false, favourite: false, builtin: true,
+            poster: dir + "poster.jpg", card: dir + "card.jpg", backdrop: dir + "backdrop.jpg", logo: dir + "logo.png",
+            tint: Art.tints[b.id] || ""
+        };
+    }
+    function openBuiltin(id) {
+        if (id === "playpex-downloads") downloads.open();
+        else if (id === "playpex-files") files.browse();
+    }
+
     function entry(o, favourite) {
         const e = {
             id: o.storageId,
@@ -292,9 +311,14 @@ Item {
         const seen = {};
         const rows = { games: [], watch: [], apps: [] };
         const add = (e) => { seen[e.id] = true; rows[e.category].push(e); };
-        // Media Manager always, first of Apps
+        // Media Manager always, first of Apps, then the console's own apps
         if (byId[root.playpexId]) {
             add(root.entry(byId[root.playpexId], false));
+        }
+        for (const b of root.builtins) {
+            const e = root.builtinEntry(b);
+            add(e);
+            everything.push(e);
         }
         for (let i = 0; i < favourites.count; ++i) {
             const o = favourites.objectAt(i);
@@ -326,11 +350,15 @@ Item {
         }
         rows.apps.sort((a, b) => (b.id === root.playpexId) - (a.id === root.playpexId));
 
-        root.libraryApps = everything;
+        root.libraryApps = everything.sort((a, b) => a.name.localeCompare(b.name));
         root.rows = rows;
     }
 
     function launch(storageId) {
+        if (root.builtins.some(b => b.id === storageId)) {
+            root.openBuiltin(storageId);
+            return;
+        }
         const list = Plasmoid.applicationListModel;
         if (list.isApplicationRunning(storageId)) {
             list.maximizeApplication(storageId);
@@ -388,6 +416,7 @@ Item {
         anchors.fill: parent
         z: active ? 5 : 0          // over Watch's pages when the overlay opens it
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
         onDone: home.forceActiveFocus()
     }
 

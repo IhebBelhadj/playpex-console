@@ -245,6 +245,12 @@ FocusScope {
 
     // a running app is switched to at once; another opens through the launch screen
     function launch(app, rect) {
+        // the console's own apps (Downloads, Files) are screens of the home
+        if (app.builtin) {
+            sounds.play(sounds.select);
+            root.launchRequested(app.id);
+            return;
+        }
         sounds.play(app.running ? sounds.swap : sounds.launch);
         if (!app.running) {
             const size = 200 * u;

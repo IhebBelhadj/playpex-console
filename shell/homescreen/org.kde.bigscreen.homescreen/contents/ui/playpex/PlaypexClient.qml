@@ -197,6 +197,22 @@ QtObject {
         });
     }
 
+    // the Downloads app (the dashboard's torrent client's actions): one
+    // download's files; its peers and trackers (admin: the console's
+    // "Settings on Playpex Console"); force, recheck, announce, the queue
+    function downloadDetail(infoHash) { return get("/downloads/" + infoHash); }
+    function downloadPeers(infoHash) { return get("/downloads/" + infoHash + "/peers"); }
+    function downloadTrackers(infoHash) { return get("/downloads/" + infoHash + "/trackers"); }
+    function setDownloadFiles(infoHash, paths) {
+        return put("/downloads/" + infoHash + "/files", { files: paths });
+    }
+    function changeDownload(infoHash, body) {
+        return patch("/downloads/" + infoHash, body).then(d => { if (d && d.infoHash) merge(d); return d; });
+    }
+    function recheckDownload(infoHash) { return post("/downloads/" + infoHash + "/recheck"); }
+    function reannounceDownload(infoHash) { return post("/downloads/" + infoHash + "/reannounce"); }
+    function addDownloadPaused(link, paused) { return post("/downloads", { link: link, paused: !!paused }); }
+
     function merge(d) {
         const before = client.downloads.find(x => x.infoHash === d.infoHash);
         if (!before) {

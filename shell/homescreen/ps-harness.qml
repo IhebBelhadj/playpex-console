@@ -20,6 +20,7 @@ Window {
         app("gow", "God of War", "applications-games", "Kratos and Atreus set out across the Norse realms", "games", art("playpex-game-god-of-war")),
         app("rdr2", "Red Dead Redemption 2", "applications-games", "America, 1899. Arthur Morgan and the Van der Linde gang", "games", Object.assign(art("playpex-game-rdr2"), { running: true })),
         app("steam", "Steam", "steam", "Play your games", "games"),
+        Object.assign(app("playpex-downloads", "Downloads", "folder-download", "Torrents on your Playpex server", "apps", art("playpex-downloads")), { builtin: true }),
         app("playpex-tv.desktop", "Media Manager", "playpex-tv", "Films and shows from your Playpex server", "apps", Object.assign(art("playpex-tv"), { running: true })),
         app("vlc", "VLC media player", "vlc", "Read, capture, broadcast your multimedia streams", "apps"),
         app("elisa", "Elisa", "elisa", "Play your music", "apps"),
@@ -43,7 +44,7 @@ Window {
             profileAvatar: "avatar-07"
             downloadCount: 2
             downloadProgress: 0.62
-            rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").sort((a, b) => (b.id === "playpex-tv.desktop") - (a.id === "playpex-tv.desktop")).slice(0, 6) })
+            rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").sort((a, b) => (b.id === "playpex-tv.desktop") - (a.id === "playpex-tv.desktop") || (b.id === "playpex-downloads") - (a.id === "playpex-downloads")).slice(0, 6) })
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)
         }

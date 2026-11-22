@@ -17,7 +17,7 @@ committed.
   Esc, Tab) keep the device in use; only a controller's own keys (Back,
   Forward, Menu) or a new controller switch to it.
 
-## 2. Downloads: a 10-foot torrent client (an app of Apps)
+## 2. Downloads: a 10-foot torrent client (an app of Apps) ✓
 
 - Like Media Manager, an app in Apps ("Downloads"), opening a full screen.
 - Modelled on the dashboard's Downloads page (apps/dashboard/src/pages/

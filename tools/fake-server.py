@@ -167,6 +167,35 @@ class Handler(BaseHTTPRequestHandler):
             elif d['doneBytes'] < d['sizeBytes']:
                 d.update(state='downloading', downloadSpeed=2.8 * 1024 ** 2)
             return self.answer(200, d)
+        # the Downloads app's details: files, peers, trackers, changes
+        m = re.fullmatch(r'/downloads/([0-9a-f]{40})(/files|/peers|/trackers|/recheck|/reannounce)?', path)
+        if m and dl(m.group(1)):
+            d, what = dl(m.group(1)), m.group(2)
+            if method == 'GET' and what is None:
+                size = d['sizeBytes']
+                names = ['Sample/' + (d['name'] or 'video') + '.mkv', 'Sample/Subs/English.srt', 'Sample/Extras/Making of.mkv', 'Sample/poster.jpg']
+                parts = [0.86, 0.001, 0.13, 0.009]
+                files = [{'name': n.split('/')[-1], 'path': n, 'ref': 'r%d' % i, 'size': size * f, 'offset': 0,
+                          'selected': i != 2, 'doneBytes': size * f * d['progress']} for i, (n, f) in enumerate(zip(names, parts))]
+                return self.answer(200, dict(d, files=files))
+            if method == 'GET' and what == '/peers':
+                peers = [{'address': '81.%d.12.%d:51413' % (i, 40 + i), 'client': c, 'flags': 'D', 'progress': p,
+                          'downloadSpeed': sp, 'uploadSpeed': sp / 9, 'downloaded': 0, 'uploaded': 0}
+                         for i, (c, p, sp) in enumerate([('qBittorrent 5.0.1', 1.0, 1.2e6), ('Transmission 4.0.6', 0.73, 640e3), ('libtorrent 2.0', 1.0, 310e3)])]
+                return self.answer(200, {'running': True, 'availability': 3.4, 'peers': peers})
+            if method == 'GET' and what == '/trackers':
+                ts = [{'url': u, 'status': st, 'seeds': se, 'peers': pe, 'message': None, 'ours': False, 'added': False, 'swarm': None}
+                      for u, st, se, pe in [('udp://tracker.opentrackr.org:1337/announce', 'working', 412, 37), ('udp://open.stealth.si:80/announce', 'working', 198, 12), ('udp://tracker.torrent.eu.org:451/announce', 'error', None, None)]]
+                return self.answer(200, {'running': True, 'scraping': False, 'trackers': ts})
+            if method == 'PUT' and what == '/files':
+                return self.answer(200, d)
+            if method == 'PATCH' and what is None:
+                b = self.body()
+                if 'force' in b:
+                    d['forced'] = bool(b['force'])
+                return self.answer(200, d)
+            if method == 'POST' and what in ('/recheck', '/reannounce'):
+                return self.answer(200, {'ok': True})
         m = re.fullmatch(r'/console/downloads/([0-9a-f]{40})', path)
         if method == 'DELETE' and m:
             if 'data=keep' not in self.path and 'data=delete' not in self.path:

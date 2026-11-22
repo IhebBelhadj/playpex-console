@@ -3,8 +3,9 @@
 //   tools/fake-server.py &
 //   /usr/lib/qt6/bin/qml shell/homescreen/downloads-harness.qml -- <dir for screenshots>
 //
-// Walks through: the list, the actions of a running one, Pause, a magnet
-// added (as playpex-open-torrent does), Remove keeping the files.
+// Walks through: the list, a download's options, its details (General,
+// Files with one skipped, Peers, Trackers), a filter, a magnet added,
+// Remove with its files.
 
 import QtQuick
 import QtQuick.Window
@@ -48,21 +49,28 @@ Window {
         () => screen.open(),
         () => { t.interval = 1200; },
         () => shot("1-list", go),
-        () => { t.interval = 700; key(Qt.Key_Right); },
-        () => shot("2-remove-chosen", go),
-        () => { key(Qt.Key_Left); key(Qt.Key_Down); },
-        () => key(Qt.Key_Return),
-        () => { t.interval = 2500; },
-        () => shot("3-paused-second", go),
-        () => { t.interval = 700; PlaypexClient.addDownload("magnet:?xt=urn:btih:" + "e".repeat(40) + "&dn=Big+Buck+Bunny+1080p"); },
-        () => { t.interval = 2500; },
-        () => shot("4-magnet-added", go),
-        () => { t.interval = 700; key(Qt.Key_Up); key(Qt.Key_Up); key(Qt.Key_Right); key(Qt.Key_Return); },
-        () => shot("5-confirm", go),
-        () => key(Qt.Key_Return),
+        () => { t.interval = 800; key(Qt.Key_Menu); },
+        () => shot("2-options", go),
+        () => { key(Qt.Key_Escape); key(Qt.Key_Return); },
+        () => shot("3-details", go),
+        () => key(Qt.Key_Tab),
+        () => shot("4-files", go),
+        () => { key(Qt.Key_Down); key(Qt.Key_Down); key(Qt.Key_Return); },
+        () => shot("5-file-toggled", go),
+        () => key(Qt.Key_Tab),
+        () => shot("6-peers", go),
+        () => key(Qt.Key_Tab),
+        () => shot("7-trackers", go),
+        () => { key(Qt.Key_Escape); key(Qt.Key_Left); key(Qt.Key_Down); },
+        () => shot("8-filter-downloading", go),
+        () => { PlaypexClient.addDownload("magnet:?xt=urn:btih:" + "e".repeat(40) + "&dn=Big+Buck+Bunny+1080p").then(d => PlaypexClient.merge(d)); key(Qt.Key_Up); },
         () => { t.interval = 1500; },
-        () => shot("6-removed", go),
-        () => { console.warn("downloads:", PlaypexClient.downloads.map(d => d.state + " " + PlaypexClient.downloadTitle(d)).join(" | ")); key(Qt.Key_Escape); },
+        () => shot("9-added", go),
+        () => { t.interval = 800; key(Qt.Key_Right); key(Qt.Key_Menu); },
+        () => { for (let i = 0; i < 12; ++i) key(Qt.Key_Down); key(Qt.Key_Return); },
+        () => { t.interval = 1500; },
+        () => shot("10-removed", go),
+        () => { console.warn("downloads:", PlaypexClient.downloads.map(d => d.state + " " + PlaypexClient.downloadTitle(d)).join(" | ")); key(Qt.Key_Escape); key(Qt.Key_Escape); },
         () => Qt.quit()
     ]
     property int step: 0

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Media Manager's art for the console's home (contents/art/playpex-tv/).
+"""The art of the console's own apps for the home (contents/art/<id>/):
+Media Manager (playpex-tv), Downloads and Files, each with its gold mark
+(brand/<mark>.svg). Below, Media Manager's; the others' are the same with
+their mark and name.
 
 Playpex TV is "Media Manager" on Playpex Console: its tiles (poster.jpg,
 card.jpg) carry the Playpex mark alone (the home writes the name beside or on
@@ -9,7 +12,7 @@ instead of the name above the row) is the mark and "Media Manager" in Jost
 clapperboard), not Playpex's; backdrop.jpg the ink and its glow alone (in Watch, Media Manager shows
 what's next to watch behind it instead; this is for when there's nothing).
 
-    tools/make-media-manager-art.py      (needs rsvg-convert and Pillow)
+    tools/make-app-art.py      (needs rsvg-convert and Pillow)
 """
 import io
 import subprocess
@@ -19,15 +22,18 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENTS = ROOT / "shell/homescreen/org.kde.bigscreen.homescreen/contents"
-OUT = CONTENTS / "art/playpex-tv"
-MARK = CONTENTS / "brand/media-manager.svg"
+APPS = [  # (art folder, mark, name)
+    ("playpex-tv", "media-manager", "Media Manager"),
+    ("playpex-downloads", "downloads", "Downloads"),
+    ("playpex-files", "files", "Files"),
+]
 JOST = CONTENTS / "fonts/Jost.woff2"
 INK = (13, 13, 13)
 GLOW = (58, 44, 24)
 
 
-def mark(height):
-    png = subprocess.run(["rsvg-convert", "-h", str(height), str(MARK)], check=True, capture_output=True).stdout
+def mark(height, name):
+    png = subprocess.run(["rsvg-convert", "-h", str(height), str(CONTENTS / "brand" / (name + ".svg"))], check=True, capture_output=True).stdout
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 
@@ -40,19 +46,18 @@ def ground(w, h):
     return Image.composite(Image.new("RGB", (w, h), GLOW), im, glow)
 
 
-def tile(w, h, mark_h, dy=0):
+def tile(w, h, mark_h, name, dy=0):
     im = ground(w, h)
-    m = mark(mark_h)
+    m = mark(mark_h, name)
     im.paste(m, ((w - m.width) // 2, (h - m.height) // 2 + dy), m)
     return im
 
 
-def logo():
+def logo(name, text):
     font = ImageFont.truetype(str(JOST), 150)
     font.set_variation_by_axes([800])
-    text = "Media Manager"
     box = font.getbbox(text)
-    m = mark(150)
+    m = mark(150, name)
     gap = 44
     w = m.width + gap + (box[2] - box[0])
     h = 210
@@ -63,9 +68,11 @@ def logo():
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
-    tile(512, 512, 210).save(OUT / "poster.jpg", quality=92)
-    tile(960, 540, 190, dy=-40).save(OUT / "card.jpg", quality=92)
-    logo().save(OUT / "logo.png")
-    ground(1920, 620).save(OUT / "backdrop.jpg", quality=90)
-    print("wrote", ", ".join(sorted(p.name for p in OUT.iterdir())))
+    for folder, name, text in APPS:
+        out = CONTENTS / "art" / folder
+        out.mkdir(parents=True, exist_ok=True)
+        tile(512, 512, 210, name).save(out / "poster.jpg", quality=92)
+        tile(960, 540, 190, name, dy=-40).save(out / "card.jpg", quality=92)
+        logo(name, text).save(out / "logo.png")
+        ground(1920, 620).save(out / "backdrop.jpg", quality=90)
+        print("wrote", folder)
