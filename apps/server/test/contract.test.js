@@ -664,6 +664,42 @@ test('profiles', function () {
     .then(function () { return call('DELETE', '/profiles/' + id, undefined, { expect: 200 }); });
 });
 
+test('console: the profile on the console (Playpex Console), PIN, sign out, this machine only', function () {
+  var id;
+  return call('POST', '/profiles', { name: 'Cleo' }, { expect: 201 })
+    .then(function (res) {
+      id = res.body.id;
+      return call('GET', '/console/profile', undefined, { expect: 200 });
+    })
+    .then(function (res) {
+      assert.equal(res.body.profile, null, 'nobody until the console sets it');
+      return call('PUT', '/console/profile', {}, { expect: 400 });
+    })
+    .then(function () { return call('PUT', '/console/profile', { profileId: 'nope' }, { expect: 404 }); })
+    .then(function () { return call('PUT', '/console/profile', { profileId: id }, { expect: 200 }); })
+    .then(function (res) {
+      assert.equal(res.body.profile.id, id);
+      assert.ok(res.body.since);
+      return call('PUT', '/profiles/' + id + '/pin', { pin: '2468' }, { expect: 200 });
+    })
+    .then(function () { return call('PUT', '/console/profile', { profileId: id, pin: '1111' }, { expect: 403 }); })
+    .then(function () { return call('PUT', '/console/profile', { profileId: id, pin: '2468' }, { expect: 200 }); })
+    .then(function () {
+      return call('GET', '/console/profile', undefined, { expect: 403, generic: true, headers: { Origin: 'https://evil.example' } });
+    })
+    .then(function (res) {
+      assert.equal(res.body.code, 'ORIGIN_NOT_ALLOWED', 'not from a web page of another origin');
+      return call('PUT', '/console/profile', { profileId: null }, { expect: 200 });
+    })
+    .then(function (res) {
+      assert.equal(res.body.profile, null, 'signed out');
+      return call('PUT', '/console/profile', { profileId: id, pin: '2468' }, { expect: 200 });
+    })
+    .then(function () { return call('DELETE', '/profiles/' + id, undefined, { expect: 200 }); })
+    .then(function () { return call('GET', '/console/profile', undefined, { expect: 200 }); })
+    .then(function (res) { assert.equal(res.body.profile, null, 'a removed profile is nobody'); });
+});
+
 test('plugins: what clients get (none loaded here; the sandbox has its own test)', function () {
   return call('GET', '/plugins', undefined, { expect: 200 })
     .then(function (res) { assert.deepEqual(res.body.plugins, []); })

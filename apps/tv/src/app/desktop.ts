@@ -122,6 +122,10 @@ export interface PlaypexBridge {
   remote?:{
     input(input:RemoteInput):void;
   };
+  /** Playpex Console: started by the console, which picks the profile (src/app/console-mode.ts) */
+  console?:{
+    enabled():Promise<boolean>;
+  };
   power(action:string):Promise<void>;
 }
 

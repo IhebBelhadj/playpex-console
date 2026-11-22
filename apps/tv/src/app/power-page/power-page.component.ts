@@ -1,6 +1,7 @@
 import { PowerService } from './../power.service';
 import { Component, AfterViewInit } from '@angular/core';
 import { Profile, ProfilesService } from '../profiles.service';
+import { consoleMode } from '../console-mode';
 import { Navigator } from '../nav/public-api';
 import { isWeb } from '../web/web-client';
 import { desktop } from '../desktop';
@@ -26,6 +27,11 @@ const WEB_OPTIONS:PowerOption[] = [
   { key: 'profiles', label: 'Switch profile', does: 'Back to Who\'s watching?' },
   { key: 'fullscreen', label: 'Full screen', does: 'Use the whole screen' },
 ];
+// On Playpex Console (console-mode.ts) the console powers off and switches
+// profiles (its Home menu): here only back to it
+const CONSOLE_OPTIONS:PowerOption[] = [
+  { key: 'quit', label: 'Close Playpex', does: 'Back to the console' },
+];
 // while the server serves Playpex Mobile (docs/web-unified-plan.md §5): the same place there
 const PHONE_VIEW:PowerOption = { key: 'phone', label: 'Phone view', does: 'Playpex Mobile in this browser, at the same place' };
 
@@ -41,7 +47,7 @@ const PHONE_VIEW:PowerOption = { key: 'phone', label: 'Phone view', does: 'Playp
 })
 export class PowerPageComponent implements AfterViewInit {
 
-  options = isWeb && !desktop() ? WEB_OPTIONS : OPTIONS;
+  options = consoleMode.enabled ? CONSOLE_OPTIONS : isWeb && !desktop() ? WEB_OPTIONS : OPTIONS;
   readonly profile:Profile | null;
   readonly avatarUrl:string;
 

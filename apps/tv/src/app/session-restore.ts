@@ -8,6 +8,7 @@ import { RemotePlugins } from './plugins/remote';
 import { Profile, ProfilesService } from './profiles.service';
 import { connection } from './server-config';
 import { SplashService } from './splash.service';
+import { startOnConsole } from './console-mode';
 
 // A reload (a browser's refresh, Electron's Ctrl+R) comes back where it was:
 // the profile watching, the history (Back still works) and where each row
@@ -147,6 +148,11 @@ function serverId():string {
 // APP_INITIALIZER: before the first navigation
 export function restoreSession(injector:Injector):() => Promise<void> {
   return async () => {
+    // Playpex Console: the console's profile, at Home (console-mode.ts)
+    if (await startOnConsole(injector).catch(() => false)) {
+      remember(injector);
+      return;
+    }
     let saved = read();
     let shared = sharedProfile();
     try {

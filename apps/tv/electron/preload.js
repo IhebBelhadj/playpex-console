@@ -56,5 +56,9 @@ contextBridge.exposeInMainWorld('playpex', {
   remote: {
     input: input => ipcRenderer.send('remote:input', input)
   },
+  // Playpex Console: whether this app was started by the console (it picks the profile)
+  console: {
+    enabled: () => ipcRenderer.invoke('console:mode')
+  },
   power: action => ipcRenderer.invoke('power', action)
 });

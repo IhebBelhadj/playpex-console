@@ -5,7 +5,8 @@ import { combineLatest, startWith, Subscription } from 'rxjs';
 import { Profile, ProfilesService } from '../profiles.service';
 import { ServerService } from '../server.service';
 import { Navigator, ScreenDef } from '../nav/public-api';
-import { dp, iconUrl } from '../ui/public-api';
+import { dp, iconUrl, Toasts } from '../ui/public-api';
+import { consoleMode } from '../console-mode';
 
 // The left menu: the sections declared with a menu entry (src/app/nav/screens.ts),
 // the server in use and who's watching. Enter on a section → that section
@@ -34,6 +35,7 @@ export class MenuComponent implements OnInit , OnDestroy {
     private navigator:Navigator,
     private profiles:ProfilesService,
     server:ServerService,
+    private toasts:Toasts,
   ) {
     this.serverName = server.name;
   }
@@ -90,8 +92,13 @@ export class MenuComponent implements OnInit , OnDestroy {
     this.navigator.open({ screen: 'core.connect' });
   }
 
-  // Another profile: "Who's watching?" starts the history over
+  // Another profile: "Who's watching?" starts the history over. On Playpex
+  // Console the console switches profiles (console-mode.ts): its Home menu
   openProfiles(){
+    if (consoleMode.enabled) {
+      this.toasts.show({ text: 'Switch profile from the console\'s Home menu', key: 'console-profile' });
+      return;
+    }
     this.navigator.reset({ screen: 'core.profiles' });
   }
 

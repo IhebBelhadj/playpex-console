@@ -24,6 +24,15 @@ GET /api/v1/profiles
 
 Managing profiles: `POST /profiles` `{name, avatar?, isKid?, pin?}` (409 on a duplicate name or past 8), `PUT /profiles/{id}` `{name?, avatar?, isKid?, preferences?}` (`preferences` is **deprecated**: ignored, answered `{}`; a profile's settings are in [Settings](settings.md)), `PUT /profiles/{id}/pin` `{pin}` or `{pin: null}` (4–6 digits), `DELETE /profiles/{id}` (deletes all its data).
 
+## The profile on the console (Playpex Console)
+
+On **Playpex Console**, the console picks the profile in its own picker. A client started there (Playpex TV in console mode) opens that one instead of showing "Who's watching?":
+
+- `GET /api/v1/console/profile` → `{ profile: Profile | null, since }`. Null: nobody is signed in on the console; show your own picker.
+- `PUT /api/v1/console/profile` with `{ "profileId": "…", "pin": "1234" }` (the console's picker): the PIN is checked as `unlock` checks it (`403` wrong, `429` locked out), and the profile is recorded as last used. `{ "profileId": null }` signs out.
+- The event **`console.profile.changed`** `{ profileId }` ([events](events.md)): follow it. Another profile → reload that profile's data; null → back to your picker.
+- **This machine only**: clients on the server machine (loopback, not a web page of another origin), else `403`. Kept across restarts of the server; a profile removed since is null.
+
 ## The library
 
 Titles are identified by **TMDB**: `(mediaType, tmdbId)` with `mediaType` = `movie` or `tv`. Episodes add `season` and `episode`. Writes carry artwork (`title`, `posterPath`, `backdropPath`, `genreIds`: TMDB values) so lists render without calling TMDB.

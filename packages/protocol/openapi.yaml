@@ -4716,6 +4716,51 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /console/profile:
+    get:
+      tags: [profiles]
+      operationId: getConsoleProfile
+      summary: The profile on the console (Playpex Console; this machine only)
+      description: |
+        Playpex Console picks the profile in its own picker; Playpex TV started on the console
+        opens this one instead of "Who's watching?" and follows `console.profile.changed`. Only
+        clients on the server machine (loopback) may ask; others get `403 FORBIDDEN`. Kept across
+        restarts of the server.
+      responses:
+        '200':
+          description: The console's profile, or null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsoleProfile' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [profiles]
+      operationId: setConsoleProfile
+      summary: Set the profile on the console (its PIN if it has one), or sign out
+      description: |
+        `{profileId, pin?}` opens the profile on the console: its PIN is checked as `unlock` does
+        (`403` wrong, `429` locked out) and it is recorded as last used. `{profileId: null}` signs
+        out. A change publishes `console.profile.changed` `{profileId}`. Loopback only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profileId]
+              properties:
+                profileId: { type: [string, 'null'] }
+                pin: { type: string, pattern: '^\d{4,6}$' }
+      responses:
+        '200':
+          description: The console's profile, or null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsoleProfile' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Error' }
   /profiles/{profileId}/settings:
     parameters:
       - $ref: '#/components/parameters/ProfileId'
@@ -7375,6 +7420,15 @@ components:
         unsupported: { type: boolean, description: 'The provider doesn''t cover this kind of title' }
 
     # ── profiles
+    ConsoleProfile:
+      type: object
+      required: [profile, since]
+      properties:
+        profile:
+          oneOf:
+            - $ref: '#/components/schemas/Profile'
+            - type: 'null'
+        since: { type: [string, 'null'], description: 'When it was set (ISO 8601)' }
     Profile:
       type: object
       required: [id, name, avatar, isKid, hasPin, preferences, createdAt, lastUsedAt]

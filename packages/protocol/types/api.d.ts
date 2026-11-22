@@ -4161,6 +4161,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/console/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile on the console (Playpex Console; this machine only)
+         * @description Playpex Console picks the profile in its own picker; Playpex TV started on the console
+         *     opens this one instead of "Who's watching?" and follows `console.profile.changed`. Only
+         *     clients on the server machine (loopback) may ask; others get `403 FORBIDDEN`. Kept across
+         *     restarts of the server.
+         */
+        get: operations["getConsoleProfile"];
+        /**
+         * Set the profile on the console (its PIN if it has one), or sign out
+         * @description `{profileId, pin?}` opens the profile on the console: its PIN is checked as `unlock` does
+         *     (`403` wrong, `429` locked out) and it is recorded as last used. `{profileId: null}` signs
+         *     out. A change publishes `console.profile.changed` `{profileId}`. Loopback only.
+         */
+        put: operations["setConsoleProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{profileId}/settings": {
         parameters: {
             query?: never;
@@ -6574,6 +6603,11 @@ export interface components {
             }[];
             /** @description The provider doesn't cover this kind of title */
             unsupported?: boolean;
+        };
+        ConsoleProfile: {
+            profile: components["schemas"]["Profile"] | null;
+            /** @description When it was set (ISO 8601) */
+            since: string | null;
         };
         Profile: {
             id: string;
@@ -14170,6 +14204,58 @@ export interface operations {
             };
             400: components["responses"]["Invalid"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getConsoleProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The console's profile, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleProfile"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    setConsoleProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    profileId: string | null;
+                    pin?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The console's profile, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleProfile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Error"];
         };
     };
     updateProfileSettings: {

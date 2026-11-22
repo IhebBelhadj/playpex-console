@@ -781,6 +781,8 @@ v1.all('/youtube/:videoId/', function (req, res) {
 // User settings, per device and per profile (docs/settings-plan.md)
 v1.use(require('./routes/settings'));
 v1.use('/profiles', require('./routes/profiles'));
+// Playpex Console: the profile on the console (this machine only)
+v1.use('/console', require('./routes/console'));
 // What can play a title: files on this server, downloads, torrents (lib/play)
 v1.use('/play', require('./routes/play'));
 v1.use('/plugins', require('./routes/plugins'));

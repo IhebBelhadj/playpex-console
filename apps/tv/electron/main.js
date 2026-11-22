@@ -174,6 +174,9 @@ function connectIpc() {
     return true;
   });
 
+  // Playpex Console (started with --console, or PLAYPEX_CONSOLE=1): the console
+  // picks the profile, this app opens on it (src/app/console-mode.ts)
+  handle('console:mode', () => process.argv.includes('--console') || process.env.PLAYPEX_CONSOLE === '1');
   handle('display:get', () => ({ scale: config.uiScale() }));
   handle('display:set', scale => config.setUiScale(scale));
   handle('display:shape', shape => {

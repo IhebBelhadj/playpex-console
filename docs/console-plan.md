@@ -1,8 +1,8 @@
 # Playpex Console: plan
 
-Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2026-11-22** (not yet tried in the TV session; needs a new Playpex Media Server and Playpex TV built from the fork `~/projects/playpex-fork`, branch `console`):
+Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2026-11-22** (not yet tried in the TV session; needs the Playpex Media Server and Playpex TV built from this repo's `apps/server` and `apps/tv`):
 - console side: the boot sequence (KSplash), "Choose a profile" (PIN pad, Add Profile, on-screen keyboard), the mark and the profile in the top bar, Switch profile in the Home overlay;
-- fork side (`~/projects/playpex-fork`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
+- the forked parts (`apps/server`, `apps/tv`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
 
 Not done: avatar upload (S3).
 
@@ -24,9 +24,11 @@ Not in this plan: the music player card in the overlay. Its slot is reserved, an
 ### Rules
 
 - **The Playpex folder (`~/projects/Playpex`) is never modified**, not even on a branch.
-  - Every change Playpex needs for the console is made in the fork, **`~/projects/playpex-fork`**: a git clone of Playpex, branch `console`, remote `playpex` (fetch only, pushing is disabled).
-  - The fork's changes stay additive: new routes, a `console` client mode switched on only by the console, and new plugin categories with `media` as the default. That keeps them easy to bring over later if you choose to.
-  - Playpex itself, Playpex TV on Windows, macOS or a desktop, Playpex Mobile and the dashboard see no difference.
+  - **This repo is the fork** (2026-11-22). It merged Playpex's history (remote `playpex`, fetch only, pushing is disabled) and kept only what the console needs:
+    - kept: `apps/server`, `apps/tv`, `apps/dashboard`, `packages/protocol`, `engines/torrentd`, `plugins/`, the docs;
+    - left out: Playpex Mobile, Server Manager, the website, the desktop tray server.
+  - The kept parts are the console's to change as it needs. Playpex's new work can still be fetched and merged when wanted.
+  - Playpex itself sees no difference.
 - **One backend.** The Playpex Media Server is the console's data layer: profiles, progress, downloads, plugins, and now games. Nothing about the user is kept twice.
 - **Everything Playpex follows the Playpex look, wherever it runs.**
   - Covered: the player, Watch, the title sheet, Downloads and the profile picker.
@@ -81,7 +83,10 @@ Most of Watch and Downloads is client work against an API that's already there. 
 **D1. Repositories.**
 - `playpex-bigscreen` is frozen as it is now. It isn't a git repo yet: `git init`, commit, tag `bigscreen-1.0`.
 - `playpex-console` is forked from it by `git clone`, so its history starts there.
-- Playpex changes go into the fork `~/projects/playpex-fork` (branch `console`), never into `~/projects/Playpex`. The console's server and Playpex TV are built from the fork. The fork takes Playpex's new work by fetching from its `playpex` remote.
+- **Fused (2026-11-22):** `playpex-console` is itself the fork of Playpex.
+  - The shell moved to `shell/`; Playpex's parts are at their usual paths.
+  - The console's server and Playpex TV are built from this repo, never from `~/projects/Playpex`.
+  - The interim `~/projects/playpex-fork` is no longer used.
 - The plain Bigscreen setup stays installable from the frozen repo.
 
 **D2. The server is a system service.** Already true: `server/install-server.sh` installed `playpex-media-server.service`, which starts at boot, before anyone logs in. It runs as `iheb`, the owner of the library, with iheb's data (`~/.config/Playpex`, `~/.cache/Playpex`).
@@ -209,7 +214,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
   - a toast when a download finishes.
 - **Settings**: Profiles · Media (media plugins, rows, player) · Games (game plugins, launchers and accounts, saves, Proton) · Downloads · Display · Sound · Controllers · System.
 
-## 6. Changes in the Playpex fork (`~/projects/playpex-fork`, all additive)
+## 6. Changes to the forked Playpex parts (`apps/`, `packages/`)
 
 | # | Change | Used by |
 |---|---|---|
