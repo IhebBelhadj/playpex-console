@@ -2,8 +2,9 @@
 // whatever runs, in the manner of a console's quick menu. The game stays in
 // view above; a panel rises along the bottom:
 //
-//   the focused card's name, with its options beside it (Switch to / Close,
-//   or Go home), reached with Up
+//   the focused card's name, with Close beside it for a running app (reached
+//   with Up; A on the card itself switches to it). Holding X on a card
+//   closes its app too.
 //   the cards: Home, then each running app (its poster when it has one)
 //   at the right, past the last card, the tray: what you control without
 //   leaving the game (Sound now: A, then left and right; a music player later)
@@ -11,7 +12,7 @@
 //   home, Settings, Screenshot, Power), reached with Down; the time at the right
 //
 // It opens on the app you came from, so A takes you straight back. B or Home
-// closes it.
+// closes it. The hint bar (top right of the panel) says what the buttons do.
 //
 // It knows nothing of Plasma: HomeOverlayWindow.qml feeds it `cards` and
 // `controls` and carries out what it asks for.
@@ -80,7 +81,39 @@ FocusScope {
 
     function close() {
         tray.adjusting = false;
+        cardRow.holdProgress = 0;
         state = "";
+    }
+
+    // closes the focused card's app (Close, or X held on the card)
+    function closeCurrent() {
+        if (!currentCard || !currentCard.running) {
+            return;
+        }
+        sounds.play(sounds.back);
+        root.cardCloseRequested(currentCard.key);
+        cardRow.forceActiveFocus();
+    }
+
+    // what the controller's buttons do here
+    readonly property var hints: {
+        const h = [];
+        const t = translate;
+        if (tray.activeFocus) {
+            h.push({ button: "A", label: tray.onDownloads ? t("Open downloads") : tray.adjusting ? t("Done") : t("Change volume") });
+            h.push({ button: "B", label: tray.adjusting ? t("Done") : t("Back") });
+        } else if (options.activeFocus) {
+            if (options.items.length) h.push({ button: "A", label: t("Close app") });
+            h.push({ button: "B", label: t("Back") });
+        } else if (controlRow.activeFocus) {
+            h.push({ button: "A", label: t("Select") });
+            h.push({ button: "B", label: t("Back") });
+        } else if (currentCard) {
+            h.push({ button: "A", label: currentCard.key === "home" ? t("Go home") : t("Switch to") });
+            if (currentCard.running) h.push({ button: "X", label: t("Hold to close"), hold: true });
+            h.push({ button: "B", label: t("Back") });
+        }
+        return h;
     }
 
     PsSounds {
@@ -192,10 +225,8 @@ FocusScope {
                 height: 48 * root.u
 
                 property int index: 0
-                readonly property var items: !root.currentCard ? []
-                    : root.currentCard.running
-                        ? [{ key: "switch", name: root.translate("Switch to") }, { key: "close", name: root.translate("Close") }]
-                        : [{ key: "switch", name: root.translate("Go home") }]
+                readonly property var items: root.currentCard && root.currentCard.running
+                    ? [{ key: "close", name: root.translate("Close") }] : []
 
                 function activate() {
                     const item = items[index];
@@ -203,11 +234,7 @@ FocusScope {
                         return;
                     }
                     if (item.key === "close") {
-                        sounds.play(sounds.back);
-                        root.cardCloseRequested(root.currentCard.key);
-                        cardRow.forceActiveFocus();
-                    } else {
-                        root.go(root.currentCard.key);
+                        root.closeCurrent();
                     }
                 }
 
@@ -255,6 +282,17 @@ FocusScope {
             }
         }
 
+        // ── the hints, right of the name ──
+        HintBar {
+            anchors.right: parent.right
+            y: header.y + header.height / 2 - height / 2 - 8 * root.u
+            width: parent.width / 2
+            u: root.u
+            ground: false
+            hints: root.hints
+            holdProgress: cardRow.holdProgress
+        }
+
         // ── Home and the running apps ──
         FocusScope {
             id: cardRow
@@ -285,13 +323,54 @@ FocusScope {
 
             Keys.onLeftPressed: step(-1)
             Keys.onRightPressed: step(1)
-            Keys.onUpPressed: { sounds.play(sounds.row); options.forceActiveFocus(); }
+            Keys.onUpPressed: {
+                if (options.items.length) {
+                    sounds.play(sounds.row);
+                    options.forceActiveFocus();
+                } else {
+                    sounds.play(sounds.edge);
+                }
+            }
             Keys.onDownPressed: { sounds.play(sounds.row); controlRow.forceActiveFocus(); }
             Keys.onReturnPressed: (event) => {
                 if (!event.isAutoRepeat && root.currentCard) {
                     root.go(root.currentCard.key);
                 }
             }
+
+            // X held (the Menu key) on a running app's card closes it: the
+            // card shrinks and a ring fills round X in the hints as you hold
+            property real holdProgress: 0
+            NumberAnimation {
+                id: holdAnim
+                target: cardRow
+                property: "holdProgress"
+                to: 1
+                duration: 700
+                onFinished: {
+                    if (cardRow.holdProgress >= 1) {
+                        cardRow.holdProgress = 0;
+                        root.closeCurrent();
+                    }
+                }
+            }
+            NumberAnimation { id: holdRelease; target: cardRow; property: "holdProgress"; to: 0; duration: 160 }
+            Keys.onPressed: (event) => {
+                if (event.key !== Qt.Key_Menu) return;
+                event.accepted = true;
+                if (event.isAutoRepeat || !root.currentCard || !root.currentCard.running) return;
+                holdRelease.stop();
+                holdAnim.restart();
+            }
+            Keys.onReleased: (event) => {
+                if (event.key !== Qt.Key_Menu || event.isAutoRepeat) return;
+                event.accepted = true;
+                if (holdAnim.running) {
+                    holdAnim.stop();
+                    holdRelease.restart();
+                }
+            }
+            onActiveFocusChanged: if (!activeFocus) { holdAnim.stop(); holdProgress = 0; }
 
             Row {
                 height: parent.height
@@ -320,7 +399,7 @@ FocusScope {
                             tint: "#3a3a3e"
                             current: card.focused
                             opacity: card.selected ? 1 : 0.55
-                            scale: root.leavingKey === card.modelData.key ? 1.14 : 1
+                            scale: root.leavingKey === card.modelData.key ? 1.14 : card.selected ? 1 - 0.12 * cardRow.holdProgress : 1
                             Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                             Behavior on opacity { NumberAnimation { duration: 180 } }
                         }

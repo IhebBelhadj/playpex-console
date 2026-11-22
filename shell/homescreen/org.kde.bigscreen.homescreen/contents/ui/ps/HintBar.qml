@@ -6,9 +6,13 @@
 //   A Enter · B Escape (Back) · X Menu key · LB / RB Shift+Tab / Tab ·
 //   Home (drawn as Playpex's mark): the Home overlay
 //
-//   hints: [{ button: "A" | "B" | "X" | "LB RB" | "home", label }]
+//   hints: [{ button: "A" | "B" | "X" | "LB RB" | "home", label, hold? }]
+//
+// A hint with `hold` is a long press: `holdProgress` (0–1) draws round its
+// button while it is held.
 
 import QtQuick
+import QtQuick.Shapes
 import "../theme"
 
 Item {
@@ -16,12 +20,16 @@ Item {
 
     property var hints: []
     property real u: 1
+    // the ink fade under it (off where the ground is ink already)
+    property bool ground: true
+    property real holdProgress: 0
 
     implicitHeight: 96 * u
 
     // the ground fades to ink under it, so it reads over posters
     Rectangle {
         anchors.fill: parent
+        visible: root.ground
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
             GradientStop { position: 1; color: Qt.rgba(0.078, 0.078, 0.078, 0.85) }
@@ -62,6 +70,28 @@ Item {
                         font.weight: PlaypexTheme.fontBoldWeight
                         font.pixelSize: Math.round((glyph.pill ? 17 : 21) * root.u)
                         font.letterSpacing: glyph.pill ? 1.5 * root.u : 0
+                    }
+                    // a long press: a ring fills round the button as it is held
+                    Shape {
+                        visible: !!modelData.hold && root.holdProgress > 0
+                        anchors.centerIn: parent
+                        width: parent.width + 12 * root.u
+                        height: width
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: PlaypexTheme.white
+                            strokeWidth: Math.max(2, 3 * root.u)
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            PathAngleArc {
+                                centerX: (glyph.width + 12 * root.u) / 2
+                                centerY: centerX
+                                radiusX: centerX - 2 * root.u
+                                radiusY: radiusX
+                                startAngle: -90
+                                sweepAngle: 360 * root.holdProgress
+                            }
+                        }
                     }
                     // Home opens the console's menu: Playpex's mark
                     Image {
