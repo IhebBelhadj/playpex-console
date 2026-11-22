@@ -125,6 +125,10 @@ export interface PlaypexBridge {
   /** Playpex Console: started by the console, which picks the profile (src/app/console-mode.ts) */
   console?:{
     enabled():Promise<boolean>;
+    /** the screen a `playpex:` link asked for at start (electron/intents.js), once */
+    intent?():Promise<{ screen:string, params?:Record<string, any> } | null>;
+    /** `playpex:` links opened while the app runs */
+    onOpen?(listener:(intent:{ screen:string, params?:Record<string, any> }) => void):() => void;
   };
   power(action:string):Promise<void>;
 }

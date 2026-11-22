@@ -1,7 +1,8 @@
 import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Injector } from '@angular/core';
-import { filter, firstValueFrom, timeout } from 'rxjs';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, first, firstValueFrom, timeout } from 'rxjs';
 import { desktop } from './desktop';
 import { Navigator } from './nav/navigator.service';
 import { Profile, ProfilesService } from './profiles.service';
@@ -61,11 +62,28 @@ export async function startOnConsole(injector:Injector):Promise<boolean> {
   let navigator = injector.get(Navigator);
   injector.get(Location).replaceState(navigator.urlFor({ screen: 'core.home' }));
   console.info('[console] opened on the console\'s profile', profile.name);
+  // started by a `playpex:` link (the console's Watch): that screen over Home,
+  // once Home is up
+  let intent = await bridge!.console!.intent?.().catch(() => null);
+  if (intent) {
+    injector.get(Router).events.pipe(filter(e => e instanceof NavigationEnd), first())
+      .subscribe(() => open(injector, intent!));
+  }
   return true;
+}
+
+// A `playpex:` link's screen (apps/tv/electron/intents.js), over Home
+function open(injector:Injector, intent:{ screen:string, params?:Record<string, any> }) {
+  if (!injector.get(ProfilesService).current.value) return;
+  console.info('[console] opening', intent.screen, JSON.stringify(intent.params || {}));
+  let navigator = injector.get(Navigator);
+  navigator.reset({ screen: 'core.home' }).then(() => navigator.open(intent));
 }
 
 // The console switched profile (or signed out): this app follows
 function follow(injector:Injector) {
+  // `playpex:` links opened while the app runs
+  desktop()?.console?.onOpen?.(intent => open(injector, intent));
   let profiles = injector.get(ProfilesService);
   let navigator = injector.get(Navigator);
   injector.get(ServerEvents).on<{ profileId:string | null }>('console.profile.changed')

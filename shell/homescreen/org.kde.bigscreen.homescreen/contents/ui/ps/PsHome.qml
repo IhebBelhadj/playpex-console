@@ -18,6 +18,7 @@
 import QtQuick
 import "../theme"
 import "../profiles" as Profiles
+import "../watch" as WatchUi
 import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -52,6 +53,15 @@ FocusScope {
     property bool handleBackKeys: true
 
     signal launchRequested(string id)
+    // Watch (the Watch tab, ui/watch/): a title's page, Search for films and shows
+    signal titleRequested(var title)
+    signal watchSearchRequested()
+    readonly property bool watching: category === "watch"
+    // the main thing of the tab: the row of apps, or Watch's rows
+    function focusMain() {
+        if (watching) watch.forceActiveFocus();
+        else row.forceActiveFocus();
+    }
     signal closeRequested(string id)
     signal searchRequested()
     signal settingsRequested()
@@ -103,7 +113,8 @@ FocusScope {
         }
     }
     onCurrentChanged: colourRest.restart()
-    readonly property color currentTint: root.current && root.current.tint ? root.current.tint
+    readonly property color currentTint: watching ? watch.tint
+        : root.current && root.current.tint ? root.current.tint
         : currentColours.dominant.a > 0 && currentColours.source === (root.current ? root.current.icon : "")
             ? currentColours.dominant : Qt.rgba(1, 1, 1, 0.2)
 
@@ -131,6 +142,7 @@ FocusScope {
         currentIndex = Math.min(positions[category] || 0, tiles.length - 1);
         currentId = current ? current.id : "";
         rowSwap.restart();
+        if (watching) watchSwap.restart();
     }
     property int currentIndex: 0
     readonly property var current: tiles[Math.min(currentIndex, tiles.length - 1)]
@@ -139,7 +151,8 @@ FocusScope {
     // Back steps back inside the home before Bigscreen's own Back (its overlay)
     readonly property bool libraryOpen: library.open
     readonly property bool launchOpen: launchScreen.open
-    readonly property bool canGoBack: launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus || currentIndex > 0
+    readonly property bool canGoBack: launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus
+        || (watching ? watch.canGoBack : currentIndex > 0)
 
     // one press can reach back() twice (the shell's Back handler and the keys)
     property double lastBack: 0
@@ -165,18 +178,25 @@ FocusScope {
         if (library.open) {
             sounds.play(sounds.back);
             library.hide();
-            row.forceActiveFocus();
+            root.focusMain();
             return true;
         }
         if (tabs.activeFocus || utilities.activeFocus) {
             sounds.play(sounds.back);
-            row.forceActiveFocus();
+            root.focusMain();
             return true;
         }
         if (actions.activeFocus) {
             sounds.play(sounds.back);
-            row.forceActiveFocus();
+            root.focusMain();
             return true;
+        }
+        if (watching) {
+            if (watch.back()) {
+                sounds.play(sounds.back);
+                return true;
+            }
+            return false;
         }
         if (currentIndex > 0) {
             sounds.play(sounds.back);
@@ -210,11 +230,19 @@ FocusScope {
         root.launchRequested(app.id);
     }
 
+    // an app started by someone else (Watch opening Playpex TV at a title):
+    // the launch screen only
+    function showLaunch(app) {
+        sounds.play(sounds.launch);
+        const size = 200 * u;
+        launchScreen.start(app, Qt.rect((width - size) / 2, (height - size) / 2, size, size));
+    }
+
     // the app is up (or Back was pressed): the home is back
     function closeLaunch() {
         if (launchScreen.open) {
             launchScreen.close();
-            row.forceActiveFocus();
+            root.focusMain();
         }
     }
 
@@ -227,8 +255,8 @@ FocusScope {
     }
 
     onActiveFocusChanged: {
-        if (activeFocus && !row.activeFocus && !tabs.activeFocus && !utilities.activeFocus && !actions.activeFocus && !library.activeFocus && !launchScreen.activeFocus) {
-            row.forceActiveFocus();
+        if (activeFocus && !row.activeFocus && !watch.activeFocus && !tabs.activeFocus && !utilities.activeFocus && !actions.activeFocus && !library.activeFocus && !launchScreen.activeFocus) {
+            root.focusMain();
         }
     }
 
@@ -289,7 +317,8 @@ FocusScope {
         id: backdrop
         width: root.width
         height: Math.round(root.width * 620 / 1920)
-        readonly property url source: root.current && root.current.backdrop ? root.current.backdrop : ""
+        readonly property url source: root.watching ? watch.backdrop
+            : root.current && root.current.backdrop ? root.current.backdrop : ""
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
 
@@ -350,12 +379,12 @@ FocusScope {
         }
         Keys.onDownPressed: {
             sounds.play(sounds.row);
-            row.forceActiveFocus();
+            root.focusMain();
         }
         Keys.onUpPressed: sounds.play(sounds.edge)
         Keys.onReturnPressed: {
             sounds.play(sounds.row);
-            row.forceActiveFocus();
+            root.focusMain();
         }
 
         Row {
@@ -436,7 +465,7 @@ FocusScope {
         }
         function activate(key) {
             if (key === "downloads") root.downloadsRequested();
-            else if (key === "search") root.searchRequested();
+            else if (key === "search") (root.watching ? root.watchSearchRequested() : root.searchRequested());
             else if (key === "settings") root.settingsRequested();
             else root.profileRequested();
         }
@@ -460,7 +489,7 @@ FocusScope {
         }
         Keys.onDownPressed: {
             sounds.play(sounds.row);
-            row.forceActiveFocus();
+            root.focusMain();
         }
         Keys.onUpPressed: sounds.play(sounds.edge)
         Keys.onReturnPressed: (event) => {
@@ -582,6 +611,7 @@ FocusScope {
     FocusScope {
         id: row
         focus: true
+        visible: !root.watching
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
         x: 0
@@ -698,6 +728,7 @@ FocusScope {
     // ── below the row: the focused app, large ──
     Item {
         id: hero
+        visible: !root.watching
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
         x: root.leftMargin
@@ -791,7 +822,7 @@ FocusScope {
 
                 Keys.onUpPressed: {
                     sounds.play(sounds.row);
-                    row.forceActiveFocus();
+                    root.focusMain();
                 }
                 Keys.onDownPressed: sounds.play(sounds.edge)
 
@@ -825,7 +856,7 @@ FocusScope {
                         onClicked: {
                             sounds.play(sounds.back);
                             root.closeRequested(root.current.id);
-                            row.forceActiveFocus();
+                            root.focusMain();
                         }
                         Keys.onLeftPressed: {
                             sounds.play(sounds.move);
@@ -836,6 +867,31 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+
+    // ── Watch: the server's rows, the focused title above them ──
+    WatchUi.WatchView {
+        id: watch
+        width: root.width
+        height: root.height
+        visible: root.watching
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        u: root.u
+        leftMargin: root.leftMargin
+        sounds: sounds
+        translate: root.translate
+        apps: root.tiles.map(t => t.id === root.libraryId ? Object.assign({ library: true }, t) : t)
+        onExitUp: tabs.forceActiveFocus()
+        onTitleRequested: (t) => root.titleRequested(t)
+        onAppRequested: (app, rect) => root.launch(app, rect)
+        onLibraryRequested: library.show(root.category)
+
+        ParallelAnimation {
+            id: watchSwap
+            NumberAnimation { target: watch; property: "x"; from: rowSlide.from; to: 0; duration: 380; easing.type: Easing.OutQuint }
+            NumberAnimation { target: watch; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
         }
     }
 
@@ -853,7 +909,7 @@ FocusScope {
             const app = root.library.find(a => a.id === id) || { id: id, name: "", icon: "" };
             const rect = library.currentRect(root);
             library.hide();
-            row.forceActiveFocus();
+            root.focusMain();
             root.launch(app, rect);
         }
     }

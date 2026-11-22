@@ -20,6 +20,7 @@ const local = require('@playpex/protocol/local');
 const INDEX = process.env.PLAYPEX_TV_INDEX || path.join(__dirname, '..', 'dist', 'playpex', 'index.html');
 const SHOT_SIZE = /^(\d+)x(\d+)$/.exec(process.env.PLAYPEX_TV_SHOTS || '');
 const CLIENT_HEADER = protocol.clientHeader('playpex-tv', app.getVersion());
+let startIntent = require('./intents').fromArgv(process.argv);
 
 // <video>.audioTracks (the player switches a file's audio tracks without the
 // server; docs/providers-plan.md §6.3): behind a Blink feature. Measured in
@@ -177,6 +178,12 @@ function connectIpc() {
   // Playpex Console (started with --console, or PLAYPEX_CONSOLE=1): the console
   // picks the profile, this app opens on it (src/app/console-mode.ts)
   handle('console:mode', () => process.argv.includes('--console') || process.env.PLAYPEX_CONSOLE === '1');
+  // the screen a `playpex:` link asked for at start (electron/intents.js), once
+  handle('console:intent', () => {
+    let intent = startIntent;
+    startIntent = null;
+    return intent;
+  });
   handle('display:get', () => ({ scale: config.uiScale() }));
   handle('display:set', scale => config.setUiScale(scale));
   handle('display:shape', shape => {
@@ -238,7 +245,12 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   carryOverStorage();
-  app.on('second-instance', () => {
+  app.on('second-instance', (event, argv) => {
+    // a `playpex:` link while the app runs: this window opens it
+    let intent = require('./intents').fromArgv(argv);
+    if (intent) {
+      send('console:open', intent);
+    }
     if (win) {
       if (win.isMinimized()) {
         win.restore();

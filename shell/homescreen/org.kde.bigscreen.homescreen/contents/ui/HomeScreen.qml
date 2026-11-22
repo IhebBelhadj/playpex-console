@@ -25,6 +25,7 @@ import org.kde.taskmanager as TaskManager
 import "ps" as Ps
 import "profiles" as Profiles
 import "downloads" as Downloads
+import "watch" as Watch
 import "playpex"
 import "../art/index.js" as Art
 
@@ -33,7 +34,8 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: home.canGoBack || picker.active || downloads.active
+    readonly property bool canGoBack: home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active
+    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active
 
     // "Choose a profile": at start, and from the Home overlay
     function openProfiles() {
@@ -43,6 +45,24 @@ Item {
     // Downloads: from the home's chip and the Home overlay's card
     function openDownloads() {
         downloads.open();
+    }
+
+    // Playpex TV at a title (a `playpex:` link, apps/tv/electron/intents.js):
+    // the running one goes there and comes forward; else it starts there,
+    // behind the home's launch screen
+    readonly property string playpexId: "playpex-tv.desktop"
+    function openPlaypex(link) {
+        Qt.openUrlExternally(link);
+        root.claimController(false);
+        const list = Plasmoid.applicationListModel;
+        if (list.isApplicationRunning(root.playpexId)) {
+            list.maximizeApplication(root.playpexId);
+        } else if (titleSheet.active) {
+            titleSheet.launching = true;     // its own "Opening Playpex", over the page
+        } else {
+            const app = root.libraryApps.find(a => a.id === root.playpexId) || { id: root.playpexId, name: "Playpex TV", icon: "playpex-tv" };
+            home.showLaunch(app);
+        }
     }
 
     // read by main.qml: blur / darken the wallpaper while the home has no focus
@@ -68,8 +88,13 @@ Item {
                 // what `when` reads while it is being applied (a binding loop)
                 script: Qt.callLater(() => {
                     home.closeLaunch();     // back from the app: its launch screen goes
+                    PlaypexClient.watchSoon.restart();     // back from Playpex: where you are now
                     if (picker.active) {
                         picker.forceActiveFocus();
+                    } else if (titleSheet.active) {
+                        titleSheet.forceActiveFocus();
+                    } else if (watchSearch.active) {
+                        watchSearch.forceActiveFocus();
                     } else if (downloads.active) {
                         downloads.forceActiveFocus();
                     } else {
@@ -368,8 +393,11 @@ Item {
         downloadProgress: PlaypexClient.downloadingProgress
         onDownloadsRequested: downloads.open()
 
+        onTitleRequested: (t) => titleSheet.open(t)
+        onWatchSearchRequested: watchSearch.open()
+
         // Back steps back inside the home first, then Bigscreen's overlay
-        Bigscreen.BackHandler.enabled: home.canGoBack && !picker.active && !downloads.active
+        Bigscreen.BackHandler.enabled: home.canGoBack && !root.overlaid
         Bigscreen.BackHandler.onActivated: home.back()
 
     }
@@ -378,8 +406,27 @@ Item {
     Downloads.DownloadsScreen {
         id: downloads
         anchors.fill: parent
+        z: active ? 5 : 0          // over Watch's pages when the overlay opens it
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         onDone: home.forceActiveFocus()
+    }
+
+    // ── Watch: Search, a title's page (over the search when it opened it) ──
+    Watch.WatchSearch {
+        id: watchSearch
+        anchors.fill: parent
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+        onTitleRequested: (t) => titleSheet.open(t)
+        onDone: home.forceActiveFocus()
+    }
+    Watch.TitleSheet {
+        id: titleSheet
+        anchors.fill: parent
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+        onPlaypexRequested: (link) => root.openPlaypex(link)
+        onDone: watchSearch.active ? watchSearch.forceActiveFocus() : home.forceActiveFocus()
     }
 
     // a download started (a magnet opened anywhere) or finished

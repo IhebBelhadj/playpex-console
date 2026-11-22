@@ -61,6 +61,7 @@ StartupNotify=true
 StartupWMClass=playpex-tv
 Categories=AudioVideo;Video;Player;TV;
 Keywords=movies;series;streaming;tv;media;
+MimeType=x-scheme-handler/playpex;
 EOF
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 update-desktop-database -q /usr/share/applications || true
@@ -164,6 +165,9 @@ for who in "$TV_USER" "$OWNER"; do
     runuser -u "$who" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         xdg-mime default playpex-open-torrent.desktop x-scheme-handler/magnet application/x-bittorrent \
         && echo "  $who: magnets and .torrent files go to the Playpex server"
+    # playpex: links (the console's Watch, "Open in Playpex") open Playpex TV at a title
+    runuser -u "$who" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+        xdg-mime default playpex-tv.desktop x-scheme-handler/playpex || true
 done
 
 step "Games (GE-Proton, $TV_USER's own prefixes, launchers)"

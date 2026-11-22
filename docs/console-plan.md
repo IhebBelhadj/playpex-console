@@ -12,6 +12,14 @@ Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2
 
 Not done: avatar upload (S3); in Downloads, Add (typing a magnet; the phone relay), choosing files and Play on a finished video (P3, the player); a toast over a running game (the home's toast shows only on the home).
 
+**P4 built 2026-11-22** (tried in a virtual KWin session against the real server, reading only; not yet in the TV session):
+- Watch (`ui/watch/WatchView.qml`), the home's Watch tab: the profile's rows of the server's `home` section (Continue watching as wide cards with the amber line, For you, Because you watched…, My list, trending, plugins' rows), then "Apps for watching" (the Watch category's apps and its library); above them the focused title (name, where you are or what it is, its story), its backdrop drifting behind; cards as Playpex TV's (dim and grey until focused, then full colour at 1.1);
+- the title page (`TitleSheet.qml`): Playpex's moving backdrop, Resume / Play (where the profile is: the Continue watching item, else its episodes' progress), My list, Open in Playpex; a show's seasons and episodes (seen ticks, where you are);
+- Search (`WatchSearch.qml`, the top bar's Search on the Watch tab): on-screen keys, films and shows as you type (`/catalog/search/multi`);
+- Playpex TV at a title: `playpex://movie|show|episode/…` links (`apps/tv/electron/intents.js`; its desktop entry handles `x-scheme-handler/playpex`, the installer makes it the default for `tv` and the owner), opened over Home on start or in the running app (`second-instance`).
+
+Until P3, Resume and Play open Playpex TV on that episode or film (one more press there to play); with the player they will play at once. Not done: the trailer, Sources (with the player), people.
+
 ## 1. What we are building
 
 A living-room console on Linux (Arch, Plasma Bigscreen, Wayland) where the TV boots into one product:

@@ -58,7 +58,10 @@ contextBridge.exposeInMainWorld('playpex', {
   },
   // Playpex Console: whether this app was started by the console (it picks the profile)
   console: {
-    enabled: () => ipcRenderer.invoke('console:mode')
+    enabled: () => ipcRenderer.invoke('console:mode'),
+    // a `playpex:` link's screen: the one the app was started with, the ones opened while it runs
+    intent: () => ipcRenderer.invoke('console:intent'),
+    onOpen: on('console:open')
   },
   power: action => ipcRenderer.invoke('power', action)
 });

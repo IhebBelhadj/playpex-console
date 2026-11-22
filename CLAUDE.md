@@ -37,6 +37,7 @@ tools/fake-server.py &               # a stand-in server for the shell's harness
 /usr/lib/qt6/bin/qml shell/homescreen/ps-harness.qml -- <shots dir>         # the home, without Plasma
 /usr/lib/qt6/bin/qml shell/homescreen/profiles-harness.qml -- <shots dir>   # "Choose a profile"
 /usr/lib/qt6/bin/qml shell/homescreen/downloads-harness.qml -- <shots dir>  # Downloads
+/usr/lib/qt6/bin/qml shell/homescreen/watch-harness.qml -- <shots dir>      # Watch, against the real server (reads only)
 npm run console:build                # the dashboard + Playpex TV's AppImage (into ~/.local/opt/playpex-tv/)
 sudo shell/server/install-server.sh  # the server as a system service, from this repo's source
 sudo shell/install.sh                # onto the TV user (log it out first)

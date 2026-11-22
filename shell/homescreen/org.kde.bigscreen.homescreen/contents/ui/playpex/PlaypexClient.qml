@@ -209,6 +209,130 @@ QtObject {
         }
     }
 
+    // ── Watch ──
+    //
+    // The profile's rows of the server's `home` section (the ones Playpex
+    // TV's Home shows: Continue watching, For you, Because you watched…, My
+    // list, trending, plugins' rows), each {id, title, kind, items, last}.
+    // Rows that don't come with their items are filled in the background.
+
+    property var watchRows: []
+    property bool watchLoading: false
+    // anything that changes them: asked again (a little later, once)
+    signal watchChanged()
+
+    function refreshWatch() {
+        const p = client.profile;
+        if (!p) {
+            client.watchRows = [];
+            return Promise.resolve([]);
+        }
+        client.watchLoading = true;
+        return get("/sections/home/rows?profile=" + encodeURIComponent(p.id)).then(r => {
+            if (!client.profile || client.profile.id !== p.id) {
+                return client.watchRows;
+            }
+            const rows = (r.rows || []).filter(row => row.kind !== "cards" || (row.items || []).length > 0);
+            // a row we had keeps its items while it is asked again (no flash)
+            const before = {};
+            for (const row of client.watchRows) before[row.id] = row;
+            client.watchRows = rows.map(row => Object.assign({}, row, {
+                items: row.items || (before[row.id] ? before[row.id].items : [])
+            }));
+            client.watchLoading = false;
+            for (const row of rows) {
+                if (!row.items) {
+                    fillRow(row.id, p.id);
+                }
+            }
+            return client.watchRows;
+        }).catch(e => {
+            client.watchLoading = false;
+            throw e;
+        });
+    }
+
+    function fillRow(rowId, profileId) {
+        get("/sections/home/rows/" + rowId + "/items?profile=" + encodeURIComponent(profileId)).then(page => {
+            client.watchRows = client.watchRows.map(row => row.id === rowId
+                ? Object.assign({}, row, { items: page.items || [], last: page.last })
+                : row);
+        }).catch(() => {
+            // a row whose source failed (TMDB down, a plugin gone): left out
+            client.watchRows = client.watchRows.filter(row => row.id !== rowId || (row.items || []).length > 0);
+        });
+    }
+
+    readonly property Timer watchSoon: Timer {
+        interval: 800
+        onTriggered: {
+            client.refreshWatch().catch(() => {});
+            client.watchChanged();
+        }
+    }
+    onProfileChanged: {
+        client.watchRows = [];
+        watchSoon.restart();
+    }
+
+    // TMDB's pictures, at a size that covers `width` pixels
+    function tmdb(path, kind, width) {
+        if (!path) {
+            return "";
+        }
+        if (path.indexOf("http") === 0) {
+            return path;
+        }
+        const sizes = kind === "backdrop" ? [300, 780, 1280]
+            : kind === "still" ? [185, 300]
+            : [154, 185, 342, 500, 780];
+        const w = sizes.find(s => s >= width);
+        return "https://image.tmdb.org/t/p/" + (w ? "w" + w : "original") + path;
+    }
+
+    function title(mediaType, tmdbId) {
+        return get("/catalog/titles/" + mediaType + "/" + tmdbId);
+    }
+    function season(tmdbId, number) {
+        return get("/catalog/titles/tv/" + tmdbId + "/seasons/" + number);
+    }
+    function search(query) {
+        return get("/catalog/search/multi?q=" + encodeURIComponent(query)).then(r =>
+            (r.results || []).filter(t => t.mediaType === "movie" || t.mediaType === "tv"));
+    }
+    // where the profile is in a movie ({positionS, durationS, ratio, finished}
+    // or null), in a show's episodes (a list)
+    function movieProgress(tmdbId) {
+        if (!client.profile) return Promise.resolve(null);
+        return get("/profiles/" + client.profile.id + "/progress/movie/" + tmdbId).catch(() => null);
+    }
+    function episodesProgress(tmdbId) {
+        if (!client.profile) return Promise.resolve([]);
+        return get("/profiles/" + client.profile.id + "/progress/tv/" + tmdbId + "/episodes").catch(() => []);
+    }
+    function inWatchlist(mediaType, tmdbId) {
+        if (!client.profile) return Promise.resolve(false);
+        return get("/profiles/" + client.profile.id + "/watchlist/" + mediaType + "/" + tmdbId)
+            .then(r => !!r.inWatchlist).catch(() => false);
+    }
+    function setWatchlist(t, on) {
+        const path = "/profiles/" + client.profile.id + "/watchlist/" + t.mediaType + "/" + t.tmdbId;
+        const done = on ? put(path, { title: t.title, posterPath: t.posterPath || null, backdropPath: t.backdropPath || null })
+                        : del(path);
+        return done.then(r => {
+            client.watchSoon.restart();
+            return on;
+        });
+    }
+
+    // Playpex TV at a title (its `playpex:` links, apps/tv/electron/intents.js)
+    function playpexLink(t, season, episode) {
+        if (!t) return "playpex://home";
+        if (t.mediaType === "movie") return "playpex://movie/" + t.tmdbId;
+        if (season !== undefined && episode !== undefined) return "playpex://episode/" + t.tmdbId + "/" + season + "/" + episode;
+        return "playpex://show/" + t.tmdbId;
+    }
+
     // without the events socket (an older server, a stand-in), it asks
     // instead, while something runs or the Downloads screen shows
     property bool downloadsWatched: false
@@ -304,6 +428,10 @@ QtObject {
             merge(data);
         } else if (topic === "download.removed") {
             client.downloads = client.downloads.filter(d => d.infoHash !== data.infoHash);
+        } else if (topic === "rows.changed" || topic === "session.ended" || topic === "plugin.changed"
+                   || topic === "library.changed") {
+            // something watched, a row edited, a plugin on or off: Watch's rows again
+            client.watchSoon.restart();
         }
     }
 
