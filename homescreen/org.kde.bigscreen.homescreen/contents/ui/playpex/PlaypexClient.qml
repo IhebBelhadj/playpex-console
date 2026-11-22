@@ -6,7 +6,8 @@
 //   PlaypexClient.get("/profiles").then(r => …)   requests: Promises of JSON
 //   PlaypexClient.online, .server                 whether it answers, and what it is
 //   PlaypexClient.profiles, .lastUsedId           "Who's playing?"
-//   PlaypexClient.profile                         the profile on the console
+//   PlaypexClient.profile                         the profile on the console (null: nobody)
+//   PlaypexClient.signIn(id, pin), .signOut()     set it (the server checks the PIN)
 //   PlaypexClient.event(topic, data)              the events WebSocket
 //
 // Offline, it asks again every few seconds; the events socket reconnects
@@ -28,7 +29,9 @@ QtObject {
     property var server: null
     property var profiles: []
     property string lastUsedId: ""
-    // the profile on the console: chosen at start (P1); until then the last used
+    readonly property int maxProfiles: 8
+    // the profile on the console, as the server has it (GET /console/profile):
+    // Playpex TV on the console opens this one. Null: nobody signed in
     property var profile: null
 
     property bool eventsEnabled: true
@@ -96,12 +99,39 @@ QtObject {
     }
 
     function refreshProfiles() {
-        return get("/profiles").then(r => {
-            client.profiles = r.profiles || [];
-            client.lastUsedId = r.lastUsedId || "";
-            const keep = client.profile && client.profiles.find(p => p.id === client.profile.id);
-            client.profile = keep || client.profiles.find(p => p.id === client.lastUsedId) || client.profiles[0] || null;
+        // (a server from before the console's routes answers 404 there: nobody)
+        const onConsole = get("/console/profile").catch(() => ({ profile: null }));
+        return Promise.all([get("/profiles"), onConsole]).then(r => {
+            client.profiles = r[0].profiles || [];
+            client.lastUsedId = r[0].lastUsedId || "";
+            client.profile = r[1].profile || null;
             return client.profiles;
+        });
+    }
+
+    // the console's picker: sign a profile in (its PIN if it has one: the
+    // server answers 403 for a wrong one, 429 after too many) or out
+    function signIn(profileId, pin) {
+        const body = { profileId: profileId };
+        if (pin) {
+            body.pin = pin;
+        }
+        return put("/console/profile", body).then(r => {
+            client.profile = r.profile;
+            client.lastUsedId = r.profile ? r.profile.id : client.lastUsedId;
+            return r.profile;
+        });
+    }
+    function signOut() {
+        return put("/console/profile", { profileId: null }).then(r => {
+            client.profile = null;
+            return null;
+        });
+    }
+
+    function createProfile(fields) {
+        return post("/profiles", fields).then(p => {
+            return refreshProfiles().then(() => p);
         });
     }
 
@@ -162,11 +192,14 @@ QtObject {
         socket.active = socketWanted;
     }
 
-    // what the client keeps up to date itself. The server has no profile
-    // events yet (P1 adds host.profile.changed): profiles are asked again
+    // what the client keeps up to date itself. Profiles are also asked again
     // whenever the socket (re)opens, so a restart of the server is caught up
     function handle(topic, data) {
+        if (topic === "console.profile.changed") {
+            refreshProfiles();
+        }
     }
 
-    Component.onCompleted: connect()
+    // later: whoever made it may set baseUrl first (the harnesses do)
+    Component.onCompleted: Qt.callLater(connect)
 }

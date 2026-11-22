@@ -1,13 +1,17 @@
 # Playpex Console: plan
 
-Status: proposed 2026-11-22. **P0 built 2026-11-22** (uncommitted; not yet tried in the TV session): the fork, `PlaypexTheme` generated from Playpex's tokens, Playpex's avatars and mark, `PlaypexClient` (tried against the real server: profiles, events), `PlaypexBackdrop` on Games. The server was already a system service (D2). Working name **Playpex Console** (repo `playpex-console`).
+Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2026-11-22** (not yet tried in the TV session; needs a new Playpex Media Server and Playpex TV built from the fork `~/projects/playpex-fork`, branch `console`):
+- console side: the boot sequence (KSplash), "Choose a profile" (PIN pad, Add Profile, on-screen keyboard), the mark and the profile in the top bar, Switch profile in the Home overlay;
+- fork side (`~/projects/playpex-fork`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
+
+Not done: avatar upload (S3).
 
 ## 1. What we are building
 
 A living-room console on Linux (Arch, Plasma Bigscreen, Wayland) where the TV boots into one product:
 
 1. A **boot sequence** dedicated to the console (Playpex mark, sound, motion), not the Playpex TV splash video.
-2. **Who's playing?**: console profiles, PlayStation-style, chosen at start, switchable from the Home overlay.
+2. **Choose a profile**: console profiles, PlayStation-style, chosen at start, switchable from the Home overlay.
 3. **Home** (what we have now, `PsHome`), with the Playpex mark in the top bar.
 4. **Games**: the library we have, plus per-profile playtime, achievements and progress (read from save files where a game allows it) and per-profile saves.
 5. **Watch**: Google TV-like: Continue watching, recommendations, search, all straight from the Playpex server. "Open Playpex" for the full app, with its filters and sources.
@@ -19,7 +23,10 @@ Not in this plan: the music player card in the overlay. Its slot is reserved, an
 
 ### Rules
 
-- **Playpex standalone keeps working as it does today.** Every change to the Playpex repo is additive: new routes, a `console` client mode switched on only by the console, and new plugin categories with `media` as the default. Playpex TV on Windows, macOS or a desktop, Playpex Mobile and the dashboard see no difference.
+- **The Playpex folder (`~/projects/Playpex`) is never modified**, not even on a branch.
+  - Every change Playpex needs for the console is made in the fork, **`~/projects/playpex-fork`**: a git clone of Playpex, branch `console`, remote `playpex` (fetch only, pushing is disabled).
+  - The fork's changes stay additive: new routes, a `console` client mode switched on only by the console, and new plugin categories with `media` as the default. That keeps them easy to bring over later if you choose to.
+  - Playpex itself, Playpex TV on Windows, macOS or a desktop, Playpex Mobile and the dashboard see no difference.
 - **One backend.** The Playpex Media Server is the console's data layer: profiles, progress, downloads, plugins, and now games. Nothing about the user is kept twice.
 - **Everything Playpex follows the Playpex look, wherever it runs.**
   - Covered: the player, Watch, the title sheet, Downloads and the profile picker.
@@ -74,7 +81,7 @@ Most of Watch and Downloads is client work against an API that's already there. 
 **D1. Repositories.**
 - `playpex-bigscreen` is frozen as it is now. It isn't a git repo yet: `git init`, commit, tag `bigscreen-1.0`.
 - `playpex-console` is forked from it by `git clone`, so its history starts there.
-- Playpex changes go on a `console` branch and are merged into main step by step. They are additive, so main can take them as they land.
+- Playpex changes go into the fork `~/projects/playpex-fork` (branch `console`), never into `~/projects/Playpex`. The console's server and Playpex TV are built from the fork. The fork takes Playpex's new work by fetching from its `playpex` remote.
 - The plain Bigscreen setup stays installable from the frozen repo.
 
 **D2. The server is a system service.** Already true: `server/install-server.sh` installed `playpex-media-server.service`, which starts at boot, before anyone logs in. It runs as `iheb`, the owner of the library, with iheb's data (`~/.config/Playpex`, `~/.cache/Playpex`).
@@ -144,7 +151,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
   - the Playpex mark drawn in and lit by shaders;
   - a slow particle drift;
   - one zen chord, made with the same synthesizer as the navigation sounds.
-- About 4 s. It ends on "Who's playing?".
+- About 4 s. It ends on "Choose a profile".
 - It renders sharp at any resolution and never stutters on a codec.
 - I don't need EffectCraft for this. If you'd rather have a pre-rendered film, make it there and the theme plays it instead (QtMultimedia). The plan supports both.
 - Later, an optional Plymouth theme can carry the same mark from power-on.
@@ -178,7 +185,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
 
 ## 5. The console's screens
 
-- **Boot** → **Who's playing?**: Playpex's avatars in a row, the last one focused, a PIN pad when locked, and "Add profile" (name, avatar, kid, PIN).
+- **Boot** → **Choose a profile**: Playpex's avatars in a row, the last one focused, a PIN pad when locked, and "Add profile" (name, avatar, kid, PIN).
 - **Top bar**:
   - on the left, the Playpex mark (mark only, no name) and the zone tabs **Games · Watch · Apps**;
   - on the right, a downloads chip (only while something downloads), the clock, and the profile's avatar.
@@ -202,7 +209,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
   - a toast when a download finishes.
 - **Settings**: Profiles · Media (media plugins, rows, player) · Games (game plugins, launchers and accounts, saves, Proton) · Downloads · Display · Sound · Controllers · System.
 
-## 6. Changes to the Playpex repo (all additive)
+## 6. Changes in the Playpex fork (`~/projects/playpex-fork`, all additive)
 
 | # | Change | Used by |
 |---|---|---|
@@ -232,9 +239,15 @@ Done when: Home looks the same, except that its backdrop now drifts like Playpex
 
 **P1. Boot and profiles**
 1. The KSplash boot theme (D7) and the Playpex mark in the top bar.
-2. "Who's playing?", the PIN pad and Add profile; S2 and S3 on the server.
+2. "Choose a profile", the PIN pad and Add profile; S2 and S3 on the server.
 3. Switch profile in the overlay.
 4. Playpex TV console mode, profile part (S7).
+
+As built:
+- The route is `/console/profile`, not `/host/profile`: "host" already means the desktop app in the server.
+- It is kept in `<config>/console.json`, so a restart of the server doesn't sign a locked profile out.
+- The picker is titled "Choose a profile": the console does more than games.
+- Playpex TV goes into console mode with `--console` or `PLAYPEX_CONSOLE=1`. The installer sets the variable for the TV session only.
 
 Done when: the TV boots → the sequence → you pick a profile → Home; Playpex TV opens straight on that profile.
 

@@ -22,6 +22,7 @@ import org.kde.layershell as LayerShell
 import org.kde.plasma.private.volume as Volume
 
 import "../ps" as Ps
+import "../playpex"
 import "../../art/index.js" as Art
 
 Window {
@@ -35,6 +36,7 @@ Window {
     signal minimizeAllTasksRequested()
     signal searchRequested()
     signal settingsRequested()
+    signal switchProfileRequested()
 
     property bool _pendingScreenshot: false
 
@@ -158,6 +160,9 @@ Window {
     readonly property bool keyboardOn: Keyboards.KWinVirtualKeyboard.mode === Keyboards.KWinVirtualKeyboard.AnyInput
 
     readonly property var controls: [
+        // the profile on the console: Switch profile (Playpex's profiles)
+        { key: "profile", name: PlaypexClient.profile ? i18n("%1 · Switch profile", PlaypexClient.profile.name) : i18n("Choose a profile"),
+          avatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : "", icon: "system-switch-user-symbolic" },
         { key: "search", name: i18n("Search"), icon: "system-search-symbolic" },
         { key: "controller", name: i18n("Controller"), icon: "input-gamepad-symbolic",
           on: !ControllerHandler.ControllerHandlerStatus.inputManuallySuppressed, hidden: !window.controllerShown },
@@ -174,6 +179,10 @@ Window {
 
     function control(key) {
         switch (key) {
+        case "profile":
+            window.hideOverlay();
+            window.switchProfileRequested();
+            break;
         case "search":
             window.searchRequested();
             window.hideOverlay();

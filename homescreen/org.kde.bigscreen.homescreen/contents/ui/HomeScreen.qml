@@ -23,13 +23,21 @@ import org.kde.plasma.private.kicker 0.1 as Kicker
 import org.kde.taskmanager as TaskManager
 
 import "ps" as Ps
+import "profiles" as Profiles
+import "playpex"
 import "../art/index.js" as Art
 
 Item {
     id: root
 
     // read by main.qml: whether Back still has a step to take inside the home
-    readonly property bool canGoBack: home.canGoBack
+    // (the profile picker takes Back itself)
+    readonly property bool canGoBack: home.canGoBack || picker.active
+
+    // "Choose a profile": at start, and from the Home overlay
+    function openProfiles() {
+        picker.open();
+    }
 
     // read by main.qml: blur / darken the wallpaper while the home has no focus
     readonly property bool blurBackground: root.Window.activeFocusItem === null
@@ -54,7 +62,11 @@ Item {
                 // what `when` reads while it is being applied (a binding loop)
                 script: Qt.callLater(() => {
                     home.closeLaunch();     // back from the app: its launch screen goes
-                    home.forceActiveFocus();
+                    if (picker.active) {
+                        picker.forceActiveFocus();
+                    } else {
+                        home.forceActiveFocus();
+                    }
                     controllerClaim.restart();
                 })
             }
@@ -216,7 +228,10 @@ Item {
         onTriggered: root.rebuildLists()
     }
 
-    Component.onCompleted: rebuild.start()
+    Component.onCompleted: {
+        rebuild.start();
+        picker.open();
+    }
 
     // Games, Watch (films, shows, music: Playpex TV, players) or Apps
     function categoryOf(categories) {
@@ -337,9 +352,24 @@ Item {
         onSearchRequested: Plasmoid.openSearch()
         onSettingsRequested: Plasmoid.openSettings()
 
+        profileName: PlaypexClient.profile ? PlaypexClient.profile.name : ""
+        profileAvatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : ""
+        onProfileRequested: picker.open()
+
         // Back steps back inside the home first, then Bigscreen's overlay
-        Bigscreen.BackHandler.enabled: home.canGoBack
+        Bigscreen.BackHandler.enabled: home.canGoBack && !picker.active
         Bigscreen.BackHandler.onActivated: home.back()
 
+    }
+
+    // ── "Choose a profile": over the home, at start and when asked ──
+    Profiles.ProfilePicker {
+        id: picker
+        anchors.fill: parent
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        onDone: (profile) => home.forceActiveFocus()
+        // Back is the picker's own while it shows, by its keys (the shell's
+        // and the home's Back handlers stand aside: canGoBack above): it goes
+        // back to the home only when a profile is already signed in
     }
 }

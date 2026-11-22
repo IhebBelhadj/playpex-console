@@ -13,6 +13,8 @@ like a small singing bowl.
   open.wav     the Home overlay coming up: a small bowl struck softly
   switch.wav   going from one app to another: a breath of air, a bell note
   launch.wav   starting a game or an app: a low bowl, swelling, a high note
+  boot.wav     the console starting (the boot sequence): a slow, warm D chord
+               swelling in under the mark, a far high shimmer as it lights
 
     make-sounds.py <out dir>
 """
@@ -125,6 +127,17 @@ def launch(t):
     return bowl(t, D4, 0.05, 0.9) + 0.45 * bowl(t - 0.16, A4, 0.06, 0.7) \
         + 0.12 * sine(t - 0.32, D6) * env(t - 0.32, 0.02, 0.4)
 
+def boot(t):
+    # D3, A3, D4, F#4 swelling in one after another (a slow strum), one bowl
+    # an octave up as the mark is lit, then a far shimmer that fades
+    s = 0.0
+    for i, (f, g) in enumerate(((D3, 0.9), (A3, 0.7), (D4, 0.55), (Fs4, 0.4))):
+        t0 = i * 0.12
+        s += g * sine(t - t0, f, ((1, 1.0), (2, 0.08), (3, 0.02))) * env(t - t0, 0.9, 2.2)
+    s += 0.35 * bowl(t - 0.9, D5, 0.05, 1.4)
+    s += 0.06 * sine(t - 1.4, A6) * env(t - 1.4, 0.4, 0.9)
+    return s
+
 out = sys.argv[1]
 write(f'{out}/moving.wav', render(0.16, moving, 0.13))
 write(f'{out}/row.wav', render(0.2, row, 0.12))
@@ -134,4 +147,5 @@ write(f'{out}/edge.wav', render(0.16, edge, 0.14))
 write(f'{out}/open.wav', room(render(1.1, open_, 0.15), length=0.4))
 write(f'{out}/switch.wav', room(render(0.7, switch, 0.13)))
 write(f'{out}/launch.wav', room(render(2.0, launch, 0.17), length=0.5))
+write(f'{out}/boot.wav', room(render(4.2, boot, 0.2), length=0.8))
 print('wrote', out)

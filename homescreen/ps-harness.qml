@@ -35,6 +35,8 @@ Window {
             id: home
             anchors.fill: parent
             soundsEnabled: false
+            profileName: "Sam"
+            profileAvatar: "avatar-07"
             rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").slice(0, 6) })
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)

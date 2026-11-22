@@ -17,6 +17,7 @@
 
 import QtQuick
 import "../theme"
+import "../profiles" as Profiles
 import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -54,6 +55,10 @@ FocusScope {
     signal closeRequested(string id)
     signal searchRequested()
     signal settingsRequested()
+    // the profile on the console (its picture top right): A opens "Choose a profile"
+    property string profileName: ""
+    property string profileAvatar: ""
+    signal profileRequested()
 
     // each category's shelf: the size of the focused tile and of the others
     // (design pixels), and which art fills them
@@ -320,6 +325,20 @@ FocusScope {
 
     }
 
+    // ── Playpex's mark, in the margin before the words ──
+    Image {
+        id: mark
+        width: 46 * root.u
+        height: width
+        x: root.leftMargin - width - 26 * root.u
+        y: tabs.y + tabs.height - 18 * root.u - height * 0.92
+        source: ConsoleTheme.mark
+        sourceSize.width: Math.ceil(width * 2)
+        fillMode: Image.PreserveAspectFit
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+    }
+
     // ── the categories: a scale of words, top left ──
     FocusScope {
         id: tabs
@@ -413,8 +432,14 @@ FocusScope {
         property int index: 0
         readonly property var items: [
             { key: "search", icon: "system-search-symbolic", name: root.translate("Search") },
-            { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") }
+            { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") },
+            { key: "profile", icon: "system-switch-user-symbolic", name: root.profileName || root.translate("Choose a profile"), avatar: root.profileAvatar }
         ]
+        function activate(key) {
+            if (key === "search") root.searchRequested();
+            else if (key === "settings") root.settingsRequested();
+            else root.profileRequested();
+        }
 
         Keys.onLeftPressed: {
             if (index === 0) {
@@ -441,7 +466,7 @@ FocusScope {
         Keys.onReturnPressed: (event) => {
             if (event.isAutoRepeat) return;
             sounds.play(sounds.select);
-            if (items[index].key === "search") root.searchRequested(); else root.settingsRequested();
+            activate(items[index].key);
         }
 
         Row {
@@ -466,15 +491,24 @@ FocusScope {
 
                     Kirigami.Icon {
                         anchors.centerIn: parent
+                        visible: !utility.modelData.avatar
                         width: 26 * root.u
                         height: width
                         source: utility.modelData.icon
                         isMask: true
                         color: utility.focused ? PlaypexTheme.ink : PlaypexTheme.white
                     }
+                    // the profile's picture, round; white around it when focused
+                    Profiles.ProfileAvatar {
+                        anchors.fill: parent
+                        anchors.margins: utility.focused ? 4 * root.u : 0
+                        visible: !!utility.modelData.avatar
+                        avatar: utility.modelData.avatar || ""
+                        radius: width / 2
+                    }
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: utility.modelData.key === "search" ? root.searchRequested() : root.settingsRequested()
+                        onClicked: utilities.activate(utility.modelData.key)
                     }
                 }
             }

@@ -8,6 +8,9 @@ The console being built from Playpex and Plasma Bigscreen: the plan and its stat
 - `contents/ui/theme/ConsoleTheme.qml`: what is only the console's (Jost, the mark, avatars by id, the backdrop's motion).
 - `contents/ui/playpex/PlaypexClient.qml`: the link to the Playpex Media Server on this machine (loopback, no pairing): requests as Promises, the profiles, the events WebSocket with back-off.
 - `contents/ui/ps/PlaypexBackdrop.qml`: Playpex's moving backdrop (a 20 s zoom to 1.13, a 1 s fade, Playpex's grade in `contents/shaders/grade.frag`; `tools/build-shaders.sh` compiles it).
+- `contents/ui/profiles/`: "Choose a profile" (plan P1), in Playpex's look: `ProfilePicker` (at start and from the Home overlay's profile control), `PinPad`, `ProfileEditor` (Add Profile), `TextKeyboard`, `ProfileAvatar`, `PxButton`. The profiles are the Playpex server's; choosing one signs it in on the console (`PUT /console/profile`), and Playpex TV, started in the TV session (`PLAYPEX_CONSOLE=1`, set by the installer), opens on it.
+- Try it without Plasma: `tools/fake-server.py &` then `/usr/lib/qt6/bin/qml homescreen/profiles-harness.qml -- <screenshot dir>`.
+- The boot sequence: `look-and-feel/tv.playpex.bigscreen/contents/splash/` (`Splash.qml`, the mark's shader `shaders/mark.frag`, the chord `sounds/boot.wav` from `sounds/make-sounds.py`).
 - The server runs as a system service from boot (`server/install-server.sh`, `playpex-media-server.service`), as the owner of the library, with their data: every session on this machine uses the same one.
 
 ## The Bigscreen dressing

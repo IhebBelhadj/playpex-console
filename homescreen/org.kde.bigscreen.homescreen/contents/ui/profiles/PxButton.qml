@@ -1,0 +1,48 @@
+// Playpex's button (apps/tv/src/app/ui/atoms/px-button): square, a thin
+// outline, muted text; focused: white with ink text. variant "filled" is
+// the soft-white primary, "primary" a white outline. caps: spaced capitals.
+
+import QtQuick
+import "../theme"
+
+Rectangle {
+    id: root
+
+    property string label: ""
+    property string variant: "outline"     // outline | filled | primary
+    property bool caps: true
+    property bool large: false
+    property bool focused: false
+    property bool available: true
+
+    signal clicked()
+
+    implicitWidth: text.implicitWidth + (large ? PlaypexTheme.dp(68) : PlaypexTheme.dp(60))
+    implicitHeight: text.implicitHeight + PlaypexTheme.dp(24)
+    opacity: available ? 1 : 0.4
+
+    color: focused ? PlaypexTheme.colorFocus
+        : variant === "filled" ? PlaypexTheme.surfaceFillSoft : "transparent"
+    border.width: PlaypexTheme.dp(1)
+    border.color: focused ? PlaypexTheme.colorFocus
+        : variant === "filled" ? PlaypexTheme.surfaceFillSoft
+        : variant === "primary" ? PlaypexTheme.colorFocus : PlaypexTheme.colorOutline
+    Behavior on color { ColorAnimation { duration: PlaypexTheme.durFast } }
+
+    Text {
+        id: text
+        anchors.centerIn: parent
+        text: root.caps ? root.label.toUpperCase() : root.label
+        color: root.focused || root.variant === "filled" ? PlaypexTheme.colorOnFocus
+            : root.variant === "primary" ? PlaypexTheme.colorText : PlaypexTheme.colorTextMuted
+        font.family: PlaypexTheme.fontBook
+        font.weight: PlaypexTheme.fontBookWeight
+        font.pixelSize: root.large ? PlaypexTheme.textLead : PlaypexTheme.textLabel
+        font.letterSpacing: root.caps ? PlaypexTheme.dp(2) : 0
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: if (root.available) root.clicked()
+    }
+}

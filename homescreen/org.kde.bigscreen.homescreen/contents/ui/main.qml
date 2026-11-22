@@ -257,6 +257,11 @@ ContainmentItem {
         onMinimizeAllTasksRequested: tasksModel.minimizeAllTasks()
         onSearchRequested: Plasmoid.openSearch()
         onSettingsRequested: Plasmoid.openSettings()
+        // Switch profile: back to the home, "Choose a profile" over it
+        onSwitchProfileRequested: {
+            tasksModel.minimizeAllTasks();
+            homeScreen.openProfiles();
+        }
     }
 
     // Homescreen background - only loaded when wallpaperBlur setting is enabled

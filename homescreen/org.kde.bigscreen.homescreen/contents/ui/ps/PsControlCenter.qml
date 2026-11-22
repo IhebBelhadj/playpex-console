@@ -18,6 +18,7 @@
 
 import QtQuick
 import "../theme"
+import "../profiles" as Profiles
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -546,11 +547,20 @@ FocusScope {
 
                             Kirigami.Icon {
                                 anchors.centerIn: parent
+                                visible: !control.modelData.avatar
                                 width: 28 * root.u
                                 height: width
-                                source: control.modelData.icon
+                                source: control.modelData.icon || ""
                                 isMask: true
                                 color: control.focused ? root.ink : PlaypexTheme.white
+                            }
+                            // the profile: its picture in the disc (white around it when focused)
+                            Profiles.ProfileAvatar {
+                                anchors.fill: parent
+                                anchors.margins: control.focused ? 4 * root.u : 0
+                                visible: !!control.modelData.avatar
+                                avatar: control.modelData.avatar || ""
+                                radius: width / 2
                             }
                             // a switch that is on: amber means "on"
                             Rectangle {

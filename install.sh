@@ -138,6 +138,13 @@ install -m644 -o "$TV_USER" -g "$TV_USER" "$HERE"/sounds/moving.wav "$HERE"/soun
 # Bigscreen keeps them off unless asked (Settings → navigation sounds); the
 # home and the Home overlay play theirs only when it is on
 kw --file plasmabigscreenrc --group General --key navigationSoundEnabled --type bool true
+step "Playpex Console mode for Playpex TV (this session only)"
+# Playpex TV started in the TV session opens on the console's profile (its
+# own picker and splash are the console's); the desktop's Playpex TV is untouched
+install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config/plasma-workspace" "$TV_HOME/.config/plasma-workspace/env"
+echo 'export PLAYPEX_CONSOLE=1' > "$TV_HOME/.config/plasma-workspace/env/playpex-console.sh"
+chown "$TV_USER:$TV_USER" "$TV_HOME/.config/plasma-workspace/env/playpex-console.sh"
+
 step "Console-style home screen"
 # the TV user's own copy of Bigscreen's home (Plasma loads it before /usr/share's);
 # delete that folder to get KDE's home back
