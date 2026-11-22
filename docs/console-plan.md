@@ -32,6 +32,12 @@ Until P3, Resume and Play open Media Manager on that episode or film (one more p
 
 Not done: subtitle styling from Playpex's subtitle settings beyond size; the stats panel's mpv details; Downloads' Play on a finished video; Windows and macOS (P3.4).
 
+**P6 built 2026-11-22** (tried against `tools/fake-server.py`; the server part by its contract tests, 501 pass):
+- server (S4): `security.consoleAdmin` (off by default; the dashboard's Settings, Security: "Settings on Playpex Console"): the console on this machine (loopback, its X-Playpex-Client, no Origin) passes `requireAdmin`;
+- the console's Settings (`ui/settings/SettingsScreen.qml`): Plugins (on / off; X: a plugin's options: switch, choice, slider, number, text / URL / secret with the on-screen keys, actions), Downloads (downloads at once, the router's port), Profiles ("Choose a profile"), Display and sound (Bigscreen's settings), System (the server, the dashboard's address).
+
+Not done: plugins' `list` options and profile-scope options (the dashboard); a QR code to the dashboard.
+
 ## 1. What we are building
 
 A living-room console on Linux (Arch, Plasma Bigscreen, Wayland) where the TV boots into one product:

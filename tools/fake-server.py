@@ -176,12 +176,57 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(404, 'NOT_FOUND', 'No such download')
             DOWNLOADS.remove(d)
             return self.answer(200, {'ok': True})
+        # the admin's routes, as Playpex Console's Settings use them (security.consoleAdmin on)
+        if method == 'GET' and path == '/admin/plugins':
+            return self.answer(200, {'plugins': PLUGINS, 'kept': [], 'developerMode': False, 'publisherKeys': [], 'devDir': '', 'pluginsDir': ''})
+        m = re.fullmatch(r'/admin/plugins/([a-z0-9.-]+)', path)
+        if method == 'PATCH' and m:
+            p = next((x for x in PLUGINS if x['id'] == m.group(1)), None)
+            if not p:
+                return self.fail(404, 'NOT_FOUND', 'No such plugin')
+            p['enabled'] = bool(self.body().get('enabled'))
+            p['state'] = 'enabled' if p['enabled'] else 'disabled'
+            return self.answer(200, p)
+        m = re.fullmatch(r'/admin/plugins/([a-z0-9.-]+)/settings', path)
+        if m and m.group(1) in PLUGIN_SETTINGS:
+            ps = PLUGIN_SETTINGS[m.group(1)]
+            if method == 'PUT':
+                for k, v in (self.body().get('values') or {}).items():
+                    if any(d['key'] == k and d['type'] == 'secret' for d in ps['definitions']):
+                        ps['secrets'][k] = bool(v)
+                    else:
+                        ps['server'][k] = v
+            return self.answer(200, ps)
+        if path == '/admin/settings':
+            if method == 'PUT':
+                for group, values in self.body().items():
+                    SETTINGS.setdefault(group, {}).update(values)
+            return self.answer(200, {'settings': SETTINGS, 'sources': {}, 'env': {}, 'file': '', 'logLevels': [], 'engines': [], 'engine': 'webtorrent'})
         return self.fail(404, 'NOT_FOUND', 'No route ' + method + ' ' + path)
 
     def do_GET(self): self.route('GET')
     def do_POST(self): self.route('POST')
     def do_PUT(self): self.route('PUT')
     def do_DELETE(self): self.route('DELETE')
+    def do_PATCH(self): self.route('PATCH')
+
+PLUGINS = [
+    {'id': 'opensubtitles', 'name': 'OpenSubtitles', 'version': '1.4.0', 'description': 'Subtitles in your languages, found by the film or episode', 'origin': 'repository', 'enabled': True, 'state': 'enabled', 'error': None},
+    {'id': 'torrentio', 'name': 'Torrentio', 'version': '2.1.0', 'description': 'Torrents for films and shows', 'origin': 'repository', 'enabled': True, 'state': 'enabled', 'error': None},
+    {'id': 'trakt', 'name': 'Trakt', 'version': '0.9.2', 'description': None, 'origin': 'url', 'enabled': False, 'state': 'disabled', 'error': None},
+]
+PLUGIN_SETTINGS = {
+    'opensubtitles': {'plugin': 'opensubtitles', 'state': 'enabled', 'personal': [], 'profiles': [], 'secrets': {'apiKey': True},
+        'definitions': [
+            {'key': 'languages', 'scope': 'server', 'type': 'choice', 'label': 'Language', 'level': 'basic', 'options': [{'value': 'en', 'label': 'English'}, {'value': 'fr', 'label': 'French'}, {'value': 'ar', 'label': 'Arabic'}]},
+            {'key': 'hearingImpaired', 'scope': 'server', 'type': 'switch', 'label': 'Subtitles for the hard of hearing', 'level': 'basic'},
+            {'key': 'maxResults', 'scope': 'server', 'type': 'number', 'label': 'Results per search', 'level': 'basic', 'min': 5, 'max': 50, 'step': 5, 'integer': True},
+            {'key': 'apiKey', 'scope': 'server', 'type': 'secret', 'label': 'API key', 'level': 'advanced', 'description': 'From opensubtitles.com'},
+            {'key': 'clearCache', 'scope': 'server', 'type': 'action', 'label': 'Forget found subtitles', 'level': 'advanced'},
+        ],
+        'server': {'languages': 'en', 'hearingImpaired': False, 'maxResults': 20}},
+}
+SETTINGS = {'downloads': {'maxActive': 3, 'portForwarding': False}, 'storage': {'downloadDir': ''}}
 
 print(f'fake Playpex server on http://127.0.0.1:{PORT}', flush=True)
 ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

@@ -26,6 +26,7 @@ import "ps" as Ps
 import "profiles" as Profiles
 import "downloads" as Downloads
 import "boot" as Boot
+import "settings" as SettingsUi
 import "watch" as Watch
 import "playpex"
 import "../art/index.js" as Art
@@ -35,8 +36,8 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active
-    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active
+    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active
+    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active
 
     // "Choose a profile": at start, and from the Home overlay
     function openProfiles() {
@@ -93,6 +94,8 @@ Item {
                         boot.forceActiveFocus();
                     } else if (picker.active) {
                         picker.forceActiveFocus();
+                    } else if (settingsScreen.active) {
+                        settingsScreen.forceActiveFocus();
                     } else if (titleSheet.active) {
                         titleSheet.forceActiveFocus();
                     } else if (watchSearch.active) {
@@ -354,7 +357,7 @@ Item {
         onLaunchRequested: (id) => root.launch(id)
         onCloseRequested: (id) => root.close(id)
         onSearchRequested: Plasmoid.openSearch()
-        onSettingsRequested: Plasmoid.openSettings()
+        onSettingsRequested: settingsScreen.open()
 
         profileName: PlaypexClient.profile ? PlaypexClient.profile.name : ""
         profileAvatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : ""
@@ -380,6 +383,18 @@ Item {
         z: active ? 5 : 0          // over Watch's pages when the overlay opens it
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         onDone: home.forceActiveFocus()
+    }
+
+    // ── Settings (plan P6), over the home ──
+    SettingsUi.SettingsScreen {
+        id: settingsScreen
+        anchors.fill: parent
+        z: active ? 4 : 0
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+        onDone: home.forceActiveFocus()
+        onProfilesRequested: picker.open()
+        onSystemSettingsRequested: Plasmoid.openSettings()
     }
 
     // ── Watch: Search, a title's page (over the search when it opened it) ──
@@ -425,7 +440,7 @@ Item {
         id: picker
         anchors.fill: parent
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
-        onDone: (profile) => home.forceActiveFocus()
+        onDone: (profile) => settingsScreen.active ? settingsScreen.forceActiveFocus() : home.forceActiveFocus()
         // Back is the picker's own while it shows, by its keys (the shell's
         // and the home's Back handlers stand aside: canGoBack above): it goes
         // back to the home only when a profile is already signed in
@@ -448,7 +463,8 @@ Item {
         z: 50
         u: root.height / 1080
         visible: !boot.running && !picker.active
-        hints: titleSheet.active ? titleSheet.hints
+        hints: settingsScreen.active ? settingsScreen.hints
+            : titleSheet.active ? titleSheet.hints
             : watchSearch.active ? watchSearch.hints
             : downloads.active ? downloads.hints
             : home.hints
