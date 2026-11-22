@@ -19,9 +19,9 @@ Window {
         app("gow", "God of War", "applications-games", "Kratos and Atreus set out across the Norse realms", "games", art("playpex-game-god-of-war")),
         app("rdr2", "Red Dead Redemption 2", "applications-games", "America, 1899. Arthur Morgan and the Van der Linde gang", "games", Object.assign(art("playpex-game-rdr2"), { running: true })),
         app("steam", "Steam", "steam", "Play your games", "games"),
-        app("ptv", "Playpex TV", "playpex-tv", "Your library. Every screen.", "watch", Object.assign(art("playpex-tv"), { running: true })),
-        app("vlc", "VLC media player", "vlc", "Read, capture, broadcast your multimedia streams", "watch"),
-        app("elisa", "Elisa", "elisa", "Play your music", "watch"),
+        app("ptv", "Media Manager", "playpex-tv", "Films and shows from your Playpex server", "watch", Object.assign(art("playpex-tv"), { running: true })),
+        app("vlc", "VLC media player", "vlc", "Read, capture, broadcast your multimedia streams", "apps"),
+        app("elisa", "Elisa", "elisa", "Play your music", "apps"),
         app("firefox", "Firefox", "firefox", "Browse the World Wide Web", "apps"),
         app("dolphin", "Dolphin", "system-file-manager", "File manager", "apps"),
         app("kdeconnect", "KDE Connect", "kdeconnect", "Your phone and this TV", "apps"),
@@ -54,7 +54,7 @@ Window {
             downloadStatus: "and 1 more  ·  8.5 MB/s"
             cards: [{ key: "home", name: "Home", icon: "go-home-symbolic" },
                     { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: w.pkg + "art/playpex-game-rdr2/poster.jpg", backdrop: w.pkg + "art/playpex-game-rdr2/backdrop.jpg" },
-                    { key: "task:1", name: "Playpex TV", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },
+                    { key: "task:1", name: "Media Manager", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },
                     { key: "task:2", name: "Firefox", icon: "firefox", running: true }]
             controls: [{ key: "search", name: "Search", icon: "system-search-symbolic" },
                        { key: "controller", name: "Controller", icon: "input-gamepad-symbolic", on: true },

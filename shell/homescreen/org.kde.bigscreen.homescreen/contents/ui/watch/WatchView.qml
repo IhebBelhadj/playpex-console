@@ -1,7 +1,7 @@
 // Watch (plan P4): the home's Watch tab, a native client of the Playpex
 // server. The profile's rows of the server's Home (as Playpex TV's: Continue
 // watching, For you, Because you watched…, My list, trending, plugins' rows),
-// then the apps for watching. Above them, the focused title: its name, what
+// under the apps for watching (Media Manager), first so they are at hand. Above them, the focused title: its name, what
 // it is, its story; behind it, its backdrop (PsHome draws it, from
 // `backdrop`, with Playpex's slow drift).
 //
@@ -104,21 +104,22 @@ FocusScope {
 
     readonly property var rails: {
         const out = [];
-        for (const row of PlaypexClient.watchRows) {
-            const items = (row.items || []).map(it => root.entry(row, it))
-                .filter(e => e.kind !== "title" || (e.tmdbId > 0 && !!e.title));
-            if (items.length > 0) {
-                out.push({ id: row.id, title: row.title, wide: row.kind === "progress" || row.variant === "landscape", items: items });
-            }
-        }
+        // the apps for watching first (Media Manager), at hand
         const apps = root.apps.map(a => ({
-            key: "app:" + a.id, kind: a.library ? "library" : "app", wide: true, app: a,
+            key: "app:" + a.id, kind: "app", wide: true, app: a,
             title: a.name, image: a.card || a.backdrop || "", iconSource: a.card || a.backdrop ? "" : a.icon,
             backdrop: a.backdrop || "", tint: a.tint, subtitle: "", meta: a.running ? root.translate("Running") : "",
             overview: a.comment || "", logo: a.logo || "", progress: -1
         }));
         if (apps.length > 0) {
             out.push({ id: "__apps__", title: root.translate("Apps for watching"), wide: true, items: apps });
+        }
+        for (const row of PlaypexClient.watchRows) {
+            const items = (row.items || []).map(it => root.entry(row, it))
+                .filter(e => e.kind !== "title" || (e.tmdbId > 0 && !!e.title));
+            if (items.length > 0) {
+                out.push({ id: row.id, title: row.title, wide: row.kind === "progress" || row.variant === "landscape", items: items });
+            }
         }
         return out;
     }

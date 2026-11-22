@@ -4,7 +4,7 @@
 //
 //   /usr/lib/qt6/bin/qml shell/homescreen/watch-harness.qml -- <dir for screenshots> [server URL]
 //
-// Walks through: the Watch tab, a row along, the next row, a show's page
+// Walks through: the Watch tab (Media Manager first), Continue watching, the next row, a show's page
 // (its seasons, its episodes), Search ("dune"), a film's page.
 
 import QtQuick
@@ -34,8 +34,7 @@ Window {
 
     function art(d) { return { card: w.pkg + "art/" + d + "/card.jpg", poster: w.pkg + "art/" + d + "/poster.jpg", backdrop: w.pkg + "art/" + d + "/backdrop.jpg", logo: w.pkg + "art/" + d + "/logo.png" }; }
     readonly property var watchApps: [
-        Object.assign({ id: "playpex-tv.desktop", name: "Playpex TV", icon: "playpex-tv", comment: "Your library. Every screen.", category: "watch", running: false, favourite: true }, art("playpex-tv")),
-        { id: "vlc", name: "VLC media player", icon: "vlc", comment: "Read, capture, broadcast your multimedia streams", category: "watch", running: false }
+        Object.assign({ id: "playpex-tv.desktop", name: "Media Manager", icon: "playpex-tv", comment: "Films and shows from your Playpex server", category: "watch", running: false, favourite: true }, art("playpex-tv"))
     ]
 
     Rectangle { anchors.fill: parent; color: "#141414" }
@@ -73,11 +72,11 @@ Window {
     property var steps: [
         () => { home.forceActiveFocus(); home.focusMain(); t.interval = 5000; },
         () => shot("1-watch", go),
-        () => { t.interval = 1500; key(Qt.Key_Right); },
-        () => shot("2-along", go),
+        () => { t.interval = 1500; key(Qt.Key_Down); },
+        () => shot("2-continue", go),
         () => key(Qt.Key_Down),
         () => shot("3-next-row", go),
-        () => { key(Qt.Key_Up); key(Qt.Key_Left); },
+        () => { key(Qt.Key_Up); },
         () => { key(Qt.Key_Return); t.interval = 4000; },
         () => shot("4-show", go),
         () => { t.interval = 1500; key(Qt.Key_Down); key(Qt.Key_Down); key(Qt.Key_Right); },

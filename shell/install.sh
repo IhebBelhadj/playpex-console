@@ -50,8 +50,8 @@ install -Dm644 "$HERE/icons/playpex-tv-512.png" /usr/share/icons/hicolor/512x512
 cat > /usr/share/applications/playpex-tv.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Playpex TV
-GenericName=Media Center
+Name=Media Manager
+GenericName=Films and shows
 Comment=Your library. Every screen.
 Exec=/opt/playpex-tv/app/playpex-tv --no-sandbox %U
 TryExec=/opt/playpex-tv/app/playpex-tv
@@ -123,7 +123,7 @@ install -m755 "$HERE/display/tv-scale" /usr/local/bin/tv-scale
 cat > "$TV_HOME/.config/autostart/playpex-tv-scale.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Playpex TV size (once)
+Name=TV size (once)
 Exec=/usr/local/bin/tv-scale
 X-KDE-autostart-phase=1
 NoDisplay=true
@@ -165,7 +165,7 @@ for who in "$TV_USER" "$OWNER"; do
     runuser -u "$who" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         xdg-mime default playpex-open-torrent.desktop x-scheme-handler/magnet application/x-bittorrent \
         && echo "  $who: magnets and .torrent files go to the Playpex server"
-    # playpex: links (the console's Watch, "Open in Playpex") open Playpex TV at a title
+    # playpex: links (the console's Watch, "Open in Media Manager") open Playpex TV at a title
     runuser -u "$who" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         xdg-mime default playpex-tv.desktop x-scheme-handler/playpex || true
 done
@@ -294,4 +294,4 @@ chown "$TV_USER:$TV_USER" "$TV_HOME/.config/bigscreen-favs"
 
 step "Done"
 echo "Log in as '$TV_USER' on tty2 (Ctrl+Alt+F2): the Playpex splash, colours and fonts,"
-echo "God of War, Red Dead Redemption 2, Rocket League and Playpex TV first on the home row."
+echo "The games first on the home row, Media Manager first in Watch."

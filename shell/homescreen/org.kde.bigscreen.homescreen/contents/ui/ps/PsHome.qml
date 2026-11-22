@@ -37,7 +37,7 @@ FocusScope {
     property string category: "games"
     readonly property var categories: [
         { key: "games", name: translate("Games"), all: translate("Every game on this TV, A to Z") },
-        { key: "watch", name: translate("Watch"), all: translate("Everything for films, shows and music, A to Z") },
+        { key: "watch", name: translate("Watch"), all: translate("Everything for films and shows, A to Z") },
         { key: "apps", name: translate("Apps"), all: translate("Every app on this TV, A to Z") }
     ]
     readonly property int categoryIndex: categories.findIndex(c => c.key === category)
@@ -882,7 +882,7 @@ FocusScope {
         leftMargin: root.leftMargin
         sounds: sounds
         translate: root.translate
-        apps: root.tiles.map(t => t.id === root.libraryId ? Object.assign({ library: true }, t) : t)
+        apps: root.apps
         onExitUp: tabs.forceActiveFocus()
         onTitleRequested: (t) => root.titleRequested(t)
         onAppRequested: (app, rect) => root.launch(app, rect)

@@ -18,7 +18,9 @@ Not done: avatar upload (S3); in Downloads, Add (typing a magnet; the phone rela
 - Search (`WatchSearch.qml`, the top bar's Search on the Watch tab): on-screen keys, films and shows as you type (`/catalog/search/multi`);
 - Playpex TV at a title: `playpex://movie|show|episode/…` links (`apps/tv/electron/intents.js`; its desktop entry handles `x-scheme-handler/playpex`, the installer makes it the default for `tv` and the owner), opened over Home on start or in the running app (`second-instance`).
 
-Until P3, Resume and Play open Playpex TV on that episode or film (one more press there to play); with the player they will play at once. Not done: the trailer, Sources (with the player), people.
+On the console Playpex TV is **Media Manager** (its launcher's name, its art in `contents/art/playpex-tv/` from `tools/make-media-manager-art.py`; the console as a whole is Playpex Console). It is Watch's only app, in "Apps for watching", the first row of Watch; other players are in Apps.
+
+Until P3, Resume and Play open Media Manager on that episode or film (one more press there to play); with the player they will play at once. Not done: the trailer, Sources (with the player), people.
 
 ## 1. What we are building
 

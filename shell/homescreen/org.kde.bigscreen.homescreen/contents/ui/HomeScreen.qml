@@ -47,7 +47,7 @@ Item {
         downloads.open();
     }
 
-    // Playpex TV at a title (a `playpex:` link, apps/tv/electron/intents.js):
+    // Media Manager (Playpex TV) at a title (a `playpex:` link, apps/tv/electron/intents.js):
     // the running one goes there and comes forward; else it starts there,
     // behind the home's launch screen
     readonly property string playpexId: "playpex-tv.desktop"
@@ -60,7 +60,7 @@ Item {
         } else if (titleSheet.active) {
             titleSheet.launching = true;     // its own "Opening Playpex", over the page
         } else {
-            const app = root.libraryApps.find(a => a.id === root.playpexId) || { id: root.playpexId, name: "Playpex TV", icon: "playpex-tv" };
+            const app = root.libraryApps.find(a => a.id === root.playpexId) || { id: root.playpexId, name: i18n("Media Manager"), icon: "playpex-tv" };
             home.showLaunch(app);
         }
     }
@@ -266,25 +266,23 @@ Item {
         picker.open();
     }
 
-    // Games, Watch (films, shows, music: Playpex TV, players) or Apps
-    function categoryOf(categories) {
-        const c = categories || [];
-        if (c.indexOf("Game") >= 0) {
-            return "games";
-        }
-        if (["AudioVideo", "Video", "Audio", "TV", "Player"].some(x => c.indexOf(x) >= 0)) {
+    // Games, Watch or Apps. Watch's one app is Media Manager (Playpex TV,
+    // as the console names it); players and the rest are Apps
+    function categoryOf(storageId, categories) {
+        if (storageId === root.playpexId) {
             return "watch";
         }
-        return "apps";
+        const c = categories || [];
+        return c.indexOf("Game") >= 0 ? "games" : "apps";
     }
 
     function entry(o, favourite) {
         const e = {
             id: o.storageId,
-            name: o.name,
+            name: o.storageId === root.playpexId ? i18n("Media Manager") : o.name,
             icon: o.icon,
-            comment: o.comment,
-            category: root.categoryOf(o.categories),
+            comment: o.storageId === root.playpexId ? i18n("Films and shows from your Playpex server") : o.comment,
+            category: root.categoryOf(o.storageId, o.categories),
             running: root.taskIndex(o.storageId) >= 0,
             favourite: favourite
         };
@@ -336,7 +334,7 @@ Item {
             }
         }
 
-        // the apps with art (the games, Playpex TV) lead, in art/index.js's order
+        // the apps with art (the games, Media Manager) lead, in art/index.js's order
         const rank = (e) => {
             const i = Art.ids.indexOf(root.bareId(e.id));
             return i < 0 ? Art.ids.length : i;

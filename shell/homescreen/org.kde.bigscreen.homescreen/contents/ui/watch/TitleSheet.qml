@@ -1,8 +1,8 @@
 // A title's page in Watch (plan P4): its backdrop drifting behind (Playpex's
 // moving backdrop), its name, what it is, its story; Resume or Play, My list,
-// Open in Playpex; a show's seasons and episodes (where you are in each).
+// Open in Media Manager; a show's seasons and episodes (where you are in each).
 //
-// Until the console's player (P3), playing opens Playpex TV at the movie or
+// Until the console's player (P3), playing opens Media Manager (Playpex TV) at the movie or
 // the episode (`playpexRequested(link)`, a `playpex:` link).
 //
 //   open(title)   {mediaType, tmdbId, title, posterPath, backdropPath,
@@ -175,7 +175,7 @@ FocusScope {
     readonly property var buttons: [
         { key: "play", label: root.primaryLabel },
         { key: "list", label: root.inList ? root.translate("In my list") : root.translate("My list") },
-        { key: "playpex", label: root.translate("Open in Playpex") }
+        { key: "playpex", label: root.translate("Open in Media Manager") }
     ]
     readonly property int zones: root.isShow && root.seasons.length > 0 ? 3 : 1
 
@@ -338,7 +338,7 @@ FocusScope {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.translate("Opening Playpex")
+                text: root.translate("Opening Media Manager")
                 color: PlaypexTheme.colorTextSecondary
                 font.family: PlaypexTheme.fontBook
                 font.pixelSize: Math.round(26 * root.u)
