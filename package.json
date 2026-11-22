@@ -34,7 +34,8 @@
     "theme": "tools/sync-playpex.sh",
     "shaders": "tools/build-shaders.sh",
     "fake-server": "tools/fake-server.py",
-    "console:build": "tools/build-console.sh"
+    "console:build": "tools/build-console.sh",
+    "console:install": "tools/install-console.sh"
   },
   "overrides": {
     "react": "19.3.0",

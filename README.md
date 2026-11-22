@@ -33,8 +33,10 @@ Dresses Plasma Bigscreen as Playpex, for the TV user (`tv`):
 
 Build as yourself, install the server, then log the TV user out of Bigscreen and install the console:
 
+In one command (it asks for sudo once): `npm run console:install` (`tools/install-console.sh`). Or step by step:
+
 ```sh
-npm install && npm run console:build    # the dashboard, and Playpex TV's AppImage into ~/.local/opt/playpex-tv/
+npm install && npm run console:build    # the dashboard, Media Manager (AppImage into ~/.local/opt/playpex-tv/), its web build, playpex-player
 sudo shell/server/install-server.sh     # the server as a service, from this repo
 sudo shell/install.sh                   # or: sudo shell/install.sh <tv user>
 ```

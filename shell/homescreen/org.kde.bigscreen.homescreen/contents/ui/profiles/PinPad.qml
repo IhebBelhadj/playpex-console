@@ -116,12 +116,25 @@ FocusScope {
         anchors.centerIn: parent
         spacing: 0
 
-        ProfileAvatar {
+        // the profile's picture, round and ringed as on "Choose a profile"
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: PlaypexTheme.dp(96)
+            width: PlaypexTheme.dp(132)
             height: width
-            avatar: root.avatar
             visible: root.avatar !== ""
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border.width: PlaypexTheme.dp(3)
+                border.color: PlaypexTheme.white
+            }
+            ProfileAvatar {
+                anchors.centerIn: parent
+                width: parent.width - PlaypexTheme.dp(16)
+                height: width
+                avatar: root.avatar
+            }
         }
         Item { width: 1; height: PlaypexTheme.dp(28); visible: root.avatar !== "" }
 
@@ -179,15 +192,20 @@ FocusScope {
             }
         }
 
-        Text {
+        // the error's line, always the same height: the keys never move up
+        // under the boxes (the focused key zooms into this room)
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            height: PlaypexTheme.dp(24) + PlaypexTheme.dp(28)
-            topPadding: PlaypexTheme.dp(18)
-            text: root.error
-            color: PlaypexTheme.colorError
-            font.family: PlaypexTheme.fontBook
-            font.weight: PlaypexTheme.fontBookWeight
-            font.pixelSize: PlaypexTheme.textLabel
+            width: boxes.width
+            height: PlaypexTheme.dp(64)
+            Text {
+                anchors.centerIn: parent
+                text: root.error
+                color: PlaypexTheme.colorError
+                font.family: PlaypexTheme.fontBook
+                font.weight: PlaypexTheme.fontBookWeight
+                font.pixelSize: PlaypexTheme.textLabel
+            }
         }
 
         Grid {
