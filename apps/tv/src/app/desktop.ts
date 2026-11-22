@@ -134,7 +134,8 @@ export interface PlaypexBridge {
   player?:{
     available():Promise<boolean>;
     play(options:{ request:unknown, profileId:string | null, server:string }):Promise<boolean>;
-    onClosed(listener:(closed:boolean) => void):() => void;
+    /** its window is gone; `failed`: it couldn't start */
+    onClosed(listener:(closed:{ failed:boolean }) => void):() => void;
   };
   power(action:string):Promise<void>;
 }

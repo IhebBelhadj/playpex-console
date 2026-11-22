@@ -12,11 +12,13 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Quick Qml WebEngineQuick WebCh
 find_package(MpvQt REQUIRED)
 
 qt_add_executable(playpex-player src/main.cpp src/mpvitem.cpp src/mpvitem.h)
+# the module inside the binary, where the engine looks (qrc:/qt/qml/Playpex/
+# Player): the installed copy has no Playpex/ folder beside it to fall back on
 qt_add_qml_module(playpex-player
     URI Playpex.Player
     VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
     QML_FILES qml/Main.qml
-    NO_RESOURCE_TARGET_PATH
 )
 target_link_libraries(playpex-player PRIVATE
     Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::WebEngineQuick Qt6::WebChannel MpvQt::MpvQt)

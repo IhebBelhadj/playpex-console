@@ -23,8 +23,9 @@ let running = null;
 
 /**
  * Plays `request` (PlaybackRequest) for `profileId` from `server` (its URL);
- * `onClosed()` once the player's window is gone. A second Play while one
- * plays replaces it.
+ * `onClosed(failed)` once the player's window is gone: `failed` when it
+ * couldn't start (it ended with an error within seconds: this app plays it
+ * itself then). A second Play while one plays replaces it.
  */
 function play({ request, profileId, server }, onClosed) {
   let bin = binary();
@@ -39,12 +40,14 @@ function play({ request, profileId, server }, onClosed) {
     env: process.env,
   });
   running = child;
-  child.on('exit', () => {
+  let started = Date.now(), told = false;
+  let tell = failed => { if (!told) { told = true; onClosed(failed); } };
+  child.on('exit', (code, signal) => {
     fs.rm(file, { force: true }, () => {});
     if (running === child) running = null;
-    onClosed();
+    tell(!signal && code !== 0 && Date.now() - started < 8000);
   });
-  child.on('error', () => onClosed());
+  child.on('error', () => tell(true));
   return Promise.resolve(true);
 }
 

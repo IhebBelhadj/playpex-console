@@ -91,12 +91,23 @@ export class PlaybackService {
   // electron/externalPlayer.js): Play hands it the request; `closed` when
   // its window is gone (this app stayed where it was)
   private external = false;
+  // what it was handed last: played here when the player couldn't start
+  private handed:{ request:PlaybackRequest, options:{ replace?:boolean } } | null = null;
   readonly closed = new Subject<void>();
 
   constructor(private navigator:Navigator, private injector:Injector) {
     let bridge = desktop()?.player;
     bridge?.available().then(ok => this.external = !!ok).catch(() => {});
-    bridge?.onClosed(() => this.closed.next());
+    bridge?.onClosed(closed => {
+      let handed = this.handed;
+      this.handed = null;
+      if (closed?.failed && handed) {
+        console.warn('[playback] playpex-player could not start: playing here');
+        this.playHere(handed.request, handed.options);
+        return;
+      }
+      this.closed.next();
+    });
   }
 
   // A movie torrent's magnet: its own, else built from its info hash (a resume's)
@@ -124,6 +135,7 @@ export class PlaybackService {
     // YouTube's embeds and development files stay in this app's player
     if (this.external && !(request as any).embed && !request.devSrc) {
       let profiles = this.injector.get(ProfilesService), server = this.injector.get(ServerService);
+      this.handed = { request, options };
       desktop()!.player!.play({ request, profileId: profiles.current.value?.id || null, server: server.url })
         .catch(() => this.playHere(request, options));
       return;
