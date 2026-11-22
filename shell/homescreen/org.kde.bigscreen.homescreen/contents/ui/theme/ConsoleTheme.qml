@@ -24,6 +24,17 @@ QtObject {
         return Qt.resolvedUrl("../../avatars/" + (known ? id : "avatar-01") + ".svg");
     }
 
+    // each avatar's own colour (its picture's ground): the light behind
+    // "Choose a profile" takes the focused one's
+    readonly property var avatarColors: ({
+        "avatar-01": "#2D7FF9", "avatar-02": "#F5C518", "avatar-03": "#E5383B", "avatar-04": "#2BB673",
+        "avatar-05": "#8E5CF7", "avatar-06": "#F57C00", "avatar-07": "#14B8A6", "avatar-08": "#EC4899",
+        "avatar-09": "#64748B", "avatar-10": "#84CC16", "avatar-11": "#4F46E5", "avatar-12": "#C2410C"
+    })
+    function avatarColor(id) {
+        return avatarColors[id] || avatarColors["avatar-01"];
+    }
+
     // Playpex's moving backdrop (apps/tv/src/app/app.component.ts): each new
     // image zooms slowly, the one before it fades out on top
     readonly property real backdropZoom: 1.13
