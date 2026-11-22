@@ -685,291 +685,306 @@ FocusScope {
         }
     }
 
-    // ── the row ──
-    FocusScope {
-        id: row
-        focus: true
-        visible: !root.watching
-        opacity: library.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        x: 0
-        y: 180 * root.u
-        width: root.width
-        height: bigH
-
-        readonly property real bigW: Math.round(root.shape.bigW * root.u)
-        readonly property real bigH: Math.round(root.shape.bigH * root.u)
-        readonly property real smallW: Math.round(root.shape.smallW * root.u)
-        readonly property real smallH: Math.round(root.shape.smallH * root.u)
-        readonly property real gap: Math.round(26 * root.u)
-        readonly property real labelGap: Math.round(30 * root.u)
-        readonly property real labelWidth: Math.min(nameLabel.implicitWidth, 420 * root.u)
-        // where the tiles after the current one start
-        readonly property real afterX: root.leftMargin + bigW + labelGap + labelWidth + labelGap * 1.6
-        Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-
-        function move(step) {
-            const i = root.currentIndex + step;
-            if (i < 0 || i >= root.tiles.length) {
-                sounds.play(sounds.edge);
-                const t = tileRepeater.itemAt(root.currentIndex);
-                if (t) t.bump(step);
-                return;
-            }
-            sounds.play(sounds.move);
-            root.currentIndex = i;
-        }
-
-        Keys.onLeftPressed: move(-1)
-        Keys.onRightPressed: move(1)
-        Keys.onDownPressed: {
-            sounds.play(sounds.row);
-            openButton.forceActiveFocus();
-        }
-        Keys.onUpPressed: {
-            sounds.play(sounds.row);
-            tabs.forceActiveFocus();
-        }
-
-        // the shelf slides in from the side you switched to
-        ParallelAnimation {
-            id: rowSwap
-            NumberAnimation { id: rowSlide; target: row; property: "x"; to: 0; duration: 380; easing.type: Easing.OutQuint }
-            NumberAnimation { target: row; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
-        }
-        Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
-        Keys.onEnterPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
-
-        Repeater {
-            id: tileRepeater
-            model: root.tiles
-
-            PsTile {
-                id: tile
-                required property var modelData
-                required property int index
-                readonly property int offset: index - root.currentIndex
-                u: root.u
-                iconSource: modelData.icon
-                poster: modelData[root.shape.art] || modelData.poster || ""
-                running: !!modelData.running
-                current: offset === 0 && row.activeFocus
-                tint: offset === 0 ? root.currentTint : Qt.rgba(1, 1, 1, 0.2)
-
-                width: offset === 0 ? row.bigW : row.smallW
-                height: offset === 0 ? row.bigH : row.smallH
-                y: (row.bigH - height) / 2
-                x: offset === 0 ? root.leftMargin
-                   : offset > 0 ? row.afterX + (offset - 1) * (row.smallW + row.gap)
-                   : root.leftMargin + offset * (row.smallW + row.gap) - row.gap
-                // the one before the current peeks in at the left edge: more that way
-                opacity: offset < -1 ? 0 : offset === -1 ? 0.42 : (offset === 0 || row.activeFocus ? 1 : 0.55)
-                z: offset === 0 ? 2 : 1
-
-                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: 220 } }
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        row.forceActiveFocus();
-                        if (tile.offset === 0) {
-                            root.activate();
-                        } else {
-                            sounds.play(sounds.move);
-                            root.currentIndex = tile.index;
-                        }
-                    }
-                }
-            }
-        }
-
-        // the current app's name, beside its tile
-        Text {
-            id: nameLabel
-            x: root.leftMargin + row.bigW + row.labelGap
-            anchors.verticalCenter: parent.verticalCenter
-            width: row.labelWidth
-            text: root.current ? root.current.name : ""
-            elide: Text.ElideRight
-            color: PlaypexTheme.white
-            opacity: row.activeFocus ? 1 : 0.6
-            font.family: PlaypexTheme.fontBook
-            font.weight: Font.Medium
-            font.pixelSize: Math.round(30 * root.u)
-            Behavior on opacity { NumberAnimation { duration: 200 } }
-        }
-    }
-
-    // ── below the row: the focused app, large ──
+    // ── depth of field: on the top bar (the tabs, Search, Settings…) the
+    // shelf, its details and Watch step back, dimmed and a touch smaller,
+    // so what you are choosing stands in front ──
     Item {
-        id: hero
-        visible: !root.watching
-        opacity: library.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        x: root.leftMargin
-        y: row.y + row.height + 150 * root.u
-        width: root.width - root.leftMargin * 2
-        height: root.height - y
-
-        // a short fade and rise each time the focused app changes
-        property string shownId: root.currentId
-        onShownIdChanged: heroAnim.restart()
-        ParallelAnimation {
-            id: heroAnim
-            NumberAnimation { target: heroContent; property: "opacity"; from: 0; to: 1; duration: 360; easing.type: Easing.OutCubic }
-            NumberAnimation { target: heroContent; property: "y"; from: 18 * root.u; to: 0; duration: 420; easing.type: Easing.OutCubic }
-        }
-
-        Column {
-            id: heroContent
-            width: parent.width
-            spacing: 18 * root.u
-
-            Item {
-                width: Math.min(parent.width, 1300 * root.u)
-                height: logo.visible ? logo.height : title.height
-
-                // the app's logo, when it has one, instead of its name
-                Image {
-                    id: logo
-                    source: root.current && root.current.logo ? root.current.logo : ""
-                    visible: status === Image.Ready
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectFit
-                    horizontalAlignment: Image.AlignLeft
-                    width: Math.min(560 * root.u, parent.width)
-                    height: Math.round(150 * root.u)
-                }
-                Text {
-                    id: title
-                    visible: !logo.visible
-                    width: parent.width
-                    text: root.current ? root.current.name : ""
-                    color: PlaypexTheme.white
-                    elide: Text.ElideRight
-                    font.family: root.displayFont
-                    font.weight: Font.ExtraBold
-                    font.variableAxes: ({ "wght": 800 })
-                    font.pixelSize: Math.round(88 * root.u)
-                    font.letterSpacing: -0.035 * Math.round(88 * root.u)
-                }
-            }
-
-            Row {
-                spacing: 18 * root.u
-                visible: statusLine.text.length > 0
-                Rectangle {
-                    visible: root.current && root.current.running
-                    width: 10 * root.u; height: width; radius: width / 2
-                    color: PlaypexTheme.amber
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    id: statusLine
-                    text: !root.current ? ""
-                        : root.current.running ? root.translate("Running")
-                        : root.current.favourite ? root.translate("Favourite") : ""
-                    color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
-                    font.family: PlaypexTheme.fontBook
-                    font.pixelSize: Math.round(22 * root.u)
-                }
-            }
-
-            Text {
-                width: Math.min(parent.width, 900 * root.u)
-                text: root.current ? (root.current.comment || "") : ""
-                visible: text.length > 0
-                color: PlaypexTheme.colorTextSecondary
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                font.family: PlaypexTheme.fontBook
-                font.pixelSize: Math.round(26 * root.u)
-                lineHeight: 1.15
-            }
-
-            Item { width: 1; height: 16 * root.u }
-
-            FocusScope {
-                id: actions
-                width: buttons.width
-                height: buttons.height
-
-                Keys.onUpPressed: {
-                    sounds.play(sounds.row);
-                    root.focusMain();
-                }
-                Keys.onDownPressed: sounds.play(sounds.edge)
-
-                Row {
-                    id: buttons
-                    spacing: 20 * root.u
-
-                    PsButton {
-                        id: openButton
-                        u: root.u
-                        focus: true
-                        text: root.isLibraryTile ? root.translate("Open")
-                            : root.current && root.current.running ? root.translate("Switch to") : root.translate("Open")
-                        onClicked: root.activate()
-                        Keys.onRightPressed: (event) => {
-                            if (closeButton.visible) {
-                                sounds.play(sounds.move);
-                                closeButton.forceActiveFocus();
-                            } else {
-                                sounds.play(sounds.edge);
-                            }
-                        }
-                        Keys.onLeftPressed: sounds.play(sounds.edge)
-                    }
-
-                    PsButton {
-                        id: closeButton
-                        u: root.u
-                        visible: !root.isLibraryTile && root.current && root.current.running
-                        text: root.translate("Close")
-                        onClicked: {
-                            sounds.play(sounds.back);
-                            root.closeRequested(root.current.id);
-                            root.focusMain();
-                        }
-                        Keys.onLeftPressed: {
-                            sounds.play(sounds.move);
-                            openButton.forceActiveFocus();
-                        }
-                        Keys.onRightPressed: sounds.play(sounds.edge)
-                        onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
-                    }
-                }
-            }
-        }
-    }
-
-    // ── Watch: the server's rows, the focused title above them ──
-    WatchUi.WatchView {
-        id: watch
+        id: depth
+        readonly property bool back: tabs.activeFocus || utilities.activeFocus
         width: root.width
         height: root.height
-        visible: root.watching
-        opacity: library.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        u: root.u
-        leftMargin: root.leftMargin
-        sounds: sounds
-        translate: root.translate
-        apps: root.apps
-        onExitUp: tabs.forceActiveFocus()
-        onTitleRequested: (t) => root.titleRequested(t)
-        onAppRequested: (app, rect) => root.launch(app, rect)
-        onLibraryRequested: library.show(root.category)
+        opacity: back ? 0.32 : 1
+        scale: back ? 0.985 : 1
+        transformOrigin: Item.Bottom
+        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
-        ParallelAnimation {
-            id: watchSwap
-            NumberAnimation { target: watch; property: "x"; from: rowSlide.from; to: 0; duration: 380; easing.type: Easing.OutQuint }
-            NumberAnimation { target: watch; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
+        // ── the row ──
+        FocusScope {
+            id: row
+            focus: true
+            visible: !root.watching
+            opacity: library.open ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            x: 0
+            y: 180 * root.u
+            width: root.width
+            height: bigH
+
+            readonly property real bigW: Math.round(root.shape.bigW * root.u)
+            readonly property real bigH: Math.round(root.shape.bigH * root.u)
+            readonly property real smallW: Math.round(root.shape.smallW * root.u)
+            readonly property real smallH: Math.round(root.shape.smallH * root.u)
+            readonly property real gap: Math.round(26 * root.u)
+            readonly property real labelGap: Math.round(30 * root.u)
+            readonly property real labelWidth: Math.min(nameLabel.implicitWidth, 420 * root.u)
+            // where the tiles after the current one start
+            readonly property real afterX: root.leftMargin + bigW + labelGap + labelWidth + labelGap * 1.6
+            Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+            function move(step) {
+                const i = root.currentIndex + step;
+                if (i < 0 || i >= root.tiles.length) {
+                    sounds.play(sounds.edge);
+                    const t = tileRepeater.itemAt(root.currentIndex);
+                    if (t) t.bump(step);
+                    return;
+                }
+                sounds.play(sounds.move);
+                root.currentIndex = i;
+            }
+
+            Keys.onLeftPressed: move(-1)
+            Keys.onRightPressed: move(1)
+            Keys.onDownPressed: {
+                sounds.play(sounds.row);
+                openButton.forceActiveFocus();
+            }
+            Keys.onUpPressed: {
+                sounds.play(sounds.row);
+                tabs.forceActiveFocus();
+            }
+
+            // the shelf slides in from the side you switched to
+            ParallelAnimation {
+                id: rowSwap
+                NumberAnimation { id: rowSlide; target: row; property: "x"; to: 0; duration: 380; easing.type: Easing.OutQuint }
+                NumberAnimation { target: row; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
+            }
+            Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
+            Keys.onEnterPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
+
+            Repeater {
+                id: tileRepeater
+                model: root.tiles
+
+                PsTile {
+                    id: tile
+                    required property var modelData
+                    required property int index
+                    readonly property int offset: index - root.currentIndex
+                    u: root.u
+                    iconSource: modelData.icon
+                    poster: modelData[root.shape.art] || modelData.poster || ""
+                    running: !!modelData.running
+                    current: offset === 0 && row.activeFocus
+                    tint: offset === 0 ? root.currentTint : Qt.rgba(1, 1, 1, 0.2)
+
+                    width: offset === 0 ? row.bigW : row.smallW
+                    height: offset === 0 ? row.bigH : row.smallH
+                    y: (row.bigH - height) / 2
+                    x: offset === 0 ? root.leftMargin
+                       : offset > 0 ? row.afterX + (offset - 1) * (row.smallW + row.gap)
+                       : root.leftMargin + offset * (row.smallW + row.gap) - row.gap
+                    // the one before the current peeks in at the left edge: more that way
+                    opacity: offset < -1 ? 0 : offset === -1 ? 0.42 : (offset === 0 || row.activeFocus ? 1 : 0.55)
+                    z: offset === 0 ? 2 : 1
+
+                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 220 } }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            row.forceActiveFocus();
+                            if (tile.offset === 0) {
+                                root.activate();
+                            } else {
+                                sounds.play(sounds.move);
+                                root.currentIndex = tile.index;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // the current app's name, beside its tile
+            Text {
+                id: nameLabel
+                x: root.leftMargin + row.bigW + row.labelGap
+                anchors.verticalCenter: parent.verticalCenter
+                width: row.labelWidth
+                text: root.current ? root.current.name : ""
+                elide: Text.ElideRight
+                color: PlaypexTheme.white
+                opacity: row.activeFocus ? 1 : 0.6
+                font.family: PlaypexTheme.fontBook
+                font.weight: Font.Medium
+                font.pixelSize: Math.round(30 * root.u)
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+            }
+        }
+
+        // ── below the row: the focused app, large ──
+        Item {
+            id: hero
+            visible: !root.watching
+            opacity: library.open ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            x: root.leftMargin
+            y: row.y + row.height + 150 * root.u
+            width: root.width - root.leftMargin * 2
+            height: root.height - y
+
+            // a short fade and rise each time the focused app changes
+            property string shownId: root.currentId
+            onShownIdChanged: heroAnim.restart()
+            ParallelAnimation {
+                id: heroAnim
+                NumberAnimation { target: heroContent; property: "opacity"; from: 0; to: 1; duration: 360; easing.type: Easing.OutCubic }
+                NumberAnimation { target: heroContent; property: "y"; from: 18 * root.u; to: 0; duration: 420; easing.type: Easing.OutCubic }
+            }
+
+            Column {
+                id: heroContent
+                width: parent.width
+                spacing: 18 * root.u
+
+                Item {
+                    width: Math.min(parent.width, 1300 * root.u)
+                    height: logo.visible ? logo.height : title.height
+
+                    // the app's logo, when it has one, instead of its name
+                    Image {
+                        id: logo
+                        source: root.current && root.current.logo ? root.current.logo : ""
+                        visible: status === Image.Ready
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                        horizontalAlignment: Image.AlignLeft
+                        width: Math.min(560 * root.u, parent.width)
+                        height: Math.round(150 * root.u)
+                    }
+                    Text {
+                        id: title
+                        visible: !logo.visible
+                        width: parent.width
+                        text: root.current ? root.current.name : ""
+                        color: PlaypexTheme.white
+                        elide: Text.ElideRight
+                        font.family: root.displayFont
+                        font.weight: Font.ExtraBold
+                        font.variableAxes: ({ "wght": 800 })
+                        font.pixelSize: Math.round(88 * root.u)
+                        font.letterSpacing: -0.035 * Math.round(88 * root.u)
+                    }
+                }
+
+                Row {
+                    spacing: 18 * root.u
+                    visible: statusLine.text.length > 0
+                    Rectangle {
+                        visible: root.current && root.current.running
+                        width: 10 * root.u; height: width; radius: width / 2
+                        color: PlaypexTheme.amber
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        id: statusLine
+                        text: !root.current ? ""
+                            : root.current.running ? root.translate("Running")
+                            : root.current.favourite ? root.translate("Favourite") : ""
+                        color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+                        font.family: PlaypexTheme.fontBook
+                        font.pixelSize: Math.round(22 * root.u)
+                    }
+                }
+
+                Text {
+                    width: Math.min(parent.width, 900 * root.u)
+                    text: root.current ? (root.current.comment || "") : ""
+                    visible: text.length > 0
+                    color: PlaypexTheme.colorTextSecondary
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    font.family: PlaypexTheme.fontBook
+                    font.pixelSize: Math.round(26 * root.u)
+                    lineHeight: 1.15
+                }
+
+                Item { width: 1; height: 16 * root.u }
+
+                FocusScope {
+                    id: actions
+                    width: buttons.width
+                    height: buttons.height
+
+                    Keys.onUpPressed: {
+                        sounds.play(sounds.row);
+                        root.focusMain();
+                    }
+                    Keys.onDownPressed: sounds.play(sounds.edge)
+
+                    Row {
+                        id: buttons
+                        spacing: 20 * root.u
+
+                        PsButton {
+                            id: openButton
+                            u: root.u
+                            focus: true
+                            text: root.isLibraryTile ? root.translate("Open")
+                                : root.current && root.current.running ? root.translate("Switch to") : root.translate("Open")
+                            onClicked: root.activate()
+                            Keys.onRightPressed: (event) => {
+                                if (closeButton.visible) {
+                                    sounds.play(sounds.move);
+                                    closeButton.forceActiveFocus();
+                                } else {
+                                    sounds.play(sounds.edge);
+                                }
+                            }
+                            Keys.onLeftPressed: sounds.play(sounds.edge)
+                        }
+
+                        PsButton {
+                            id: closeButton
+                            u: root.u
+                            visible: !root.isLibraryTile && root.current && root.current.running
+                            text: root.translate("Close")
+                            onClicked: {
+                                sounds.play(sounds.back);
+                                root.closeRequested(root.current.id);
+                                root.focusMain();
+                            }
+                            Keys.onLeftPressed: {
+                                sounds.play(sounds.move);
+                                openButton.forceActiveFocus();
+                            }
+                            Keys.onRightPressed: sounds.play(sounds.edge)
+                            onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Watch: the server's rows, the focused title above them ──
+        WatchUi.WatchView {
+            id: watch
+            width: root.width
+            height: root.height
+            visible: root.watching
+            opacity: library.open ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            u: root.u
+            leftMargin: root.leftMargin
+            sounds: sounds
+            translate: root.translate
+            apps: root.apps
+            onExitUp: tabs.forceActiveFocus()
+            onTitleRequested: (t) => root.titleRequested(t)
+            onAppRequested: (app, rect) => root.launch(app, rect)
+            onLibraryRequested: library.show(root.category)
+
+            ParallelAnimation {
+                id: watchSwap
+                NumberAnimation { target: watch; property: "x"; from: rowSlide.from; to: 0; duration: 380; easing.type: Easing.OutQuint }
+                NumberAnimation { target: watch; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
+            }
         }
     }
 
