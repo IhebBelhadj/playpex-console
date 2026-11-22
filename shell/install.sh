@@ -85,6 +85,38 @@ else
     echo "  not built (npm run console:build): Media Manager keeps its own player"
 fi
 
+step "YouTube (VacuumTube, YouTube's TV app; unpacked like Playpex TV)"
+VT_SRC="$OWNER_HOME/.local/opt/vacuumtube/VacuumTube.AppImage"
+if [ -f "$VT_SRC" ]; then
+    TMP="$(mktemp -d)"
+    (cd "$TMP" && APPIMAGELAUNCHER_DISABLE=1 "$VT_SRC" --appimage-extract >/dev/null)
+    rm -rf /opt/vacuumtube
+    install -d /opt/vacuumtube
+    mv "$TMP/squashfs-root" /opt/vacuumtube/app
+    rm -rf "$TMP"
+    chmod -R a+rX /opt/vacuumtube
+    rm -f "$TV_HOME"/.local/share/applications/appimagekit_*VacuumTube*.desktop
+    install -Dm644 "$HERE/icons/playpex-youtube.svg" /usr/share/icons/hicolor/scalable/apps/playpex-youtube.svg
+    cat > /usr/share/applications/vacuumtube.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=YouTube
+Comment=YouTube on the TV
+Exec=/opt/vacuumtube/app/vacuumtube --no-sandbox %U
+TryExec=/opt/vacuumtube/app/vacuumtube
+Icon=playpex-youtube
+Terminal=false
+StartupNotify=true
+StartupWMClass=rocks.shy.VacuumTube
+Categories=AudioVideo;
+Keywords=YouTube;YT;VacuumTube;
+EOF
+    gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
+    update-desktop-database -q /usr/share/applications || true
+else
+    echo "  skipped: no $VT_SRC (VacuumTube's AppImage)"
+fi
+
 step "The start-bigscreen command"
 install -Dm755 "$HERE/start-bigscreen" /usr/local/bin/start-bigscreen
 
@@ -303,14 +335,15 @@ GAMES
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 update-desktop-database -q /usr/share/applications || true
 
-step "The games, then Playpex TV, first in the favourites"
+step "The games, then Playpex TV and YouTube, first in the favourites"
 install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config"
-python3 -I "$HERE/pin-favourite.py" "$TV_HOME/.config/bigscreen-favs" \
-    /usr/share/applications/playpex-game-god-of-war.desktop \
-    /usr/share/applications/playpex-game-rdr2.desktop \
-    /usr/share/applications/playpex-game-black-ops-2.desktop \
-    /usr/share/applications/playpex-game-rocket-league.desktop \
-    /usr/share/applications/playpex-tv.desktop
+PINS=(/usr/share/applications/playpex-game-god-of-war.desktop
+    /usr/share/applications/playpex-game-rdr2.desktop
+    /usr/share/applications/playpex-game-black-ops-2.desktop
+    /usr/share/applications/playpex-game-rocket-league.desktop
+    /usr/share/applications/playpex-tv.desktop)
+[ -f /usr/share/applications/vacuumtube.desktop ] && PINS+=(/usr/share/applications/vacuumtube.desktop)
+python3 -I "$HERE/pin-favourite.py" "$TV_HOME/.config/bigscreen-favs" "${PINS[@]}"
 chown "$TV_USER:$TV_USER" "$TV_HOME/.config/bigscreen-favs"
 
 step "Done"
