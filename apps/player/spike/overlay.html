@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- The spike's stand-in for Playpex's player UI: a timeline and controls
+     drawn over the video, updated live through the QWebChannel object
+     `player` (as MpvEngine will be). -->
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Netflix Sans", sans-serif; color: #fff; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 280px; padding: 0 120px;
+          background: linear-gradient(transparent, rgba(0,0,0,.85)); display: flex; flex-direction: column; justify-content: flex-end; }
+  h1 { font-size: 44px; margin: 0 0 24px; }
+  .bar { position: relative; height: 6px; background: rgba(255,255,255,.22); border-radius: 3px; margin-bottom: 60px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #ffc107; border-radius: 3px; }
+  .bar b { position: absolute; top: -9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #fff; }
+  .time { position: absolute; right: 120px; bottom: 96px; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .spin { position: absolute; top: 80px; right: 120px; width: 60px; height: 60px; border: 6px solid #ffc107; border-top-color: transparent; border-radius: 50%; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style></head>
+<body>
+  <div class="spin"></div>
+  <div class="foot"><h1>Playpex player test</h1><div class="bar"><i id="fill"></i><b id="knob"></b></div></div>
+  <div class="time" id="time">0:00 / 0:00</div>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script>
+    const f = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+    new QWebChannel(qt.webChannelTransport, ch => {
+      const p = ch.objects.player;
+      const draw = () => {
+        const r = p.duration ? p.position / p.duration : 0;
+        document.getElementById("fill").style.width = (r * 100) + "%";
+        document.getElementById("knob").style.left = (r * 100) + "%";
+        document.getElementById("time").textContent = f(p.position) + " / " + f(p.duration);
+      };
+      p.positionChanged.connect(draw);
+      p.durationChanged.connect(draw);
+      addEventListener("keydown", e => { if (e.key === " ") p.togglePause(); if (e.key === "Escape") p.close(); });
+    });
+  </script>
+</body></html>
