@@ -1,0 +1,811 @@
+// Playpex home for Plasma Bigscreen, in the manner of a games console:
+//
+//   three categories (Games, Watch, Apps), each a space of its own: its
+//   shelf has its own shape (Games: square cover art; Watch: wide cards with
+//   the app's art, like a TV shelf; Apps: compact icon tiles). The switcher,
+//   top left, is a scale of words (the chosen one large); the shoulder
+//   buttons (Tab / Shift+Tab) or Up then Left / Right switch, and the shelf
+//   slides in from the side you went. Top right: Search, Settings, the time
+//   one row of the category's apps; the focused one is bigger, at the start of
+//   the row, its name beside it; the one before it peeks in at the left edge
+//   below the row: the app's logo or name, its description, Open / Close
+//   the background takes the focused app's art or colour
+//   the row's last tile opens the library on that category
+//
+// It knows nothing of Plasma: HomeScreen.qml feeds it `apps` and handles
+// `launchRequested` / `closeRequested`, so it can be tried on its own.
+
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Shapes
+import Qt5Compat.GraphicalEffects as GE
+import org.kde.kirigami as Kirigami
+
+FocusScope {
+    id: root
+
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+
+    // the rows by category, {games: [...], watch: [...], apps: [...]}, each app
+    // {id, name, icon, comment, category, running, favourite, poster?,
+    // backdrop?, logo?} (poster: the tile's art, backdrop: the wide art
+    // behind the home, logo: shown instead of the name)
+    property var rows: ({})
+    property string category: "games"
+    readonly property var categories: [
+        { key: "games", name: translate("Games"), all: translate("Every game on this TV, A to Z") },
+        { key: "watch", name: translate("Watch"), all: translate("Everything for films, shows and music, A to Z") },
+        { key: "apps", name: translate("Apps"), all: translate("Every app on this TV, A to Z") }
+    ]
+    readonly property int categoryIndex: categories.findIndex(c => c.key === category)
+    readonly property var apps: rows[category] || []
+    // every app for the library, A to Z
+    property var library: []
+    property bool soundsEnabled: true
+    // where Up goes from the row (the top bar), if anywhere
+    property Item navigationUp: null
+    property real topInset: 0
+    property var translate: function (s) { return s; }
+    // Escape / Back handled here; off when the shell's own Back handler calls back()
+    property bool handleBackKeys: true
+
+    signal launchRequested(string id)
+    signal closeRequested(string id)
+    signal searchRequested()
+    signal settingsRequested()
+
+    // each category's shelf: the size of the focused tile and of the others
+    // (design pixels), and which art fills them
+    readonly property var shapes: ({
+        games: { bigW: 196, bigH: 196, smallW: 128, smallH: 128, art: "poster" },
+        watch: { bigW: 368, bigH: 207, smallW: 224, smallH: 126, art: "card" },
+        apps: { bigW: 150, bigH: 150, smallW: 104, smallH: 104, art: "poster" }
+    })
+    readonly property var shape: shapes[category] || shapes.games
+
+    readonly property real u: height / 1080
+    readonly property real leftMargin: 120 * u
+    readonly property string libraryId: "__library__"
+    readonly property var tiles: apps.concat([{
+        id: libraryId,
+        name: translate("Library"),
+        icon: "view-app-grid-symbolic",
+        comment: categories[Math.max(0, categoryIndex)].all,
+        running: false,
+        favourite: false
+    }])
+
+    // the focused app's colour. Apps with art bring theirs (art/index.js);
+    // the others' comes from their icon, read by one reader that is never
+    // destroyed, and only once the focus has rested: Kirigami's ImageColors
+    // crashes the shell when reads overlap (switching tabs swaps the whole row)
+    Kirigami.ImageColors {
+        id: currentColours
+    }
+    Timer {
+        id: colourRest
+        interval: 250
+        onTriggered: {
+            const icon = root.current && !root.current.tint ? (root.current.icon || "") : "";
+            if (icon && currentColours.source !== icon) {
+                currentColours.source = icon;
+            }
+        }
+    }
+    onCurrentChanged: colourRest.restart()
+    readonly property color currentTint: root.current && root.current.tint ? root.current.tint
+        : currentColours.dominant.a > 0 && currentColours.source === (root.current ? root.current.icon : "")
+            ? currentColours.dominant : Qt.rgba(1, 1, 1, 0.2)
+
+    // the display face: Jost, as on playpex.pages.dev. A variable font: Qt
+    // ignores font.weight for it, so each Jost text also sets
+    // font.variableAxes: ({ "wght": <weight> })
+    FontLoader { id: jost; source: Qt.resolvedUrl("../../fonts/Jost.woff2") }
+    readonly property string displayFont: jost.name
+
+    // each category remembers where its row was
+    property var positions: ({})
+
+    function setCategory(i) {
+        if (i < 0 || i >= categories.length) {
+            sounds.play(sounds.edge);
+            return;
+        }
+        if (i === categoryIndex) {
+            return;
+        }
+        sounds.play(sounds.row);
+        rowSlide.from = (i > categoryIndex ? 1 : -1) * 90 * u;
+        positions[category] = currentIndex;
+        currentId = "";
+        category = categories[i].key;
+        currentIndex = Math.min(positions[category] || 0, tiles.length - 1);
+        currentId = current ? current.id : "";
+        rowSwap.restart();
+    }
+    property int currentIndex: 0
+    readonly property var current: tiles[Math.min(currentIndex, tiles.length - 1)]
+    readonly property bool isLibraryTile: current && current.id === libraryId
+
+    // Back steps back inside the home before Bigscreen's own Back (its overlay)
+    readonly property bool libraryOpen: library.open
+    readonly property bool launchOpen: launchScreen.open
+    readonly property bool canGoBack: launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus || currentIndex > 0
+
+    // one press can reach back() twice (the shell's Back handler and the keys)
+    property double lastBack: 0
+
+    function back() {
+        const now = Date.now();
+        if (now - lastBack < 150) {
+            return true;
+        }
+        const handled = root.stepBack();
+        if (handled) {
+            lastBack = now;
+        }
+        return handled;
+    }
+
+    function stepBack() {
+        if (launchScreen.open) {
+            sounds.play(sounds.back);
+            root.closeLaunch();
+            return true;
+        }
+        if (library.open) {
+            sounds.play(sounds.back);
+            library.hide();
+            row.forceActiveFocus();
+            return true;
+        }
+        if (tabs.activeFocus || utilities.activeFocus) {
+            sounds.play(sounds.back);
+            row.forceActiveFocus();
+            return true;
+        }
+        if (actions.activeFocus) {
+            sounds.play(sounds.back);
+            row.forceActiveFocus();
+            return true;
+        }
+        if (currentIndex > 0) {
+            sounds.play(sounds.back);
+            currentIndex = 0;
+            return true;
+        }
+        return false;
+    }
+
+    function activate() {
+        if (!current) {
+            return;
+        }
+        if (current.id === libraryId) {
+            sounds.play(sounds.select);
+            library.show(category);
+            return;
+        }
+        // an app makes its own sound in launch(): starting it, or going to it
+        const tile = tileRepeater.itemAt(currentIndex);
+        root.launch(current, tile ? tile.mapToItem(root, 0, 0, tile.width, tile.height) : null);
+    }
+
+    // a running app is switched to at once; another opens through the launch screen
+    function launch(app, rect) {
+        sounds.play(app.running ? sounds.swap : sounds.launch);
+        if (!app.running) {
+            const size = 200 * u;
+            launchScreen.start(app, rect || Qt.rect((width - size) / 2, (height - size) / 2, size, size));
+        }
+        root.launchRequested(app.id);
+    }
+
+    // the app is up (or Back was pressed): the home is back
+    function closeLaunch() {
+        if (launchScreen.open) {
+            launchScreen.close();
+            row.forceActiveFocus();
+        }
+    }
+
+    // keep the focused app when the lists change (an app starts, a favourite moves)
+    property string currentId: ""
+    onCurrentIndexChanged: currentId = current ? current.id : ""
+    onTilesChanged: {
+        const i = tiles.findIndex(t => t.id === currentId);
+        currentIndex = i >= 0 ? i : Math.min(currentIndex, tiles.length - 1);
+    }
+
+    onActiveFocusChanged: {
+        if (activeFocus && !row.activeFocus && !tabs.activeFocus && !utilities.activeFocus && !actions.activeFocus && !library.activeFocus && !launchScreen.activeFocus) {
+            row.forceActiveFocus();
+        }
+    }
+
+    Keys.onPressed: (event) => {
+        if (root.handleBackKeys && (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel)) {
+            event.accepted = root.back();
+            return;
+        }
+        // the shoulder buttons (RB = Tab, LB = Shift+Tab): the next / previous category
+        if (!library.open && !launchScreen.open && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
+            root.setCategory(root.categoryIndex + (event.key === Qt.Key_Tab ? 1 : -1));
+            event.accepted = true;
+        }
+    }
+
+    PsSounds {
+        id: sounds
+        enabled: root.soundsEnabled
+    }
+
+    // ── the ambience: the focused app's colour, soft, from the top right ──
+    Item {
+        id: ambience
+        anchors.fill: parent
+        property color tint: root.currentTint
+        Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
+
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: 0
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: ambience.width * 0.82; centerY: ambience.height * 0.05
+                    centerRadius: ambience.width * 0.75
+                    focalX: centerX; focalY: centerY
+                    GradientStop { position: 0; color: Qt.rgba(ambience.tint.r, ambience.tint.g, ambience.tint.b, 0.34) }
+                    GradientStop { position: 0.55; color: Qt.rgba(ambience.tint.r, ambience.tint.g, ambience.tint.b, 0.08) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                startX: 0; startY: 0
+                PathLine { x: ambience.width; y: 0 }
+                PathLine { x: ambience.width; y: ambience.height }
+                PathLine { x: 0; y: ambience.height }
+                PathLine { x: 0; y: 0 }
+            }
+        }
+    }
+
+    // ── the focused app's wide art, behind the top of the home ──
+    // It fades out to the left (where the row and the name are) and below,
+    // through one mask, so it blends into whatever is behind the home.
+    Item {
+        id: backdrop
+        width: root.width
+        height: Math.round(root.width * 620 / 1920)
+        readonly property url source: root.current && root.current.backdrop ? root.current.backdrop : ""
+        property bool showA: true
+        onSourceChanged: {
+            const next = showA ? imgB : imgA;
+            next.source = source;
+            showA = !showA;
+        }
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+
+        Item {
+            id: art
+            anchors.fill: parent
+            visible: false
+
+            Image {
+                id: imgA
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                opacity: backdrop.showA && status === Image.Ready ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+            }
+            Image {
+                id: imgB
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                opacity: !backdrop.showA && status === Image.Ready ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+            }
+        }
+
+        // the fade: a left-to-right ramp, cut by a top-to-bottom one
+        Canvas {
+            id: fade
+            anchors.fill: parent
+            visible: false
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const h = ctx.createLinearGradient(0, 0, width, 0);
+                h.addColorStop(0, "rgba(255,255,255,0.28)");
+                h.addColorStop(0.45, "rgba(255,255,255,0.75)");
+                h.addColorStop(1, "rgba(255,255,255,1)");
+                ctx.fillStyle = h;
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = "destination-in";
+                const v = ctx.createLinearGradient(0, 0, 0, height);
+                v.addColorStop(0, "rgba(255,255,255,1)");
+                v.addColorStop(0.45, "rgba(255,255,255,0.85)");
+                v.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = v;
+                ctx.fillRect(0, 0, width, height);
+            }
+        }
+
+        GE.OpacityMask {
+            anchors.fill: parent
+            source: art
+            maskSource: fade
+        }
+    }
+
+    // ── the categories: a scale of words, top left ──
+    FocusScope {
+        id: tabs
+        x: root.leftMargin
+        y: 44 * root.u
+        width: tabRow.width
+        height: 84 * root.u
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+
+        Keys.onLeftPressed: root.setCategory(root.categoryIndex - 1)
+        Keys.onRightPressed: {
+            if (root.categoryIndex === root.categories.length - 1) {
+                sounds.play(sounds.move);
+                utilities.forceActiveFocus();
+            } else {
+                root.setCategory(root.categoryIndex + 1);
+            }
+        }
+        Keys.onDownPressed: {
+            sounds.play(sounds.row);
+            row.forceActiveFocus();
+        }
+        Keys.onUpPressed: sounds.play(sounds.edge)
+        Keys.onReturnPressed: {
+            sounds.play(sounds.row);
+            row.forceActiveFocus();
+        }
+
+        Row {
+            id: tabRow
+            height: parent.height
+            spacing: 40 * root.u
+
+            Repeater {
+                model: root.categories
+
+                Item {
+                    id: tab
+                    required property var modelData
+                    required property int index
+                    readonly property bool selected: index === root.categoryIndex
+                    width: word.implicitWidth
+                    height: tabRow.height
+
+                    // the chosen word large, the others small: sizes ease as you switch
+                    Text {
+                        id: word
+                        anchors.baseline: parent.bottom
+                        anchors.baselineOffset: -18 * root.u
+                        text: tab.modelData.name
+                        color: "white"
+                        opacity: tab.selected ? 1 : 0.42
+                        font.family: root.displayFont
+                        font.weight: Font.ExtraBold
+                        font.variableAxes: ({ "wght": 800 })
+                        font.pixelSize: Math.round((tab.selected ? 58 : 30) * root.u)
+                        font.letterSpacing: -0.035 * Math.round((tab.selected ? 58 : 30) * root.u)
+                        Behavior on font.pixelSize { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                    }
+                    // focus: a white bar under the chosen word while the words have the focus
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: word.implicitWidth
+                        height: Math.max(2, Math.round(4 * root.u))
+                        radius: height / 2
+                        color: "white"
+                        visible: tab.selected && tabs.activeFocus
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.setCategory(tab.index)
+                    }
+                }
+            }
+        }
+    }
+
+    // ── top right: Search, Settings, the time ──
+    FocusScope {
+        id: utilities
+        anchors.right: parent.right
+        anchors.rightMargin: root.leftMargin
+        y: 58 * root.u
+        width: utilityRow.width
+        height: 64 * root.u
+        opacity: library.open ? 0 : 1
+
+        property int index: 0
+        readonly property var items: [
+            { key: "search", icon: "system-search-symbolic", name: root.translate("Search") },
+            { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") }
+        ]
+
+        Keys.onLeftPressed: {
+            if (index === 0) {
+                sounds.play(sounds.move);
+                tabs.forceActiveFocus();
+            } else {
+                sounds.play(sounds.move);
+                index--;
+            }
+        }
+        Keys.onRightPressed: {
+            if (index < items.length - 1) {
+                sounds.play(sounds.move);
+                index++;
+            } else {
+                sounds.play(sounds.edge);
+            }
+        }
+        Keys.onDownPressed: {
+            sounds.play(sounds.row);
+            row.forceActiveFocus();
+        }
+        Keys.onUpPressed: sounds.play(sounds.edge)
+        Keys.onReturnPressed: (event) => {
+            if (event.isAutoRepeat) return;
+            sounds.play(sounds.select);
+            if (items[index].key === "search") root.searchRequested(); else root.settingsRequested();
+        }
+
+        Row {
+            id: utilityRow
+            height: parent.height
+            spacing: 18 * root.u
+
+            Repeater {
+                model: utilities.items
+
+                Rectangle {
+                    id: utility
+                    required property var modelData
+                    required property int index
+                    readonly property bool focused: utilities.activeFocus && utilities.index === index
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 56 * root.u
+                    height: width
+                    radius: width / 2
+                    color: focused ? "white" : Qt.rgba(1, 1, 1, 0.08)
+                    Behavior on color { ColorAnimation { duration: 160 } }
+
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: 26 * root.u
+                        height: width
+                        source: utility.modelData.icon
+                        isMask: true
+                        color: utility.focused ? "#141414" : "white"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: utility.modelData.key === "search" ? root.searchRequested() : root.settingsRequested()
+                    }
+                }
+            }
+
+            Text {
+                id: clock
+                anchors.verticalCenter: parent.verticalCenter
+                leftPadding: 16 * root.u
+                color: Qt.rgba(1, 1, 1, 0.85)
+                font.family: root.displayFont
+                font.weight: Font.DemiBold
+                font.variableAxes: ({ "wght": 600 })
+                font.pixelSize: Math.round(32 * root.u)
+                function tick() { text = Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat)); }
+                Component.onCompleted: tick()
+                Timer { interval: 10000; running: true; repeat: true; onTriggered: clock.tick() }
+            }
+        }
+    }
+
+    // ── the row ──
+    FocusScope {
+        id: row
+        focus: true
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        x: 0
+        y: 180 * root.u
+        width: root.width
+        height: bigH
+
+        readonly property real bigW: Math.round(root.shape.bigW * root.u)
+        readonly property real bigH: Math.round(root.shape.bigH * root.u)
+        readonly property real smallW: Math.round(root.shape.smallW * root.u)
+        readonly property real smallH: Math.round(root.shape.smallH * root.u)
+        readonly property real gap: Math.round(26 * root.u)
+        readonly property real labelGap: Math.round(30 * root.u)
+        readonly property real labelWidth: Math.min(nameLabel.implicitWidth, 420 * root.u)
+        // where the tiles after the current one start
+        readonly property real afterX: root.leftMargin + bigW + labelGap + labelWidth + labelGap * 1.6
+        Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+        function move(step) {
+            const i = root.currentIndex + step;
+            if (i < 0 || i >= root.tiles.length) {
+                sounds.play(sounds.edge);
+                const t = tileRepeater.itemAt(root.currentIndex);
+                if (t) t.bump(step);
+                return;
+            }
+            sounds.play(sounds.move);
+            root.currentIndex = i;
+        }
+
+        Keys.onLeftPressed: move(-1)
+        Keys.onRightPressed: move(1)
+        Keys.onDownPressed: {
+            sounds.play(sounds.row);
+            openButton.forceActiveFocus();
+        }
+        Keys.onUpPressed: {
+            sounds.play(sounds.row);
+            tabs.forceActiveFocus();
+        }
+
+        // the shelf slides in from the side you switched to
+        ParallelAnimation {
+            id: rowSwap
+            NumberAnimation { id: rowSlide; target: row; property: "x"; to: 0; duration: 380; easing.type: Easing.OutQuint }
+            NumberAnimation { target: row; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
+        }
+        Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
+        Keys.onEnterPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
+
+        Repeater {
+            id: tileRepeater
+            model: root.tiles
+
+            PsTile {
+                id: tile
+                required property var modelData
+                required property int index
+                readonly property int offset: index - root.currentIndex
+                u: root.u
+                iconSource: modelData.icon
+                poster: modelData[root.shape.art] || modelData.poster || ""
+                running: !!modelData.running
+                current: offset === 0 && row.activeFocus
+                tint: offset === 0 ? root.currentTint : Qt.rgba(1, 1, 1, 0.2)
+
+                width: offset === 0 ? row.bigW : row.smallW
+                height: offset === 0 ? row.bigH : row.smallH
+                y: (row.bigH - height) / 2
+                x: offset === 0 ? root.leftMargin
+                   : offset > 0 ? row.afterX + (offset - 1) * (row.smallW + row.gap)
+                   : root.leftMargin + offset * (row.smallW + row.gap) - row.gap
+                // the one before the current peeks in at the left edge: more that way
+                opacity: offset < -1 ? 0 : offset === -1 ? 0.42 : (offset === 0 || row.activeFocus ? 1 : 0.55)
+                z: offset === 0 ? 2 : 1
+
+                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 220 } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        row.forceActiveFocus();
+                        if (tile.offset === 0) {
+                            root.activate();
+                        } else {
+                            sounds.play(sounds.move);
+                            root.currentIndex = tile.index;
+                        }
+                    }
+                }
+            }
+        }
+
+        // the current app's name, beside its tile
+        Text {
+            id: nameLabel
+            x: root.leftMargin + row.bigW + row.labelGap
+            anchors.verticalCenter: parent.verticalCenter
+            width: row.labelWidth
+            text: root.current ? root.current.name : ""
+            elide: Text.ElideRight
+            color: "white"
+            opacity: row.activeFocus ? 1 : 0.6
+            font.family: "Netflix Sans"
+            font.weight: Font.Medium
+            font.pixelSize: Math.round(30 * root.u)
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+        }
+    }
+
+    // ── below the row: the focused app, large ──
+    Item {
+        id: hero
+        opacity: library.open ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        x: root.leftMargin
+        y: row.y + row.height + 150 * root.u
+        width: root.width - root.leftMargin * 2
+        height: root.height - y
+
+        // a short fade and rise each time the focused app changes
+        property string shownId: root.currentId
+        onShownIdChanged: heroAnim.restart()
+        ParallelAnimation {
+            id: heroAnim
+            NumberAnimation { target: heroContent; property: "opacity"; from: 0; to: 1; duration: 360; easing.type: Easing.OutCubic }
+            NumberAnimation { target: heroContent; property: "y"; from: 18 * root.u; to: 0; duration: 420; easing.type: Easing.OutCubic }
+        }
+
+        Column {
+            id: heroContent
+            width: parent.width
+            spacing: 18 * root.u
+
+            Item {
+                width: Math.min(parent.width, 1300 * root.u)
+                height: logo.visible ? logo.height : title.height
+
+                // the app's logo, when it has one, instead of its name
+                Image {
+                    id: logo
+                    source: root.current && root.current.logo ? root.current.logo : ""
+                    visible: status === Image.Ready
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectFit
+                    horizontalAlignment: Image.AlignLeft
+                    width: Math.min(560 * root.u, parent.width)
+                    height: Math.round(150 * root.u)
+                }
+                Text {
+                    id: title
+                    visible: !logo.visible
+                    width: parent.width
+                    text: root.current ? root.current.name : ""
+                    color: "white"
+                    elide: Text.ElideRight
+                    font.family: root.displayFont
+                    font.weight: Font.ExtraBold
+                    font.variableAxes: ({ "wght": 800 })
+                    font.pixelSize: Math.round(88 * root.u)
+                    font.letterSpacing: -0.035 * Math.round(88 * root.u)
+                }
+            }
+
+            Row {
+                spacing: 18 * root.u
+                visible: statusLine.text.length > 0
+                Rectangle {
+                    visible: root.current && root.current.running
+                    width: 10 * root.u; height: width; radius: width / 2
+                    color: "#ffc107"
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    id: statusLine
+                    text: !root.current ? ""
+                        : root.current.running ? root.translate("Running")
+                        : root.current.favourite ? root.translate("Favourite") : ""
+                    color: root.current && root.current.running ? "#ffc107" : Qt.rgba(1, 1, 1, 0.62)
+                    font.family: "Netflix Sans"
+                    font.pixelSize: Math.round(22 * root.u)
+                }
+            }
+
+            Text {
+                width: Math.min(parent.width, 900 * root.u)
+                text: root.current ? (root.current.comment || "") : ""
+                visible: text.length > 0
+                color: Qt.rgba(1, 1, 1, 0.7)
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: "Netflix Sans"
+                font.pixelSize: Math.round(26 * root.u)
+                lineHeight: 1.15
+            }
+
+            Item { width: 1; height: 16 * root.u }
+
+            FocusScope {
+                id: actions
+                width: buttons.width
+                height: buttons.height
+
+                Keys.onUpPressed: {
+                    sounds.play(sounds.row);
+                    row.forceActiveFocus();
+                }
+                Keys.onDownPressed: sounds.play(sounds.edge)
+
+                Row {
+                    id: buttons
+                    spacing: 20 * root.u
+
+                    PsButton {
+                        id: openButton
+                        u: root.u
+                        focus: true
+                        text: root.isLibraryTile ? root.translate("Open")
+                            : root.current && root.current.running ? root.translate("Switch to") : root.translate("Open")
+                        onClicked: root.activate()
+                        Keys.onRightPressed: (event) => {
+                            if (closeButton.visible) {
+                                sounds.play(sounds.move);
+                                closeButton.forceActiveFocus();
+                            } else {
+                                sounds.play(sounds.edge);
+                            }
+                        }
+                        Keys.onLeftPressed: sounds.play(sounds.edge)
+                    }
+
+                    PsButton {
+                        id: closeButton
+                        u: root.u
+                        visible: !root.isLibraryTile && root.current && root.current.running
+                        text: root.translate("Close")
+                        onClicked: {
+                            sounds.play(sounds.back);
+                            root.closeRequested(root.current.id);
+                            row.forceActiveFocus();
+                        }
+                        Keys.onLeftPressed: {
+                            sounds.play(sounds.move);
+                            openButton.forceActiveFocus();
+                        }
+                        Keys.onRightPressed: sounds.play(sounds.edge)
+                        onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
+                    }
+                }
+            }
+        }
+    }
+
+    // ── the library, over everything ──
+    PsLibrary {
+        id: library
+        anchors.fill: parent
+        z: 10
+        u: root.u
+        sounds: sounds
+        translate: root.translate
+        displayFont: root.displayFont
+        apps: root.library
+        onLaunchRequested: (id) => {
+            const app = root.library.find(a => a.id === id) || { id: id, name: "", icon: "" };
+            const rect = library.currentRect(root);
+            library.hide();
+            row.forceActiveFocus();
+            root.launch(app, rect);
+        }
+    }
+
+    // ── the launch screen, over everything ──
+    PsLaunch {
+        id: launchScreen
+        anchors.fill: parent
+        z: 20
+        u: root.u
+        translate: root.translate
+        displayFont: root.displayFont
+    }
+}

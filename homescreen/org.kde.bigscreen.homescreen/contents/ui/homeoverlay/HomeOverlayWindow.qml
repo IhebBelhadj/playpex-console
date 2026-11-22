@@ -1,0 +1,267 @@
+// SPDX-FileCopyrightText: 2026 Devin Lin <devin@kde.org>
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Playpex: what the Super / Home button opens, over anything running. The
+// window is KDE's (a full-screen, see-through layer over everything); what it
+// shows is ps/PsControlCenter.qml, a console-style quick menu along the
+// bottom, the game still in view: Home and the running apps as cards, then
+// the quick controls. KDE's sidebar
+// (HomeOverlaySidebar, MainColumn, TasksView) is no longer used.
+
+import QtQuick
+import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
+import org.kde.taskmanager as TaskManager
+import org.kde.bigscreen as Bigscreen
+import org.kde.bigscreen.shell as BigscreenShell
+import org.kde.bigscreen.controllerhandler as ControllerHandler
+import org.kde.plasma.workspace.keyboardlayout as Keyboards
+import org.kde.private.biglauncher
+import org.kde.layershell as LayerShell
+import org.kde.plasma.private.volume as Volume
+
+import "../ps" as Ps
+import "../../art/index.js" as Art
+
+Window {
+    id: window
+
+    LayerShell.Window.scope: "overlay"
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight | LayerShell.Window.AnchorBottom
+    LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+    LayerShell.Window.exclusionZone: -1
+
+    signal minimizeAllTasksRequested()
+    signal searchRequested()
+    signal settingsRequested()
+
+    property bool _pendingScreenshot: false
+
+    flags: Qt.FramelessWindowHint
+    color: "transparent"
+
+    function openTasks() {
+        // the running apps are the control center's cards
+        showOverlay();
+    }
+
+    function showOverlay() {
+        Bigscreen.NavigationRumble.playConfirmRumble();
+        window.showFullScreen();
+    }
+
+    function hideOverlay() {
+        Bigscreen.NavigationRumble.playCancelRumble();
+        center.close();
+        closeTimer.restart();
+    }
+
+    // the panel slides away, then the window goes
+    Timer {
+        id: closeTimer
+        interval: 300
+        onTriggered: window.close()
+    }
+
+    onVisibleChanged: {
+        // (the controller works here even while a game holds it: main.qml
+        // lifts the suppression while the overlay or the home has the focus)
+        if (visible) {
+            window.updateCards();
+            center.open();
+        } else {
+            if (_pendingScreenshot) {
+                _pendingScreenshot = false;
+                screenshotTimer.start();
+            }
+        }
+    }
+
+    onActiveChanged: {
+        if (!active && visible) {
+            window.hideOverlay();
+        }
+    }
+
+    Bigscreen.BackHandler.onActivated: window.hideOverlay()
+
+    Connections {
+        target: Shortcuts
+        function onToggleHomeOverlay() {
+            if (window.visible) {
+                window.hideOverlay();
+            } else {
+                window.showOverlay();
+            }
+        }
+    }
+
+    Timer {
+        id: screenshotTimer
+        interval: 500
+        onTriggered: Bigscreen.Global.takeScreenshot()
+    }
+
+    // ── the running apps ──
+    TaskManager.TasksModel {
+        id: tasksModel
+        filterByVirtualDesktop: false
+        filterByActivity: false
+        filterNotMaximized: false
+        filterByScreen: false
+        filterHidden: false
+        groupMode: TaskManager.TasksModel.GroupDisabled
+    }
+
+    Instantiator {
+        id: tasks
+        model: tasksModel
+        delegate: QtObject {
+            required property var model
+            required property int index
+            readonly property string appId: model.AppId ?? ""
+            readonly property string name: model.AppName ?? model.display ?? ""
+            readonly property var icon: model.decoration
+        }
+        onObjectAdded: window.updateCards()
+        onObjectRemoved: window.updateCards()
+    }
+
+    property var cards: []
+
+    function updateCards() {
+        // Home: a plain house, not any app's logo
+        const list = [{
+            key: "home",
+            name: i18n("Home"),
+            icon: "go-home-symbolic",
+            running: false
+        }];
+        for (let i = 0; i < tasks.count; ++i) {
+            const t = tasks.objectAt(i);
+            if (!t) {
+                continue;
+            }
+            const bare = t.appId.replace(/\.desktop$/, "");
+            const dir = Art.ids.indexOf(bare) >= 0 ? Qt.resolvedUrl("../../art/" + bare + "/") : "";
+            list.push({ key: "task:" + i, name: t.name, icon: t.icon, running: true,
+                        poster: dir ? dir + "poster.jpg" : "" });
+        }
+        window.cards = list;
+    }
+
+    // ── the quick controls ──
+    readonly property bool controllerShown: ControllerHandler.ControllerHandlerStatus.sdlControllerConnected
+        && ControllerHandler.ControllerHandlerStatus.enabled
+        && ControllerHandler.ControllerHandlerStatus.gameControllerEnabled
+    readonly property bool keyboardOn: Keyboards.KWinVirtualKeyboard.mode === Keyboards.KWinVirtualKeyboard.AnyInput
+
+    readonly property var controls: [
+        { key: "search", name: i18n("Search"), icon: "system-search-symbolic" },
+        { key: "controller", name: i18n("Controller"), icon: "input-gamepad-symbolic",
+          on: !ControllerHandler.ControllerHandlerStatus.inputManuallySuppressed, hidden: !window.controllerShown },
+        { key: "keyboard", name: i18n("Keyboard"), icon: "input-keyboard-virtual-symbolic",
+          on: window.keyboardOn, hidden: !Keyboards.KWinVirtualKeyboard.available },
+        { key: "sound", name: i18n("Audio output"), icon: "audio-speakers-symbolic" },
+        { key: "wifi", name: i18n("Wi-Fi"), icon: "network-wireless-symbolic" },
+        { key: "edit", name: i18n("Edit home"), icon: "bookmarks-symbolic" },
+        { key: "settings", name: i18n("Settings"), icon: "settings-configure-symbolic" },
+        { key: "screenshot", name: i18n("Screenshot"), icon: "view-fullscreen-symbolic" },
+        { key: "power", name: Bigscreen.Global.launchReason === "swap" ? i18n("Leave") : i18n("Power"),
+          icon: Bigscreen.Global.launchReason === "swap" ? "window-close-symbolic" : "system-shutdown-symbolic" }
+    ]
+
+    function control(key) {
+        switch (key) {
+        case "search":
+            window.searchRequested();
+            window.hideOverlay();
+            break;
+        case "controller":
+            // KDE's "Key capture": off leaves the controller to the app only
+            ControllerHandler.ControllerHandlerStatus.inputSuppressed = !ControllerHandler.ControllerHandlerStatus.inputManuallySuppressed;
+            break;
+        case "keyboard":
+            Keyboards.KWinVirtualKeyboard.mode = window.keyboardOn
+                ? Keyboards.KWinVirtualKeyboard.Never : Keyboards.KWinVirtualKeyboard.AnyInput;
+            break;
+        case "sound":
+            Plasmoid.openSettings("kcm_mediacenter_audiodevice");
+            window.hideOverlay();
+            break;
+        case "wifi":
+            Plasmoid.openSettings("kcm_mediacenter_wifi");
+            window.hideOverlay();
+            break;
+        case "edit":
+            // KDE's favourites editor (main.qml's favsManagerWindowView): pin, unpin, reorder
+            window.hideOverlay();
+            if (typeof favsManagerWindowView !== "undefined") {
+                favsManagerWindowView.showOverlay();
+            }
+            break;
+        case "settings":
+            window.settingsRequested();
+            window.hideOverlay();
+            break;
+        case "screenshot":
+            window._pendingScreenshot = true;
+            window.hideOverlay();
+            break;
+        case "power":
+            window.hideOverlay();
+            if (Bigscreen.Global.launchReason === "swap") {
+                Bigscreen.Global.swapSession();
+            } else {
+                Bigscreen.Global.promptLogoutGreeter("promptAll");
+            }
+            break;
+        }
+    }
+
+    // ── the tray's sound card: the default output ──
+    readonly property var sink: Volume.PreferredDevice.sink
+    readonly property bool hasOutput: !!sink && sink.name !== "auto_null"
+
+    function setVolume(v) {
+        if (!window.hasOutput) {
+            return;
+        }
+        if (v > 0 && sink.muted) {
+            sink.muted = false;
+        }
+        sink.volume = Math.round(v * Volume.PulseAudio.NormalVolume);
+    }
+
+    function card(key) {
+        if (key === "home") {
+            window.minimizeAllTasksRequested();
+            window.hideOverlay();
+            return;
+        }
+        const i = parseInt(key.slice(5));
+        tasksModel.requestActivate(tasksModel.makeModelIndex(i));
+        window.hideOverlay();
+    }
+
+    Ps.PsControlCenter {
+        id: center
+        anchors.fill: parent
+        focus: true
+        cards: window.cards
+        controls: window.controls
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+
+        onCardActivated: (key) => window.card(key)
+        onCardCloseRequested: (key) => {
+            tasksModel.requestClose(tasksModel.makeModelIndex(parseInt(key.slice(5))));
+        }
+        volume: window.hasOutput ? window.sink.volume / Volume.PulseAudio.NormalVolume : -1
+        muted: window.hasOutput && window.sink.muted
+        onVolumeRequested: (v) => window.setVolume(v)
+        onControlActivated: (key) => window.control(key)
+        onCloseRequested: window.hideOverlay()
+    }
+}

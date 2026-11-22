@@ -1,0 +1,18 @@
+#!/bin/sh
+# tv-scale [factor]: the TV user's screens at a couch-friendly size (default 150 %),
+# set once, at the first Bigscreen login; afterwards Bigscreen's display settings
+# rule. `tv-scale 1.75` (from a terminal in the session) sets it again.
+MARK="${XDG_CONFIG_HOME:-$HOME/.config}/playpex-bigscreen/scale-set"
+SCALE="${1:-1.5}"
+if [ -z "$1" ] && [ -e "$MARK" ]; then
+    exit 0
+fi
+sleep 2   # KScreen ready
+for out in $(kscreen-doctor --json 2>/dev/null | python3 -c '
+import json, sys
+for o in json.load(sys.stdin).get("outputs", []):
+    if o.get("enabled") and o.get("connected"):
+        print(o["name"])'); do
+    kscreen-doctor "output.$out.scale.$SCALE"
+done
+mkdir -p "$(dirname "$MARK")" && echo "$SCALE" > "$MARK"

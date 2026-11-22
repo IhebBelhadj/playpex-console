@@ -1,0 +1,110 @@
+#!/bin/bash
+# play-game <game>: starts one of this machine's Windows games with GE-Proton
+# and the calling user's own prefix (~/.local/share/proton-prefixes/<game>),
+# the way Steam (or Heroic) starts them for the owner (same options), without
+# Steam or Heroic's window.
+#
+# While the game runs, the controller is the game's alone: Bigscreen's input
+# handler stops turning its buttons into system keys (B = Back, …), except
+# Home, which still opens the Home overlay. The home screen lifts that while
+# it has the focus itself (the overlay, or the home with the game behind).
+#
+#   play-game god-of-war | rdr2 | rocket-league
+set -euo pipefail
+
+PROTON=/opt/ge-proton/GE-Proton11-12-x86_64/proton
+PREFIXES="$HOME/.local/share/proton-prefixes"
+# Proton wants a Steam folder; an empty one does outside Steam
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/proton-client"
+mkdir -p "$STEAM_COMPAT_CLIENT_INSTALL_PATH"
+
+say() { echo "play-game: $*" >&2; command -v notify-send >/dev/null && notify-send -a "$NAME" "$NAME" "$*" 2>/dev/null || true; }
+
+suppress_input() {
+    busctl --user set-property org.kde.plasma.bigscreen.inputhandler /InputHandler \
+        org.kde.plasma.bigscreen.inputhandler inputSuppressed b "$1" 2>/dev/null || true
+}
+
+# runs the game and waits for it, the controller suppressed meanwhile
+run_game() {
+    suppress_input true
+    trap 'suppress_input false' EXIT
+    trap 'exit 130' INT TERM HUP
+    "$@"
+}
+
+case "${1:-}" in
+    god-of-war)
+        NAME="God of War"
+        ID=2323259945
+        DIR="/mnt/data/Games/God of War"
+        EXE="GoW.exe"
+        WRAP=()
+        ;;
+    rdr2)
+        NAME="Red Dead Redemption 2"
+        ID=3091634415
+        DIR="/mnt/data/Games/Red Dead Redemption 2"
+        EXE="Launcher.exe"
+        # as in Steam: a 1080p gamescope window on the NVIDIA GPU
+        WRAP=(gamescope -W 1920 -H 1080 -f --force-grab-cursor -- prime-run)
+        ;;
+    rocket-league)
+        # An Epic game: legendary (Heroic's own, with the owner's Heroic login,
+        # shared through ACLs) does the update check and the Epic login, then
+        # it runs through GE-Proton with Easy Anti-Cheat's Proton runtime.
+        NAME="Rocket League"
+        LEGENDARY=/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux/legendary
+        export LEGENDARY_CONFIG_PATH=/home/iheb/.config/heroic/legendaryConfig/legendary
+        export PROTON_EAC_RUNTIME=/opt/eac-runtime
+        export STEAM_COMPAT_DATA_PATH="$PREFIXES/rocket-league"
+        export STEAM_COMPAT_INSTALL_PATH=/mnt/data/Games/rocketleague
+        # protonfixes needs a game id: Rocket League's Steam one (umu-252950 in
+        # its database) runs its fix, which installs the Epic Online Services SDK
+        export SteamAppId=252950 SteamGameId=252950
+        mkdir -p "$STEAM_COMPAT_DATA_PATH"
+        LOG="$HOME/.cache/play-game-rocket-league.log"
+        mkdir -p "$(dirname "$LOG")"
+        exec >"$LOG" 2>&1
+
+        SKIP=()
+        if ! "$LEGENDARY" update Sugar -y --skip-sdl; then
+            say "Couldn't check for updates: starting the installed version"
+            SKIP=(--skip-version-check)
+        fi
+        [ -d "$STEAM_COMPAT_DATA_PATH/pfx" ] || say "First start: setting up the game, this takes a minute"
+        # legendary's own launch doesn't wait for the game: take its launch
+        # command (with the Epic login's one-time code) and run it here
+        JSON="$("$LEGENDARY" launch Sugar --language en "${SKIP[@]}" --json \
+            --no-wine --wrapper "prime-run '$PROTON' waitforexitandrun")"
+        mapfile -d '' CMD < <(python3 -I -c '
+import json, os, sys
+d = json.loads(sys.argv[1])
+argv = d["launch_command"] + [os.path.join(d["game_directory"], d["game_executable"])] \
+    + d["game_parameters"] + d["egl_parameters"] + d["user_parameters"]
+sys.stdout.write("\0".join([d["working_directory"]] + argv) + "\0")
+' "$JSON")
+        cd "${CMD[0]}"
+        run_game "${CMD[@]:1}"
+        exit
+        ;;
+    *)
+        echo "usage: play-game god-of-war | rdr2 | rocket-league" >&2
+        exit 2
+        ;;
+esac
+
+# GE-Proton's protonfixes takes the game id from the last number in this
+# path (Steam's compatdata/<id>): the prefix is reached through <id>, the
+# Steam shortcut's id, a link to the game's folder
+[ -e "$PREFIXES/$ID" ] || ln -s "$1" "$PREFIXES/$ID"
+export STEAM_COMPAT_DATA_PATH="$PREFIXES/$ID"
+export SteamAppId="$ID" SteamGameId="$ID"
+
+if [ ! -d "$STEAM_COMPAT_DATA_PATH/pfx" ]; then
+    echo "No prefix for $1 in $STEAM_COMPAT_DATA_PATH (run the Playpex Bigscreen installer)" >&2
+    exit 1
+fi
+
+cd "$DIR"
+run_game "${WRAP[@]}" "$PROTON" waitforexitandrun "$DIR/$EXE"

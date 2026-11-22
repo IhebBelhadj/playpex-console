@@ -1,0 +1,614 @@
+// Playpex control center: what the controller's Home button opens over
+// whatever runs, in the manner of a console's quick menu. The game stays in
+// view above; a panel rises along the bottom:
+//
+//   the focused card's name, with its options beside it (Switch to / Close,
+//   or Go home), reached with Up
+//   the cards: Home, then each running app (its poster when it has one)
+//   at the right, past the last card, the tray: what you control without
+//   leaving the game (Sound now: A, then left and right; a music player later)
+//   the quick controls (Search, Controller, Keyboard, Sound, Wi-Fi, Edit
+//   home, Settings, Screenshot, Power), reached with Down; the time at the right
+//
+// It opens on the app you came from, so A takes you straight back. B or Home
+// closes it.
+//
+// It knows nothing of Plasma: HomeOverlayWindow.qml feeds it `cards` and
+// `controls` and carries out what it asks for.
+
+import QtQuick
+import org.kde.kirigami as Kirigami
+
+FocusScope {
+    id: root
+
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+
+    // {key, name, icon, poster? (square art), running?}; Home first
+    property var cards: []
+    // {key, name, icon, on?: bool (a switch), hidden?: bool}
+    property var controls: []
+    property bool soundsEnabled: true
+    property var translate: function (s) { return s; }
+    // the sound card in the tray: 0–1 (1 = 100%), below 0 when there is no output
+    property real volume: -1
+    property bool muted: false
+
+    signal cardActivated(string key)
+    signal cardCloseRequested(string key)
+    signal controlActivated(string key)
+    signal closeRequested()
+    signal volumeRequested(real volume)
+
+    readonly property real u: height / 1080
+    readonly property real side: 120 * u
+    readonly property var shownControls: controls.filter(c => !c.hidden)
+    readonly property bool shown: state === "open"
+    readonly property var currentCard: cards[Math.min(cardRow.index, cards.length - 1)]
+
+    readonly property color ink: "#141414"
+    readonly property color amber: "#ffc107"
+    readonly property color dim: Qt.rgba(1, 1, 1, 0.58)
+
+    FontLoader { id: jost; source: Qt.resolvedUrl("../../fonts/Jost.woff2") }
+
+    // going to a card (an app, or Home): its sound, the card grows as the
+    // panel sinks (the window hides the menu once it is asked)
+    property string leavingKey: ""
+    function go(key) {
+        sounds.play(sounds.swap);
+        root.leavingKey = key;
+        root.cardActivated(key);
+    }
+
+    function open() {
+        root.leavingKey = "";
+        sounds.play(sounds.open);
+        cardRow.index = cards.length > 1 ? 1 : 0;    // the app you came from, else Home
+        controlRow.index = 0;
+        options.index = 0;
+        state = "open";
+        cardRow.forceActiveFocus();
+    }
+
+    function close() {
+        tray.adjusting = false;
+        state = "";
+    }
+
+    PsSounds {
+        id: sounds
+        enabled: root.soundsEnabled
+    }
+
+    // one motion: the panel rises as the scrim comes in
+    opacity: 0
+    states: State {
+        name: "open"
+        PropertyChanges { target: root; opacity: 1 }
+        PropertyChanges { target: panel; rise: 0 }
+    }
+    transitions: Transition {
+        NumberAnimation { properties: "opacity,rise"; duration: 240; easing.type: Easing.OutCubic }
+    }
+
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel
+                || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+            sounds.play(sounds.back);
+            root.closeRequested();
+            event.accepted = true;
+        }
+    }
+
+    // ── the game, dimmed: still there, just behind the menu ──
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.22) }
+            GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, 0.42) }
+            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.6) }
+        }
+    }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: root.closeRequested()
+    }
+
+    // ── the panel ──
+    Item {
+        id: panel
+        width: root.width
+        height: 500 * root.u
+        property real rise: 40 * root.u
+        y: root.height - height + rise
+
+        // ink, coming in softly at the top edge
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(0.078, 0.078, 0.078, 0) }
+                GradientStop { position: 0.13; color: Qt.rgba(0.078, 0.078, 0.078, 0.92) }
+                GradientStop { position: 1; color: Qt.rgba(0.078, 0.078, 0.078, 0.97) }
+            }
+        }
+        MouseArea { anchors.fill: parent }    // clicks on the panel stay on it
+
+        // ── the focused card's name, and its options ──
+        Row {
+            id: header
+            x: root.side
+            y: 36 * root.u
+            height: 56 * root.u
+            spacing: 36 * root.u
+
+            // a new name comes in with a short fade and slide, the way the focus went
+            transform: Translate { id: headerShift }
+            ParallelAnimation {
+                id: headerSwap
+                NumberAnimation { target: header; property: "opacity"; from: 0.2; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                NumberAnimation { target: headerShift; property: "x"; from: 10 * root.u; to: 0; duration: 280; easing.type: Easing.OutQuint }
+            }
+
+            Text {
+                id: cardName
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, root.width * 0.45)
+                text: tray.activeFocus ? root.translate("Sound") : root.currentCard ? root.currentCard.name : ""
+                onTextChanged: headerSwap.restart()
+                elide: Text.ElideRight
+                color: "white"
+                font.family: jost.name
+                font.weight: Font.ExtraBold
+                font.variableAxes: ({ "wght": 800 })
+                font.pixelSize: Math.round(42 * root.u)
+                font.letterSpacing: -0.025 * Math.round(42 * root.u)
+            }
+
+            // in the tray, what the buttons do instead of options
+            Text {
+                visible: tray.activeFocus
+                anchors.verticalCenter: parent.verticalCenter
+                text: tray.adjusting
+                    ? root.translate("Left and right change the volume. Press A when you're done.")
+                    : root.translate("Press A to change the volume")
+                color: root.dim
+                font.family: "Netflix Sans"
+                font.pixelSize: Math.round(22 * root.u)
+            }
+
+            FocusScope {
+                id: options
+                visible: !tray.activeFocus
+                anchors.verticalCenter: parent.verticalCenter
+                width: optionRow.width
+                height: 48 * root.u
+
+                property int index: 0
+                readonly property var items: !root.currentCard ? []
+                    : root.currentCard.running
+                        ? [{ key: "switch", name: root.translate("Switch to") }, { key: "close", name: root.translate("Close") }]
+                        : [{ key: "switch", name: root.translate("Go home") }]
+
+                function activate() {
+                    const item = items[index];
+                    if (!item || !root.currentCard) {
+                        return;
+                    }
+                    if (item.key === "close") {
+                        sounds.play(sounds.back);
+                        root.cardCloseRequested(root.currentCard.key);
+                        cardRow.forceActiveFocus();
+                    } else {
+                        root.go(root.currentCard.key);
+                    }
+                }
+
+                Keys.onLeftPressed: { if (index > 0) { sounds.play(sounds.move); index--; } else sounds.play(sounds.edge); }
+                Keys.onRightPressed: { if (index < items.length - 1) { sounds.play(sounds.move); index++; } else sounds.play(sounds.edge); }
+                Keys.onUpPressed: sounds.play(sounds.edge)
+                Keys.onDownPressed: { sounds.play(sounds.row); cardRow.forceActiveFocus(); }
+                Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) activate(); }
+
+                Row {
+                    id: optionRow
+                    spacing: 14 * root.u
+
+                    Repeater {
+                        model: options.items
+
+                        Rectangle {
+                            id: option
+                            required property var modelData
+                            required property int index
+                            readonly property bool focused: options.activeFocus && options.index === index
+                            width: optionLabel.implicitWidth + 48 * root.u
+                            height: 48 * root.u
+                            radius: height / 2
+                            color: focused ? "white" : "transparent"
+                            border.width: focused ? 0 : Math.max(1, Math.round(1.5 * root.u))
+                            border.color: Qt.rgba(1, 1, 1, 0.28)
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Text {
+                                id: optionLabel
+                                anchors.centerIn: parent
+                                text: option.modelData.name
+                                color: option.focused ? root.ink : "white"
+                                font.family: "Netflix Sans"
+                                font.weight: Font.Medium
+                                font.pixelSize: Math.round(21 * root.u)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: { options.index = option.index; options.activate(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Home and the running apps ──
+        FocusScope {
+            id: cardRow
+            x: root.side
+            y: 116 * root.u
+            width: tray.x - x - 40 * root.u
+            height: 180 * root.u
+
+            property int index: 0
+
+            function step(d) {
+                const i = index + d;
+                if (i >= root.cards.length && tray.visible) {
+                    // past the last app: the tray
+                    sounds.play(sounds.move);
+                    tray.forceActiveFocus();
+                    return;
+                }
+                if (i < 0 || i >= root.cards.length) {
+                    sounds.play(sounds.edge);
+                    return;
+                }
+                sounds.play(sounds.move);
+                index = i;
+                options.index = 0;
+            }
+
+            Keys.onLeftPressed: step(-1)
+            Keys.onRightPressed: step(1)
+            Keys.onUpPressed: { sounds.play(sounds.row); options.forceActiveFocus(); }
+            Keys.onDownPressed: { sounds.play(sounds.row); controlRow.forceActiveFocus(); }
+            Keys.onReturnPressed: (event) => {
+                if (!event.isAutoRepeat && root.currentCard) {
+                    root.go(root.currentCard.key);
+                }
+            }
+
+            Row {
+                height: parent.height
+                spacing: 22 * root.u
+
+                Repeater {
+                    model: root.cards
+
+                    Item {
+                        id: card
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: index === cardRow.index
+                        readonly property bool focused: selected && cardRow.activeFocus
+                        width: (selected ? 180 : 136) * root.u
+                        height: width
+                        y: cardRow.height - height      // bottoms on one line
+                        Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                        PsTile {
+                            anchors.fill: parent
+                            u: root.u
+                            iconSource: card.modelData.icon
+                            poster: card.modelData.poster || ""
+                            mono: card.modelData.key === "home"
+                            tint: "#3a3a3e"
+                            current: card.focused
+                            opacity: card.selected ? 1 : 0.55
+                            scale: root.leavingKey === card.modelData.key ? 1.14 : 1
+                            Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: 180 } }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                cardRow.index = card.index;
+                                cardRow.forceActiveFocus();
+                                root.go(card.modelData.key);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── the tray, at the right: what plays while you're elsewhere ──
+        // Sound for now; a music player joins it here, to its left, later.
+        FocusScope {
+            id: tray
+            visible: root.volume >= 0
+            anchors.right: parent.right
+            anchors.rightMargin: root.side
+            y: cardRow.y
+            width: soundCard.width
+            height: cardRow.height
+
+            // A on the sound card: left and right then change the volume
+            property bool adjusting: false
+            readonly property real step: 0.05
+
+            function nudge(d) {
+                const v = Math.max(0, Math.min(1, Math.round((root.muted ? 0 : root.volume) / step + d) * step));
+                if (v === root.volume && !root.muted) {
+                    sounds.play(sounds.edge);
+                    return;
+                }
+                sounds.play(sounds.move);
+                root.volumeRequested(v);
+            }
+
+            onActiveFocusChanged: if (!activeFocus) adjusting = false
+
+            Keys.onLeftPressed: {
+                if (adjusting) {
+                    nudge(-1);
+                } else {
+                    sounds.play(sounds.move);
+                    cardRow.forceActiveFocus();
+                }
+            }
+            Keys.onRightPressed: adjusting ? nudge(1) : sounds.play(sounds.edge)
+            Keys.onUpPressed: sounds.play(sounds.edge)
+            Keys.onDownPressed: {
+                if (adjusting) {
+                    sounds.play(sounds.edge);
+                } else {
+                    sounds.play(sounds.row);
+                    controlRow.forceActiveFocus();
+                }
+            }
+            Keys.onReturnPressed: (event) => {
+                if (!event.isAutoRepeat) {
+                    sounds.play(sounds.select);
+                    adjusting = !adjusting;
+                }
+            }
+            // B while adjusting: done, the menu stays
+            Keys.onPressed: (event) => {
+                if (adjusting && (event.key === Qt.Key_Escape || event.key === Qt.Key_Back
+                        || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel)) {
+                    sounds.play(sounds.back);
+                    adjusting = false;
+                    event.accepted = true;
+                }
+            }
+
+            Rectangle {
+                id: soundCard
+                readonly property bool focused: tray.activeFocus
+                readonly property real level: root.muted ? 0 : Math.max(0, Math.min(1, root.volume))
+                width: 420 * root.u
+                height: parent.height
+                radius: 25 * root.u
+                color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                border.width: focused ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
+                border.color: focused ? "white" : Qt.rgba(1, 1, 1, 0.08)
+                Behavior on color { ColorAnimation { duration: 160 } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: tray.forceActiveFocus()
+                }
+
+                Kirigami.Icon {
+                    x: 32 * root.u
+                    y: 30 * root.u
+                    width: 36 * root.u
+                    height: width
+                    isMask: true
+                    color: "white"
+                    source: soundCard.level === 0 ? "audio-volume-muted-symbolic"
+                        : soundCard.level < 0.34 ? "audio-volume-low-symbolic"
+                        : soundCard.level < 0.67 ? "audio-volume-medium-symbolic"
+                        : "audio-volume-high-symbolic"
+                }
+
+                // the level, large: what you are changing
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 32 * root.u
+                    y: 16 * root.u
+                    text: Math.round(soundCard.level * 100)
+                    color: "white"
+                    font.family: jost.name
+                    font.weight: Font.ExtraBold
+                    font.variableAxes: ({ "wght": 800 })
+                    font.pixelSize: Math.round(64 * root.u)
+                    font.letterSpacing: -0.03 * Math.round(64 * root.u)
+                    font.features: { "tnum": 1 }
+                }
+
+                // the bar: thicker, with a knob, while it is being changed
+                Item {
+                    id: bar
+                    x: 32 * root.u
+                    width: parent.width - 64 * root.u
+                    height: 24 * root.u
+                    y: parent.height - height - 34 * root.u
+                    property real thickness: (tray.adjusting ? 10 : 6) * root.u
+                    Behavior on thickness { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: bar.thickness
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.16)
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(height, parent.width * soundCard.level)
+                        height: bar.thickness
+                        radius: height / 2
+                        color: "white"
+                        visible: soundCard.level > 0
+                        Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+                    Rectangle {
+                        visible: tray.adjusting
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.width * soundCard.level - width / 2
+                        width: 24 * root.u
+                        height: width
+                        radius: width / 2
+                        color: "white"
+                        border.width: Math.max(2, Math.round(3 * root.u))
+                        border.color: root.ink
+                        Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+        }
+
+        // the line between "where to go" and "what to change"
+        Rectangle {
+            x: root.side
+            y: 322 * root.u
+            width: root.width - 2 * root.side
+            height: Math.max(1, Math.round(root.u))
+            color: Qt.rgba(1, 1, 1, 0.1)
+        }
+
+        // ── the quick controls ──
+        FocusScope {
+            id: controlRow
+            x: root.side
+            y: 346 * root.u
+            width: controlsLayout.width
+            height: 100 * root.u
+
+            property int index: 0
+            readonly property var current: root.shownControls[Math.min(index, root.shownControls.length - 1)]
+
+            function step(d) {
+                const i = index + d;
+                if (i < 0 || i >= root.shownControls.length) {
+                    sounds.play(sounds.edge);
+                    return;
+                }
+                sounds.play(sounds.move);
+                index = i;
+            }
+
+            Keys.onLeftPressed: step(-1)
+            Keys.onRightPressed: step(1)
+            Keys.onUpPressed: { sounds.play(sounds.row); cardRow.forceActiveFocus(); }
+            Keys.onDownPressed: sounds.play(sounds.edge)
+            Keys.onReturnPressed: (event) => {
+                if (!event.isAutoRepeat && current) {
+                    sounds.play(sounds.select);
+                    root.controlActivated(current.key);
+                }
+            }
+
+            Row {
+                id: controlsLayout
+                spacing: 18 * root.u
+
+                Repeater {
+                    model: root.shownControls
+
+                    Item {
+                        id: control
+                        required property var modelData
+                        required property int index
+                        readonly property bool focused: index === controlRow.index && controlRow.activeFocus
+                        readonly property bool isSwitch: modelData.on !== undefined
+                        width: 64 * root.u
+                        height: controlRow.height
+
+                        Rectangle {
+                            id: disc
+                            width: parent.width
+                            height: width
+                            radius: width / 2
+                            color: control.focused ? "white" : Qt.rgba(1, 1, 1, 0.09)
+                            scale: control.focused ? 1.08 : 1
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: 28 * root.u
+                                height: width
+                                source: control.modelData.icon
+                                isMask: true
+                                color: control.focused ? root.ink : "white"
+                            }
+                            // a switch that is on: amber means "on"
+                            Rectangle {
+                                visible: control.isSwitch && control.modelData.on
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: -2 * root.u
+                                width: 14 * root.u
+                                height: width
+                                radius: width / 2
+                                color: root.amber
+                                border.width: Math.max(1, Math.round(2.5 * root.u))
+                                border.color: root.ink
+                            }
+                        }
+                        // only the focused control is named: the row stays a row of shapes
+                        Text {
+                            visible: control.focused
+                            anchors.top: disc.bottom
+                            anchors.topMargin: 12 * root.u
+                            x: 0
+                            text: control.isSwitch
+                                ? control.modelData.name + " " + (control.modelData.on ? root.translate("on") : root.translate("off"))
+                                : control.modelData.name
+                            color: "white"
+                            font.family: "Netflix Sans"
+                            font.weight: Font.Medium
+                            font.pixelSize: Math.round(19 * root.u)
+                        }
+                        MouseArea {
+                            anchors.fill: disc
+                            onClicked: {
+                                controlRow.index = control.index;
+                                controlRow.forceActiveFocus();
+                                root.controlActivated(control.modelData.key);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── the time, at the far end of the controls ──
+        Text {
+            id: clock
+            anchors.right: parent.right
+            anchors.rightMargin: root.side
+            y: controlRow.y + (64 * root.u - height) / 2
+            color: "white"
+            font.family: "Netflix Sans"
+            font.weight: Font.Medium
+            font.pixelSize: Math.round(30 * root.u)
+            function tick() {
+                clock.text = Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat));
+            }
+            Component.onCompleted: tick()
+            Timer { interval: 10000; running: root.shown; repeat: true; triggeredOnStart: true; onTriggered: clock.tick() }
+        }
+    }
+}

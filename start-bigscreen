@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts Plasma Bigscreen from a text console (tty), like start-hyprland.
+if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+    echo "Run it from a text console (Ctrl+Alt+F2), not inside a desktop session."
+    exit 1
+fi
+exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/plasma-bigscreen-wayland

@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Playpex" }],
+        "Description": "Plasma Bigscreen dressed as Playpex: its colours, fonts, wallpaper and splash",
+        "Id": "tv.playpex.bigscreen",
+        "License": "GPLv2+",
+        "Name": "Playpex",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}
