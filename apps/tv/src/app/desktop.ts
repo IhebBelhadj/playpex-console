@@ -133,7 +133,8 @@ export interface PlaypexBridge {
   /** Playpex's player in playpex-player (libmpv; Linux, where it's installed: electron/externalPlayer.js) */
   player?:{
     available():Promise<boolean>;
-    play(options:{ request:unknown, profileId:string | null, server:string }):Promise<boolean>;
+    play(options:{ request:unknown, profileId:string | null, server:string,
+      display?:{ scale:number, frame:unknown, width:number } }):Promise<boolean>;
     /** its window is gone; `failed`: it couldn't start */
     onClosed(listener:(closed:{ failed:boolean }) => void):() => void;
   };

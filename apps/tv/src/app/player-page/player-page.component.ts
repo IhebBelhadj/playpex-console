@@ -116,6 +116,9 @@ function qualityLabel(height:number):string {
   return height >= 2160 ? '4K' : height + 'p';
 }
 
+// the player screens open (playpex-player closes when none is left)
+let livePlayers = 0;
+
 @Component({
   selector: 'app-player-page',
   templateUrl: './player-page.component.html',
@@ -338,6 +341,7 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
 
   ngOnInit(): void {
     // playpex-player: see-through while it plays (mpv's picture is under the page)
+    livePlayers++;
     if (hostPlayer.bridge) document.documentElement.classList.add('mpv-playing');
     this.playback = this.screen.payload;
     if (!this.playback) {
@@ -519,6 +523,11 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
 
   ngOnDestroy(): void {
     document.documentElement.classList.remove('mpv-playing');
+    // playpex-player: the player is its one screen; however it was left (Back,
+    // the end, an error), its window goes once this page has let go, unless
+    // another player took its place (the next episode)
+    livePlayers--;
+    if (hostPlayer.bridge) setTimeout(() => { if (livePlayers == 0) hostPlayer.bridge?.close(); }, 400);
     // A throw here would stop the router halfway: the URL already the next
     // screen's, this player still shown. Each step on its own
     let safely = (fn:() => void) => { try { fn(); } catch (e) { console.error('Player teardown', e); } };

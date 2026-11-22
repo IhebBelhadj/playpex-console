@@ -27,7 +27,7 @@ let running = null;
  * couldn't start (it ended with an error within seconds: this app plays it
  * itself then). A second Play while one plays replaces it.
  */
-function play({ request, profileId, server }, onClosed) {
+function play({ request, profileId, server, display }, onClosed) {
   let bin = binary();
   if (!bin) return Promise.reject(new Error('no playpex-player'));
   if (running) {
@@ -35,7 +35,9 @@ function play({ request, profileId, server }, onClosed) {
   }
   let file = path.join(os.tmpdir(), `playpex-request-${process.pid}-${Date.now()}.json`);
   fs.writeFileSync(file, JSON.stringify(request), { mode: 0o600 });
-  let child = spawn(bin, ['--request', file, '--profile', String(profileId || ''), '--server', String(server).replace(/\/+$/, '')], {
+  let args = ['--request', file, '--profile', String(profileId || ''), '--server', String(server).replace(/\/+$/, '')];
+  if (display) args.push('--display', JSON.stringify(display));
+  let child = spawn(bin, args, {
     stdio: 'ignore',
     env: process.env,
   });

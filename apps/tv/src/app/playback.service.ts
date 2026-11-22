@@ -1,4 +1,5 @@
 import { Injectable, Injector } from '@angular/core';
+import { display } from './ui/display';
 import { Subject } from 'rxjs';
 import { desktop } from './desktop';
 import { Artwork, LibraryService, MediaType } from './library.service';
@@ -136,7 +137,9 @@ export class PlaybackService {
     if (this.external && !(request as any).embed && !request.devSrc) {
       let profiles = this.injector.get(ProfilesService), server = this.injector.get(ServerService);
       this.handed = { request, options };
-      desktop()!.player!.play({ request, profileId: profiles.current.value?.id || null, server: server.url })
+      // how this app shows its UI: the player's page looks the same
+      let shown = { scale: display.scale, frame: display.frame, width: window.innerWidth };
+      desktop()!.player!.play({ request, profileId: profiles.current.value?.id || null, server: server.url, display: shown })
         .catch(() => this.playHere(request, options));
       return;
     }

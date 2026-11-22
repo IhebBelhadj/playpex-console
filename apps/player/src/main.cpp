@@ -37,6 +37,7 @@ int main(int argc, char *argv[])
     args.addOption({QStringLiteral("request"), QStringLiteral("Playpex's playback request (a JSON file): the player UI plays it"), QStringLiteral("file")});
     args.addOption({QStringLiteral("profile"), QStringLiteral("the Playpex profile playing"), QStringLiteral("id")});
     args.addOption({QStringLiteral("server"), QStringLiteral("the Playpex server"), QStringLiteral("url"), QStringLiteral("http://127.0.0.1:28470")});
+    args.addOption({QStringLiteral("display"), QStringLiteral("how Playpex TV shows its UI (JSON: its scale, frame, CSS width): the player UI looks the same"), QStringLiteral("json")});
     args.addOption({QStringLiteral("shot"), QStringLiteral("with --spike: a screenshot of the window to this file"), QStringLiteral("png")});
     args.addHelpOption();
     args.process(app);
@@ -64,6 +65,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("startProfileId"), args.value(QStringLiteral("profile")));
     engine.rootContext()->setContextProperty(QStringLiteral("spikeSeconds"), args.value(QStringLiteral("spike")).toInt());
     engine.rootContext()->setContextProperty(QStringLiteral("windowed"), args.isSet(QStringLiteral("windowed")));
+    engine.rootContext()->setContextProperty(QStringLiteral("testBack"), qEnvironmentVariableIntValue("PLAYPEX_PLAYER_TEST_BACK"));
+    engine.rootContext()->setContextProperty(QStringLiteral("testKey"), qEnvironmentVariable("PLAYPEX_PLAYER_TEST_KEY"));
+    engine.rootContext()->setContextProperty(QStringLiteral("displayJson"), args.value(QStringLiteral("display")));
     engine.rootContext()->setContextProperty(QStringLiteral("shotFile"), args.value(QStringLiteral("shot")));
     engine.loadFromModule("Playpex.Player", "Main");
     if (engine.rootObjects().isEmpty()) {

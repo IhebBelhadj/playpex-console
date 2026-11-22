@@ -28,6 +28,8 @@ Window {
     QtObject {
         id: bridge
         WebChannel.id: "player"
+        // Playpex TV's UI scale and screen frame (host-player.ts applies them)
+        property string display: displayJson
         property real position: mpv.position
         property real duration: mpv.duration
         property bool paused: mpv.paused
@@ -71,6 +73,14 @@ Window {
         backgroundColor: "transparent"
         webChannel: channel
         focus: true
+        // as wide in CSS pixels as Playpex TV's window: the same sizes, whatever
+        // each window's pixel density (Playpex TV may run under XWayland at 1×,
+        // this window at the screen's scale)
+        zoomFactor: {
+            let d = {};
+            try { d = JSON.parse(displayJson || "{}"); } catch (e) { }
+            return d.width > 0 ? Math.max(0.25, Math.min(5, win.width / d.width)) : 1;
+        }
         // QWebChannel's client, in the page before its own scripts
         Component.onCompleted: {
             const script = WebEngine.script();
@@ -83,6 +93,19 @@ Window {
             ui.forceActiveFocus();
         }
         onJavaScriptConsoleMessage: (level, message, line, source) => console.log("[ui] " + message)
+    }
+
+    // checks without a controller: PLAYPEX_PLAYER_TEST_BACK=<seconds> presses
+    // Escape in the page (the controller's B: the page then closes this
+    // window); PLAYPEX_PLAYER_TEST_KEY=<key> another key (ArrowUp shows the controls)
+    Timer {
+        running: testBack > 0
+        interval: testBack * 1000
+        onTriggered: {
+            const key = testKey || "Escape";
+            ui.runJavaScript("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '" + key + "', code: '" + key
+                + "', keyCode: " + ({ Escape: 27, ArrowUp: 38, ArrowDown: 40, Enter: 13 }[key] || 0) + ", bubbles: true }))");
+        }
     }
 
     // the spike: mpv's counters and this process's CPU after N seconds

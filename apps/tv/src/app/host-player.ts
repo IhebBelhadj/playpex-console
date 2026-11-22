@@ -18,6 +18,7 @@ import { Navigator } from './nav/navigator.service';
 import { Profile, ProfilesService } from './profiles.service';
 import { ServerService } from './server.service';
 import { SplashService } from './splash.service';
+import { applyFrame, display, previewUiScale } from './ui/display';
 
 /** The QWebChannel object of apps/player (its properties come in as plain values, kept current) */
 export interface MpvBridge {
@@ -33,6 +34,8 @@ export interface MpvBridge {
   hwdec:string;
   request:string;
   profileId:string;
+  // Playpex TV's { scale, frame, width } (JSON), or ""
+  display:string;
   // signals: <property>Changed.connect(fn), event.connect((name:string, detail:string) => …)
   [signal:string]:any;
   load(url:string, start:number):void;
@@ -79,6 +82,15 @@ export async function startInHost(injector:Injector):Promise<boolean> {
   if (!bridge) return false;
   hostPlayer.bridge = bridge;
   document.documentElement.classList.add('mpv-host');
+  // Playpex TV's UI scale and screen frame (its page's CSS width: the window's zoom)
+  try {
+    let shown = JSON.parse(bridge.display || 'null');
+    if (shown?.scale > 0) {
+      display.scale = shown.scale;
+      previewUiScale(shown.scale);
+    }
+    if (shown?.frame) applyFrame(shown.frame);
+  } catch (e) { }
   injector.get(SplashService).skip = true;
 
   let server = injector.get(ServerService);
@@ -96,8 +108,11 @@ export async function startInHost(injector:Injector):Promise<boolean> {
     bridge.close();
     return true;
   }
-  // the player once the start has settled (as console-mode's links)
+  // the player once the start has settled (as console-mode's links), over the
+  // home (hidden here): Back pops it like anywhere, and with no player left
+  // the window closes (PlayerPageComponent.ngOnDestroy)
   injector.get(Router).events.pipe(filter(e => e instanceof NavigationEnd), debounceTime(300), first())
-    .subscribe(() => navigator.reset({ screen: 'core.player', params: { session: Date.now().toString(36) }, payload: request }));
+    .subscribe(() => navigator.reset({ screen: 'core.home' })
+      .then(() => navigator.open({ screen: 'core.player', params: { session: Date.now().toString(36) }, payload: request })));
   return true;
 }
