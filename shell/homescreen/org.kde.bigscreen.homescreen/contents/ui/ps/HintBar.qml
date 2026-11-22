@@ -8,6 +8,10 @@
 //
 //   hints: [{ button: "A" | "B" | "X" | "LB RB" | "home", label, hold? }]
 //
+// The buttons are the device in use (theme/InputMode.qml): the controller's;
+// with a keyboard Enter, Esc, Menu and Tab as keycaps; with the mouse a click
+// for A.
+//
 // A hint with `hold` is a long press: `holdProgress` (0–1) draws round its
 // button while it is held.
 
@@ -51,24 +55,40 @@ Item {
                 visible: !!modelData.label
 
                 // the button: a white disc with its letter in ink, readable across
-                // the room; the shoulders a pill; Home the mark
+                // the room; the shoulders a pill; Home the mark. A keyboard's: a
+                // white keycap with the key's name; the mouse's: a mouse
                 Rectangle {
                     id: glyph
-                    readonly property bool pill: modelData.button === "LB RB"
+                    readonly property bool keys: !InputMode.controller
+                    readonly property bool click: InputMode.mouse && modelData.button === "A"
+                    readonly property string label: !keys ? modelData.button
+                        : ({ "A": "Enter", "B": "Esc", "X": "Menu", "LB RB": "Tab" })[modelData.button] || modelData.button
+                    readonly property bool pill: !keys && modelData.button === "LB RB"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: pill ? letter.implicitWidth + 26 * root.u : 40 * root.u
+                    width: click ? 40 * root.u
+                        : keys ? Math.max(40 * root.u, letter.implicitWidth + 24 * root.u)
+                        : pill ? letter.implicitWidth + 26 * root.u : 40 * root.u
                     height: 40 * root.u
-                    radius: height / 2
+                    radius: keys && !click ? 9 * root.u : height / 2
                     color: PlaypexTheme.white
+                    Image {
+                        anchors.centerIn: parent
+                        visible: glyph.click
+                        width: 26 * root.u
+                        height: width
+                        sourceSize.width: 64
+                        sourceSize.height: 64
+                        source: Qt.resolvedUrl("../../icons/mouse-ink.svg")
+                    }
                     Text {
                         id: letter
                         anchors.centerIn: parent
-                        visible: modelData.button !== "home"
-                        text: modelData.button
+                        visible: modelData.button !== "home" && !glyph.click
+                        text: glyph.label
                         color: PlaypexTheme.ink
                         font.family: PlaypexTheme.fontBold
                         font.weight: PlaypexTheme.fontBoldWeight
-                        font.pixelSize: Math.round((glyph.pill ? 17 : 21) * root.u)
+                        font.pixelSize: Math.round((glyph.pill || glyph.keys ? 17 : 21) * root.u)
                         font.letterSpacing: glyph.pill ? 1.5 * root.u : 0
                     }
                     // a long press: a ring fills round the button as it is held

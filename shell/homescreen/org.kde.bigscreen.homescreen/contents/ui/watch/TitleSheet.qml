@@ -207,8 +207,7 @@ FocusScope {
         { button: "A", label: root.zone === 0 ? (root.buttons[root.buttonIndex] || {}).label
             : root.zone === 1 ? root.translate("Episodes") : root.translate("Play episode") },
         { button: "B", label: root.translate("Back") },
-        { button: "X", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list") },
-        { button: "home", label: root.translate("Menu") }
+        { button: "X", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list") }
     ]
 
     property double lastBack: 0

@@ -150,12 +150,10 @@ FocusScope {
     readonly property var hints: root.zone === 0 ? [
         { button: "A", label: root.translate("Type") },
         { button: "B", label: root.translate("Back") },
-        { button: "X", label: root.query.length ? root.translate("Delete") : "" },
-        { button: "home", label: root.translate("Menu") }
+        { button: "X", label: root.query.length ? root.translate("Delete") : "" }
     ] : [
         { button: "A", label: root.translate("Details") },
-        { button: "B", label: root.translate("Keys") },
-        { button: "home", label: root.translate("Menu") }
+        { button: "B", label: root.translate("Keys") }
     ]
 
     property double lastBack: 0

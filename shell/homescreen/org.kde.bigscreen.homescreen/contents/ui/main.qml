@@ -118,6 +118,16 @@ ContainmentItem {
         }
     }
 
+    // the hint bars draw the controller's buttons while one is connected
+    // (theme/InputMode.qml)
+    Binding {
+        target: InputMode
+        property: "controllerConnected"
+        value: ControllerHandler.ControllerHandlerStatus.sdlControllerConnected
+            || ControllerHandler.ControllerHandlerStatus.cecControllerConnected
+            || !ControllerHandler.ControllerHandlerStatus.serviceAvailable
+    }
+
     Connections {
         target: ControllerHandler.ControllerHandlerStatus
 

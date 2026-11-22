@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import "org.kde.bigscreen.homescreen/contents/ui/ps" as Ps
+import "org.kde.bigscreen.homescreen/contents/ui/theme"
 // Tries the home and the Home overlay without Plasma:
 //   qml ps-harness.qml -- <dir for screenshots>   (default: ./shots)
 Window {
@@ -19,7 +20,7 @@ Window {
         app("gow", "God of War", "applications-games", "Kratos and Atreus set out across the Norse realms", "games", art("playpex-game-god-of-war")),
         app("rdr2", "Red Dead Redemption 2", "applications-games", "America, 1899. Arthur Morgan and the Van der Linde gang", "games", Object.assign(art("playpex-game-rdr2"), { running: true })),
         app("steam", "Steam", "steam", "Play your games", "games"),
-        app("ptv", "Media Manager", "playpex-tv", "Films and shows from your Playpex server", "watch", Object.assign(art("playpex-tv"), { running: true })),
+        app("playpex-tv.desktop", "Media Manager", "playpex-tv", "Films and shows from your Playpex server", "apps", Object.assign(art("playpex-tv"), { running: true })),
         app("vlc", "VLC media player", "vlc", "Read, capture, broadcast your multimedia streams", "apps"),
         app("elisa", "Elisa", "elisa", "Play your music", "apps"),
         app("firefox", "Firefox", "firefox", "Browse the World Wide Web", "apps"),
@@ -31,7 +32,9 @@ Window {
         app("spectacle", "Spectacle", "spectacle", "Screenshots", "apps")
     ]
     Item { id: stage; anchors.fill: parent
+        Keys.onShortcutOverride: (event) => { InputMode.key(event.key); event.accepted = false; }
         Image { anchors.fill: parent; source: Qt.resolvedUrl("../wallpaper/3840x2160.jpg"); sourceSize.width: 1920 }
+        Ps.InputWatcher {}
         Ps.PsHome {
             id: home
             anchors.fill: parent
@@ -40,7 +43,7 @@ Window {
             profileAvatar: "avatar-07"
             downloadCount: 2
             downloadProgress: 0.62
-            rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").slice(0, 6) })
+            rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").sort((a, b) => (b.id === "playpex-tv.desktop") - (a.id === "playpex-tv.desktop")).slice(0, 6) })
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)
         }
@@ -76,8 +79,14 @@ Window {
     property var steps: [
         () => home.forceActiveFocus(),
         () => shot("1-games", go),
+        () => { ev.mouseMove(stage, 300, 300, -1, Qt.NoButton, Qt.NoModifier); ev.mouseMove(stage, 500, 420, -1, Qt.NoButton, Qt.NoModifier); console.warn("after mouse move:", InputMode.current); },
+        () => { key(Qt.Key_Right); console.warn("after a key:", InputMode.current); },
+        () => key(Qt.Key_Left),
         () => key(Qt.Key_Tab),
         () => shot("2-watch", go),
+        () => key(Qt.Key_Up),
+        () => shot("2b-watch-media-manager", go),
+        () => key(Qt.Key_Down),
         () => { key(Qt.Key_Right); },
         () => shot("3-watch-peek", go),
         () => key(Qt.Key_Tab),

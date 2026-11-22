@@ -269,7 +269,6 @@ FocusScope {
         if (a) h.push({ button: "A", label: a });
         h.push({ button: "B", label: root.translate("Back") });
         if (root.zone === 1 && r && r.kind === "plugin") h.push({ button: "X", label: root.translate("Options") });
-        h.push({ button: "home", label: root.translate("Menu") });
         return h;
     }
 

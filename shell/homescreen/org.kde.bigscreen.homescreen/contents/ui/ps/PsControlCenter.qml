@@ -116,6 +116,13 @@ FocusScope {
         return h;
     }
 
+    // mouse or keys: the hints follow (theme/InputMode.qml)
+    InputWatcher {}
+    Keys.onShortcutOverride: (event) => {
+        InputMode.key(event.key);
+        event.accepted = false;
+    }
+
     PsSounds {
         id: sounds
         enabled: root.soundsEnabled

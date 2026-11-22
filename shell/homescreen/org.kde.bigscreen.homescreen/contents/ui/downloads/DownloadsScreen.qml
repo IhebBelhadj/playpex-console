@@ -204,8 +204,7 @@ FocusScope {
     // what the controller's buttons do now (HomeScreen's HintBar)
     readonly property var hints: [
         { button: "A", label: root.confirming ? "Select" : (root.actions(root.current)[root.actionIndex] || {}).label || "" },
-        { button: "B", label: root.confirming ? "Cancel" : "Back" },
-        { button: "home", label: "Menu" }
+        { button: "B", label: root.confirming ? "Cancel" : "Back" }
     ]
     function actions(d) {
         if (!d) {
