@@ -1,0 +1,64 @@
+// Flex item of .pageContainer: without min-width 0 it grows to the full width
+// of the episodes row and the rows can't scroll
+@use 'px' as *;
+@use 'season-chips' as chips;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.showOptionsContainer {
+  padding-bottom: dp(40);
+
+  .sectionTitle {
+    font-family: var(--px-font-book);
+    opacity: .9;
+    display: flex;
+    align-items: center;
+    gap: dp(12);
+
+    .count {
+      font-family: var(--px-font-light);
+      opacity: .6;
+    }
+
+    px-spinner {
+      --px-spinner-size: #{dp(22)};
+    }
+  }
+
+  // Rows are px-card-rows (pxRows, src/app/movement): they scroll natively
+  .seasons {
+    --px-row-gap: #{dp(12)};
+    --px-row-gutter-block: #{dp(8)};
+  }
+
+  .episodes {
+    --px-row-gap: #{dp(22)};
+    --px-row-gutter-block: #{dp(12)};
+  }
+
+  // as on the movie page
+  .cast {
+    --px-row-gap: #{dp(15)};
+  }
+
+  .similar {
+    --px-row-gap: #{dp(21)};
+  }
+
+  // the episodes row's title, with the season's ratings beside it
+  .rowHeader {
+    display: flex;
+    align-items: center;
+    gap: dp(40);
+    margin: 1em 0;
+
+    .sectionTitle { margin: 0; }
+  }
+
+  .seasons {
+    @include chips.season-chips;
+  }
+}

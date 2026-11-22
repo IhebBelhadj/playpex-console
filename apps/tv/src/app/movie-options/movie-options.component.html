@@ -1,0 +1,37 @@
+<!-- Entries of the section page's pxStack (src/app/movement): the buttons, the
+     cast row, the similar titles row -->
+<div class="optionsMasterContainer" pxSection="options" [leaveFor]="{ left: '@menu' }">
+  <px-action-bar>
+    <px-action key="play" icon="play" [label]="resumeLabel || 'Play'" busyLabel="Finding sources…"
+      [busy]="findingTorrents" (pxSelect)="onPlay()"></px-action>
+    <px-action key="trailer" icon="trailer" label="Trailer" (pxSelect)="onTrailer()"></px-action>
+    <!-- every source plugin's releases of this movie (none: no button) -->
+    <px-action *ngIf="releasesShown$ | async" key="releases" icon="search" label="Find releases" (pxSelect)="findReleases()"></px-action>
+    <!-- kept on the server (Downloads): progress, then "On this server" -->
+    <px-action key="download" icon="download" onIcon="tick" [on]="downloadTile.on" [label]="downloadTile.label"
+      [progress]="downloadTile.progress" (pxSelect)="onDownload()"></px-action>
+    <px-action key="watchlist" icon="bookmark" onIcon="tick" [on]="inWatchlist"
+      [label]="inWatchlist ? 'In your watch list' : 'Add to watch list'" (pxSelect)="toggleWatchlist()"></px-action>
+    <px-action key="watched" icon="mark" onIcon="tick" [on]="watched"
+      [label]="watched ? 'Watched' : 'Mark as watched'" (pxSelect)="toggleWatched()"></px-action>
+    <!-- plugins' actions (ui/slots) -->
+    <px-slot name="core.movie.actions" [context]="slotContext"></px-slot>
+  </px-action-bar>
+
+  <px-card-row class="casts" pxStackItem rowKey="cast" title="Cast" tone="detail" align="third">
+    <ng-container *ngFor="let cast of casts; let i = index; trackBy: byCredit">
+      <px-card variant="portrait" [key]="cast.creditId" [image]="profileImgBase + cast.profilePath" [title]="cast.name"
+        [subtitle]="cast.character || ''" [data]="{ index: i }" (pxSelect)="openPerson(cast)"></px-card>
+    </ng-container>
+  </px-card-row>
+
+  <px-card-row class="similar" pxStackItem rowKey="similar" title="Similar titles to watch" tone="detail" align="third"
+   >
+    <ng-container *ngFor="let movie of similar; let i = index; trackBy: byId">
+      <px-card variant="compact" [key]="movie.tmdbId" [image]="movieImgBase + movie.posterPath" [title]="movie.originalTitle || movie.title"
+        [subtitle]="movie.year || ''" [data]="{ index: i, id: movie.tmdbId }" (pxSelect)="openSimilar(movie)"></px-card>
+    </ng-container>
+  </px-card-row>
+
+  <px-slot name="core.movie.rows" [context]="slotContext"></px-slot>
+</div>

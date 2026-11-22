@@ -1,0 +1,137 @@
+// The catalog template (plugin screens, plugins/templates/plugin-catalog)
+// and the 18+ poster layout, which it was extracted from (until the 18+
+// section is a plugin, docs/plugins-plan.md P5). Built from the movies page /
+// watch list pieces (title info on top, 180×270 poster rows below, white
+// focus); the toolbar's seal is the 18+ layout's.
+@use 'px' as *;
+
+
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+// ── toolbar ─────────────────────────────────────────────────────────────────
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: dp(12);
+  padding: dp(26) dp(170) 0 0;     // the shell's clock on the right
+}
+
+// a plugin's toolbar group (a view): its chips side by side, applied at once
+.toolbarGroup {
+  display: flex;
+  flex: none;
+  gap: dp(6);
+}
+
+.seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: dp(44);
+  height: dp(44);
+  margin-right: dp(6);
+  border: dp(2) solid var(--px-color-accent);
+  border-radius: dp(10);
+  color: var(--px-color-accent);
+  font-family: var(--px-font-bold);
+  font-size: var(--px-text-label);
+  letter-spacing: dp(-.5);
+}
+
+.spacer {
+  flex: 1;
+}
+
+
+// The posters section's wrapper: no box of its own
+.postersArea {
+  display: contents;
+}
+
+// ── title info (as <movie-description>) ────────────────────────────────────
+
+.titleInfo {
+  flex: 1;
+  min-height: 0;
+  padding-top: dp(18);
+}
+
+// ── rows (pxStack of pxRows, motion="transform": the stack clips, its
+// track and the rows are translated, src/app/movement) ─────────────────────
+
+.sliderContainer {
+  flex: none;
+  height: dp(370);
+  position: relative;
+  // at the bottom even before a title info exists above (focus left on the
+  // menu after opening the page from it); the sides: the rows' zoom room
+  // stays inside the clipping stack
+  margin: auto dp(-10) 0;
+  padding: 0 dp(10);
+
+  .overlay {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    width: var(--px-screen-w);
+    height: dp(250);
+    pointer-events: none;
+    background: var(--px-gradient-rows-fade);
+  }
+
+  .content {
+    position: relative;
+  }
+}
+
+// ── filter panel: groups of <px-chip>s on the <px-panel> frame (ui/overlay),
+// laid out like the list page's (catalog-filter-panel) ─────────────────────
+
+// a pxStack: scrolls when the studios don't fit; room for the chips' zoom
+.panelBody {
+  min-height: 0;
+  margin: 0 dp(-10);
+  padding: 0 dp(10);
+}
+
+.groupTitle {
+  margin: dp(26) 0 dp(12);
+  font-family: var(--px-font-book);
+  font-weight: normal;
+  font-size: var(--px-text-label);
+  color: var(--px-color-text-muted);
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.studioGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: dp(10);
+}
+
+.chipLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: dp(10);
+}
+
+.panelActions {
+  display: flex;
+  gap: dp(14);
+  margin-top: dp(30);
+}
+
+
+
+// the rows: poster gutters, a little space under each
+.section {
+  --px-row-margin-bottom: #{dp(4)};
+}

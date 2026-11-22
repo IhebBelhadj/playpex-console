@@ -1,0 +1,52 @@
+// The frame of every full-screen panel
+@use 'px' as *;
+
+.px-panel {
+  position: fixed;
+  inset: 0;
+  z-index: var(--px-z-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--px-scrim-panel);
+  backdrop-filter: blur(dp(6));
+  color: var(--px-color-text);
+
+  // docked: the frame against the right edge, the rest of the screen visible
+  &.end {
+    justify-content: flex-end;
+    align-items: stretch;
+    background: var(--px-gradient-panel-end);
+    backdrop-filter: none;
+  }
+
+  &[data-level="modal"] { z-index: var(--px-z-modal); }
+  &[data-level="alert"] { z-index: var(--px-z-alert); }
+  &[data-level="system"] { z-index: var(--px-z-system); }
+}
+
+.px-panel-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-height: var(--px-screen-h);
+  padding: calc(var(--px-safe-y) + #{dp(36)}) 0;
+  box-sizing: border-box;
+
+  &.start {
+    align-items: stretch;
+  }
+
+  .end > & {
+    height: var(--px-screen-h);
+    padding: calc(var(--px-safe-y) + #{dp(48)}) calc(var(--px-safe-x) + #{dp(40)}) calc(var(--px-safe-y) + #{dp(32)}) dp(40);
+    background: var(--px-surface-pane-solid);
+  }
+}
+
+.px-panel-title {
+  margin: 0 0 dp(26);
+  font-family: var(--px-font-bold);
+  font-weight: normal;
+  font-size: var(--px-text-title);
+}

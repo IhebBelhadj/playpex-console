@@ -1,0 +1,53 @@
+{
+  "name": "playpex",
+  "version": "0.12.0-beta.1",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Iheb Belhadj",
+  "description": "Playpex: a media server and its TV client (npm workspaces, see docs/server-separation-plan.md)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "npm start -w apps/tv",
+    "build": "npm run build -w apps/tv",
+    "test": "npm test -w apps/tv",
+    "check:ui": "npm run check:ui -w apps/tv",
+    "check:contrast": "npm run check:contrast -w apps/tv",
+    "check:plugins": "npm run check:plugins -w apps/tv",
+    "electron": "npm run electron -w apps/tv",
+    "electron:last": "npm run electron:last -w apps/tv",
+    "tv-web": "npm run web -w apps/tv",
+    "tv-web:last": "npm run web:last -w apps/tv --",
+    "server": "npm start -w apps/server",
+    "install:engine": "npm run install:engine -w apps/server --",
+    "pack:plugin": "npm run pack:plugin -w apps/server --",
+    "pack:repository": "npm run pack:repository -w apps/server --",
+    "build:torrentd": "node engines/torrentd/build.js",
+    "test:server": "npm test -w apps/server",
+    "db:generate": "npm run db:generate -w apps/server",
+    "dist:tv": "npm run dist -w apps/tv",
+    "dashboard": "npm run dev -w apps/dashboard",
+    "build:dashboard": "npm run build -w apps/dashboard",
+    "server:desktop": "npm start -w apps/server-desktop",
+    "dist:server-desktop": "npm run dist -w apps/server-desktop",
+    "manager": "npm run dev -w apps/manager",
+    "build:manager": "npm run sync -w apps/manager",
+    "apk:manager": "npm run apk -w apps/manager",
+    "mobile": "npm start -w apps/mobile",
+    "android:mobile": "npm run android -w apps/mobile",
+    "release:mobile": "npm run release:android -w apps/mobile",
+    "website": "npm run dev -w apps/website",
+    "build:website": "npm run build -w apps/website",
+    "build:tv-web": "npm run build:web -w apps/tv",
+    "build:mobile-web": "npm run build:web -w apps/mobile"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native-gesture-handler": "3.3.0",
+    "react-native-worklets": "0.13.0",
+    "react-native-reanimated": "4.7.1"
+  }
+}

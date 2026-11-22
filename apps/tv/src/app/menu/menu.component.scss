@@ -1,0 +1,130 @@
+// Collapsed menu: labels hidden. collapseMenu() also sets display:none inline,
+// but only on labels that exist at that moment; items rendered later (the
+// profile entry appears once a profile is picked) need this rule.
+@use 'px' as *;
+
+.menuContainer:not(.expended) .description {
+  display: none;
+}
+
+
+// Full height: the logo (and the shell's mouse Back button under it) on top,
+// the sections centered in what's left, the profile at the bottom
+.menuContainer {
+  display: flex;
+  flex-direction: column;
+  height: var(--px-screen-h);
+  padding: dp(118) 0 dp(14);
+  box-sizing: border-box;
+}
+
+// Centered while it fits; past that it shrinks to what's left between the logo
+// and the account items and scrolls (pxStack: overflow-y, hidden scrollbar)
+.sections {
+  margin: auto 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+}
+
+.account {
+  flex: none;
+}
+
+// The collapse animation narrows `.tabs` inline, but the profile group is
+// rendered after the menu's first collapse (once a profile is picked) and
+// would keep the menu 220px wide: follow the menu's state instead
+.menuContainer:not(.expended) .account {
+  width: dp(50) !important;
+}
+
+.logo {
+  width: dp(50);
+  position: absolute;
+  top: dp(20);
+  left: dp(20);
+}
+
+.tabs {
+  width: dp(220);
+}
+
+.tabGroup {
+  display: flex;
+  align-items: center;
+  padding: dp(11);
+  margin: dp(14) dp(8);
+  border-radius: dp(8);
+  background: none;
+  border: none;
+  width: dp(170);
+  opacity: .6;
+
+  span {
+    padding-left: dp(25);
+    font-family: var(--px-font-light);
+    font-size : dp(15)
+  }
+
+  .inner {
+    border : none;
+    //width: 30px;
+    height: dp(35);
+    background: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--px-color-text);
+    img {
+      width: dp(20) !important;
+      filter: var(--px-icon-light);
+      //transform: translate(-50% ,-50%);
+    }
+  }
+}
+
+.profileItem .inner img.profileAvatar {
+  width: dp(26) !important;
+  height: dp(26);
+  margin-left: dp(-3);
+  border-radius: dp(4);
+  filter: none !important;
+}
+
+.serverItem span,
+.profileItem span {
+  padding-left: dp(22);
+  max-width: dp(120);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focused {
+  background: var(--px-color-focus);
+
+  .inner {
+    color: var(--px-color-on-focus) !important;
+
+    img {
+      filter: none !important;
+    }
+  }
+}
+
+.active {
+
+  opacity: .9;
+  .inner {
+
+    color: var(--px-color-on);
+
+    img {
+      filter: var(--px-icon-on);
+    }
+  }
+}
+
+.hide {
+  display: none !important;
+}

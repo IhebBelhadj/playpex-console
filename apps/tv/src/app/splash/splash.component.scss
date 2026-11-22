@@ -1,0 +1,25 @@
+.splashContainer {
+  z-index: var(--px-z-splash);
+  position: relative;
+}
+
+.background {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--px-screen-h);
+  background: var(--px-black);
+  z-index: var(--px-z-splash);
+}
+
+.splashAnimation {
+  position: fixed;
+  z-index: var(--px-z-splash-video);
+  object-fit: fill;
+  top: 50%;
+  left: 50%;
+  height: auto;
+  width: 100%;
+  transform: translate(-50%, -50%);
+}

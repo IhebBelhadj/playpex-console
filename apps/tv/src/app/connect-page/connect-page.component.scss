@@ -1,0 +1,500 @@
+// Full-screen over the shell like "Who's watching?" (--px-z-root-page), under
+// the splash video and the lost-connection modal
+// Laid out like a TV's source menu: the servers as a list of big names on the
+// left, a panel on the right saying what the focused row is and what OK does.
+@use 'px' as *;
+
+
+.connectLayout {
+  display: grid;
+  grid-template-columns: minmax(0, dp(660)) dp(460);
+  justify-content: center;
+  align-items: center;
+  column-gap: dp(96);
+  height: 100%;
+  padding: dp(110) dp(64) dp(80);
+  box-sizing: border-box;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.heading {
+  font-family: var(--px-font-book);
+  font-weight: normal;
+  font-size: var(--px-text-hero);
+  line-height: 1.1;
+  margin: 0 0 dp(14);
+}
+
+.hint {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-body);
+  line-height: 1.45;
+  color: var(--px-color-text-dim);
+  max-width: 34em;
+  margin: 0 0 dp(40);
+}
+
+// ── the servers ────────────────────────────────────────────────────────────
+
+.serverList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  // room for the focused row's plate to overhang the column
+  margin: 0 dp(-24);
+  padding: dp(4) 0;
+}
+
+.sourceRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: dp(24);
+  flex: none;
+  padding: dp(16) dp(24);
+  border: 0;
+  border-radius: dp(6);
+  background: transparent;
+  color: var(--px-color-text-soft);
+  text-align: left;
+
+  .sourceName {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--px-font-bold);
+    font-size: var(--px-text-large);
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sourceMark {
+    display: flex;
+    align-items: center;
+    gap: dp(10);
+    flex: none;
+    font-family: var(--px-font-book);
+    font-size: var(--px-text-lead);
+    color: var(--px-color-text-dim);
+
+    // a dot before "Watching now", "Paired", "This computer"
+    &.live::before,
+    &.ready::before {
+      content: '';
+      width: dp(10);
+      height: dp(10);
+      border-radius: 50%;
+      box-sizing: border-box;
+      border: dp(2) solid currentColor;
+    }
+
+    &.live {
+      color: var(--px-color-live);
+
+      &::before {
+        background: currentColor;
+      }
+    }
+
+    &.warn {
+      color: var(--px-color-caution);
+    }
+
+    img {
+      width: dp(18);
+      height: dp(18);
+      opacity: .6;
+    }
+  }
+
+  // the server in use: a bar on its left edge, like the active tab of the menu
+  &.current::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: dp(22);
+    bottom: dp(22);
+    width: dp(4);
+    border-radius: dp(2);
+    background: var(--px-color-live);
+  }
+
+  &.incompatible .sourceName {
+    color: var(--px-color-text-dim);
+  }
+
+  &.startLocal .sourceName {
+    font-family: var(--px-font-book);
+    color: var(--px-color-text-dim);
+  }
+
+  &.focused {
+    background: var(--px-color-focus);
+    color: var(--px-color-on-focus);
+
+    .sourceName {
+      color: var(--px-color-on-focus);
+    }
+
+    .sourceMark {
+      color: var(--px-color-on-focus-muted);
+
+      &.live {
+        color: var(--px-color-live-on-focus);
+      }
+
+      &.warn {
+        color: var(--px-color-caution-on-focus);
+      }
+
+      img {
+        filter: var(--px-icon-light);
+      }
+    }
+
+    &.current::after {
+      display: none;
+    }
+  }
+}
+
+// The one moving thing while discovery runs: a light sweeping a hairline
+.scanLine {
+  position: relative;
+  flex: none;
+  height: dp(2);
+  margin: dp(18) 0 0;
+  background: var(--px-surface-1);
+  overflow: visible;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: dp(160);
+    height: dp(2);
+    background: linear-gradient(90deg, transparent, var(--px-surface-fill-soft), transparent);
+    opacity: 0;
+  }
+
+  &.active::before {
+    opacity: 1;
+    animation: sweep 1.8s ease-in-out infinite;
+  }
+
+  .scanLabel {
+    position: absolute;
+    top: dp(14);
+    left: 0;
+    font-family: var(--px-font-book);
+    font-size: var(--px-text-label);
+    color: var(--px-color-text-dim);
+    white-space: nowrap;
+  }
+}
+
+@keyframes sweep {
+  from { transform: translateX(dp(-160)); }
+  to { transform: translateX(dp(660)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanLine.active::before {
+    animation: none;
+    left: 0;
+    width: 100%;
+    opacity: .35;
+  }
+}
+
+.nothingFound {
+  flex: none;
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  line-height: 1.45;
+  color: var(--px-color-text-dim);
+  margin: dp(48) 0 dp(-24);
+
+  b {
+    font-family: var(--px-font-bold);
+    color: var(--px-color-text-soft);
+  }
+}
+
+.browserNote {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  line-height: 1.45;
+  color: var(--px-color-text-dim);
+  margin: 0 0 dp(28);
+
+  b {
+    font-family: var(--px-font-bold);
+    color: var(--px-color-text-soft);
+  }
+}
+
+.actions,
+.pairButtons {
+  display: flex;
+  gap: dp(16);
+}
+
+.actions {
+  flex: none;
+  margin-top: dp(64);
+}
+
+.message {
+  flex: none;
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-lead);
+  line-height: 1.4;
+  color: var(--px-color-caution);
+  margin: dp(24) 0 0;
+}
+
+// ── what the focused row is ────────────────────────────────────────────────
+
+.detail {
+  align-self: center;
+  min-height: dp(380);
+  padding: dp(40) dp(40) dp(36);
+  box-sizing: border-box;
+  border-radius: dp(6);
+  background: var(--px-surface-solid);
+  display: flex;
+  flex-direction: column;
+
+  p {
+    margin: 0;
+  }
+
+  .detailName {
+    font-family: var(--px-font-bold);
+    font-size: var(--px-text-title);
+    line-height: 1.2;
+    margin-bottom: dp(14);
+    overflow-wrap: anywhere;
+  }
+
+  .detailWhere {
+    font-family: var(--px-font-book);
+    font-size: var(--px-text-label);
+    line-height: 1.5;
+    color: var(--px-color-text-dim);
+  }
+
+  .detailText {
+    font-family: var(--px-font-light);
+    font-size: var(--px-text-body);
+    line-height: 1.5;
+    color: var(--px-color-text-secondary);
+    margin-top: dp(22);
+
+    & + .detailText {
+      margin-top: dp(10);
+    }
+  }
+
+  // "[OK] Pair this TV": what the remote's OK button does here
+  .detailAction {
+    display: flex;
+    align-items: center;
+    gap: dp(14);
+    margin-top: auto;
+    padding-top: dp(32);
+    font-family: var(--px-font-bold);
+    font-size: var(--px-text-body);
+    color: var(--px-color-text-soft);
+
+    .key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: dp(46);
+      height: dp(34);
+      padding: 0 dp(8);
+      box-sizing: border-box;
+      border: dp(2) solid var(--px-color-outline);
+      border-radius: dp(17);
+      font-family: var(--px-font-book);
+      font-size: var(--px-text-small);
+      color: var(--px-color-text-dim);
+    }
+  }
+}
+
+.footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: dp(28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: dp(6);
+  margin: 0;
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-small);
+  color: var(--px-color-text-faint);
+
+  .plainWarning {
+    color: var(--px-color-caution-soft);
+  }
+}
+
+// ── pairing ────────────────────────────────────────────────────────────────
+
+// the card, on the <px-panel> frame (ui/overlay)
+.pairingPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: dp(960);
+  padding: dp(48) dp(56) dp(44);
+  box-sizing: border-box;
+  border-radius: dp(8);
+  background: var(--px-surface-solid);
+
+  .panelTitle {
+    font-family: var(--px-font-book);
+    font-size: var(--px-text-large);
+    margin: 0 0 dp(32);
+  }
+}
+
+// The code is the screen: one cell per character, like a TV activation code
+.codeCells {
+  display: flex;
+  align-items: center;
+  gap: dp(10);
+
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: dp(76);
+    height: dp(100);
+    border-radius: dp(6);
+    border: dp(2) solid transparent;
+    background: var(--px-surface-solid-2);
+    font-family: var(--px-font-bold);
+    font-size: var(--px-text-display);
+    color: var(--px-color-text);
+    transition: border-color var(--px-dur-slow) ease, color var(--px-dur-slow) ease, opacity var(--px-dur-slow) ease;
+  }
+
+  .gap {
+    width: dp(22);
+    height: dp(4);
+    margin: 0 dp(8);
+    border-radius: dp(2);
+    background: var(--px-grey-4);
+  }
+
+  &.dim .cell {
+    opacity: .35;
+  }
+
+  &.approved .cell {
+    border-color: var(--px-color-live);
+    color: var(--px-color-live);
+  }
+}
+
+// Time left, draining under the code
+.timeBar {
+  width: 100%;
+  height: dp(4);
+  margin-top: dp(16);
+  border-radius: dp(2);
+  background: var(--px-surface-solid-2);
+  overflow: hidden;
+
+  .timeFill {
+    display: block;
+    height: 100%;
+    background: var(--px-color-outline);
+    transition: width 1s linear;
+  }
+}
+
+.pairingBody {
+  display: flex;
+  align-items: center;
+  gap: dp(48);
+  width: 100%;
+  margin-top: dp(36);
+}
+
+.steps {
+  flex: 1;
+  margin: 0;
+  padding: 0 0 0 dp(26);
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-body);
+  line-height: 1.45;
+  color: var(--px-color-text-secondary);
+
+  li {
+    padding-left: dp(6);
+
+    & + li {
+      margin-top: dp(14);
+    }
+
+    &::marker {
+      font-family: var(--px-font-bold);
+      color: var(--px-color-text-dim);
+    }
+  }
+
+  b {
+    font-family: var(--px-font-bold);
+    color: var(--px-color-text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.qr {
+  flex: none;
+  width: dp(200);
+  height: dp(200);
+  border-radius: dp(6);
+  background: var(--px-color-focus);
+  image-rendering: pixelated;
+}
+
+.pairStatus {
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-lead);
+  color: var(--px-color-text-dim);
+  margin: dp(30) 0 dp(26);
+
+  .good {
+    color: var(--px-color-live);
+  }
+
+  .bad,
+  &.bad {
+    color: var(--px-color-caution);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codeCells .cell,
+  .timeBar .timeFill {
+    transition: none;
+  }
+}

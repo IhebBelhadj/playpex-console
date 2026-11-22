@@ -1,0 +1,223 @@
+// Full-screen over the shell, like the picker
+@use 'px' as *;
+
+.editorContent {
+  width: dp(760);
+  transition: opacity var(--px-dur) ease;
+
+  &.dimmed {
+    opacity: .15;
+  }
+}
+
+.heading {
+  font-family: var(--px-font-book);
+  font-weight: normal;
+  font-size: var(--px-text-display);
+  margin: 0;
+}
+
+.intro {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  color: var(--px-color-text-muted);
+  margin: dp(8) 0 0;
+}
+
+.editorBody {
+  display: flex;
+  gap: dp(36);
+  margin-top: dp(28);
+  padding: dp(30) 0;
+  border-top: dp(1) solid var(--px-surface-field);
+  border-bottom: dp(1) solid var(--px-surface-field);
+}
+
+.avatarBtn {
+  position: relative;
+  flex-shrink: 0;
+  width: dp(150);
+  height: dp(150);
+  padding: 0;
+  border: dp(4) solid transparent;
+  border-radius: dp(8);
+  background: none;
+  transition: transform var(--px-dur-fast), border-color var(--px-dur-fast);
+
+  .avatarImg {
+    width: 100%;
+    height: 100%;
+    border-radius: dp(4);
+    display: block;
+  }
+
+  .editBadge {
+    position: absolute;
+    left: dp(8);
+    bottom: dp(8);
+    width: dp(34);
+    height: dp(34);
+    border-radius: 50%;
+    background: var(--px-surface-badge);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+      width: dp(18);
+    }
+  }
+
+  &.focused {
+    border-color: var(--px-color-focus);
+    transform: scale(1.05);
+  }
+}
+
+.fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: dp(12);
+  min-height: dp(48);
+  padding: 0 dp(18);
+  margin-bottom: dp(10);
+  border: dp(2) solid transparent;
+  border-radius: dp(4);
+  background: var(--px-surface-field);
+  color: var(--px-color-text-soft);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-lead);
+  text-align: left;
+  transition: background var(--px-dur-fast), color var(--px-dur-fast);
+
+  .fieldIcon {
+    width: dp(18);
+  }
+
+  &.focused {
+    background: var(--px-color-focus);
+    color: var(--px-color-on-focus);
+
+    .fieldIcon {
+      filter: var(--px-icon-light);
+    }
+  }
+}
+
+.nameField {
+  width: 100%;
+  height: dp(54);
+  font-size: var(--px-text-heading);
+  margin-bottom: 0;
+
+  &.placeholder {
+    color: var(--px-color-text-dim);
+  }
+}
+
+.fieldError {
+  min-height: dp(22);
+  margin: dp(8) 0 dp(6);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-label);
+  color: var(--px-color-error);
+}
+
+.settingTitle {
+  font-family: var(--px-font-bold);
+  font-weight: normal;
+  font-size: var(--px-text-body);
+  color: var(--px-color-text-secondary);
+  margin: dp(14) 0 dp(8);
+}
+
+.settingHint {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-label);
+  color: var(--px-color-text-dim);
+  margin: dp(-2) 0 dp(10);
+}
+
+// the kids switch, as one of the fields
+.toggleField {
+  width: 100%;
+  margin-bottom: dp(10);
+  --px-switch-bg: var(--px-surface-field);
+  --px-switch-color: var(--px-color-text-soft);
+  --px-switch-text: var(--px-text-lead);
+  --px-switch-radius: #{dp(4)};
+  --px-switch-padding: 0 #{dp(18)};
+  --px-switch-min-height: #{dp(48)};
+  --px-switch-off: var(--px-grey-4);
+}
+
+.actions {
+  display: flex;
+  gap: dp(18);
+  margin-top: dp(34);
+}
+
+// ── overlay panels ─────────────────────────────────────────────────────────
+
+// the frames are <px-panel>'s (ui/overlay); the confirmation's title sits
+// under its avatar, so it's its own
+.panelTitle {
+  font-family: var(--px-font-bold);
+  font-size: var(--px-text-title);
+  margin: 0 0 dp(26);
+}
+
+.avatarGrid {
+  display: grid;
+  grid-template-columns: repeat(6, dp(120));
+  gap: dp(22);
+}
+
+.avatarChoice {
+  width: dp(120);
+  height: dp(120);
+  padding: 0;
+  border: dp(4) solid transparent;
+  border-radius: dp(8);
+  background: none;
+  transition: transform var(--px-dur-fast), border-color var(--px-dur-fast);
+
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: dp(4);
+    display: block;
+  }
+
+  &.current {
+    border-color: var(--px-color-outline);
+  }
+
+  &.focused {
+    border-color: var(--px-color-focus);
+    transform: scale(1.1);
+  }
+}
+
+.confirmAvatar {
+  width: dp(110);
+  height: dp(110);
+  border-radius: dp(8);
+  margin-bottom: dp(26);
+}
+
+.confirmText {
+  max-width: dp(520);
+  margin: dp(-10) 0 0;
+  text-align: center;
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  color: var(--px-color-text-secondary);
+}

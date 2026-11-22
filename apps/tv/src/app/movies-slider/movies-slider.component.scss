@@ -1,0 +1,43 @@
+// A translated pxStack of pxRows (src/app/movement): the stack clips (also
+// keeps posters moved off to the left from showing over the menu); its 10px
+// of sideways padding is room for the focused poster's zoom (1.1 → 9px) that
+// still hides the previous poster (10px gap)
+@use 'px' as *;
+
+.sliderContainer {
+  height: dp(370);
+  position: relative;
+  margin: 0 dp(-10);
+  padding: 0 dp(10);
+
+  // a search / filters found nothing (or are loading): where the rows would be
+  .searchNote {
+    position: relative;
+    z-index: var(--px-z-raise);
+    padding-top: dp(12);
+  }
+
+  .overlay {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    width: var(--px-screen-w);
+    height: dp(250);
+    background: var(--px-gradient-rows-fade);
+  }
+
+  .content {
+    position: relative;
+    // every row of the stack, plugins' too: a little space under each
+    --px-row-margin-bottom: #{dp(4)};
+  }
+}
+
+.section_wrapper {
+  /*overflow : hidden;*/
+  position: relative;
+  height: dp(300);
+  scroll-behavior: smooth;
+}
+
+

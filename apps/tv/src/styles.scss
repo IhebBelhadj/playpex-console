@@ -1,0 +1,148 @@
+// Global styles: the design tokens, the fonts, the root size every dp() is
+// relative to, and the movement system's classes.
+@use 'px' as *;
+@use 'tokens';
+
+@font-face {
+  font-family: 'FuturaLt';
+  src: url('../src/assets/fonts/FutuLt.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetflixBk';
+  src: url('../src/assets/fonts/NetflixSansRegular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'NetflixBd';
+  src: url('../src/assets/fonts/NetflixSansBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Netflixlt';
+  src: url('../src/assets/fonts/NetflixSansLight.ttf') format('truetype');
+}
+
+// 1rem = 16px on the 1440 × 810 design (src/styles/_px.scss, dp()) and grows or
+// shrinks with the screen area (--px-screen-w / -h: the window inside the
+// screen edges, narrowed to the chosen shape; ui/display.ts applyFrame): the
+// whole UI scales evenly, live while the window is resized, as YouTube's TV
+// app does (docs/web-client-plan.md §3). Bounded by height too, so a wider
+// than 16:9 area doesn't push the rows off the bottom.
+// --px-ui-scale (_tokens.scss) makes everything smaller or bigger than that.
+// No floor: a small window gets a smaller UI, never a cut-off one
+// (ui/frame-guard says when it gets too small to read).
+html {
+  font-size: calc(min(var(--px-screen-w) / 90, var(--px-screen-h) / 50.625) * var(--px-ui-scale));   // ui-check: allow (the root size every dp() follows)
+  // the bands around the screen area
+  background: var(--px-color-band);
+}
+
+// The page is the screen area (ui/display.ts applyFrame): placed and sized to
+// it, and the containing block of every fixed element (contain), so nothing
+// is drawn in the bands
+body {
+  position: fixed;
+  left: var(--px-frame-x);
+  top: var(--px-frame-y);
+  width: var(--px-screen-w);
+  height: var(--px-screen-h);
+  margin: 0;
+  color: var(--px-color-text);
+  overflow: hidden;
+  contain: layout paint;
+}
+
+// Form controls don't inherit the font size: the browser gives them a fixed
+// 13.33px. The same size in dp, so labels without a size of their own (the
+// action tiles') scale with the rest
+button,
+input,
+select,
+textarea {
+  font-size: dp(13.333);   // ui-check: allow (the browser's own control size, scaled)
+}
+
+:focus {
+  outline: none;
+}
+
+
+// Custom cursor (src/assets/cursor). PointerService hides it on any key press
+// (`body.pointer-hidden`) and shows it again when the mouse moves; the pressed
+// variant is shown while the left button is down.
+* {
+  cursor : url('./assets/cursor/pointer.svg') 5 3, default !important;
+}
+
+body.pointer-pressed * {
+  cursor : url('./assets/cursor/pointer-pressed.svg') 5 3, default !important;
+}
+
+body.pointer-hidden,
+body.pointer-hidden * {
+  cursor : none !important;
+}
+
+// A remote pointer (app/remote): the injected mouse doesn't move the system
+// cursor, so it's drawn by <remote-overlay> instead and the real one hidden
+body.remote-pointer,
+body.remote-pointer * {
+  cursor : none !important;
+}
+
+img {
+  -webkit-user-drag : none;
+}
+
+// Decorative gradients over the pages must not catch the mouse
+.overlay {
+  pointer-events : none;
+}
+
+
+
+// Movement system (src/app/movement): containers scroll natively with hidden
+// scrollbars. pxRow / pxStack add these classes themselves; give the
+// container a definite size (and room for the focused item's zoom: rows clip
+// vertically once they scroll sideways: the px-row-gutter mixin, _px.scss).
+.px-scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.px-scroll-y {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+// motion="transform" (src/app/movement/motion.ts): the container clips, its
+// track is translated (a CSS transition the motion sets inline)
+.px-clip {
+  overflow: clip;
+}
+
+.px-track {
+  will-change: transform;
+}
+
+// pxStack `snap`: wheel / trackpad scrolling settles on an entry's block
+// (pxStackItem); off while the Scroller glides (.px-snap-paused)
+.px-snap-y {
+  scroll-snap-type: y mandatory;
+
+  &.px-snap-paused { scroll-snap-type: none; }
+}
+
+.px-snap-point {
+  scroll-snap-align: start;
+}
+
+// Row chevrons: the [rowArrows] component (src/app/row-arrows)

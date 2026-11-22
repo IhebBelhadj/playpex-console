@@ -1,0 +1,23 @@
+// Flex item of .pageContainer: without min-width 0 it grows to the width of
+// its widest row and the rows can't scroll
+@use 'px' as *;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.optionsMasterContainer {
+  min-height: var(--px-screen-h);
+}
+
+// the cast sits lower under its title; similar titles are further apart
+.casts {
+  --px-row-title-margin: 1em 0 #{dp(46)};
+  --px-row-gap: #{dp(15)};
+}
+
+.similar {
+  --px-row-gap: #{dp(21)};
+  padding-bottom: dp(25);
+}

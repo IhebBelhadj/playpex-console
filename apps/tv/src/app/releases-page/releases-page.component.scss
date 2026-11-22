@@ -1,0 +1,300 @@
+// Release lists (movies, TV). Same materials as the rest of the app (Netflix
+// Sans, white focus, translucent black keys/chips); the seed count is the
+// headline of every release: the list is ranked by it. They keep the shell's
+// backdrop (the title's).
+@use 'px' as *;
+
+$rowH: dp(92);
+
+// Flex item of .masterContainer next to the menu
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.releasesPage {
+  --px-rail-padding: 0 #{dp(60)} 0 var(--px-page-gutter);
+  --px-rail-gap: #{dp(48)};
+  color: var(--px-color-text);
+}
+
+// ── left rail ───────────────────────────────────────────────────────────────
+
+.rail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: dp(48);
+}
+
+// Opened from a title's "Find releases": the way back to it
+.railHead {
+  width: 100%;
+  margin-bottom: dp(40);
+}
+
+.groupTitle {
+  margin: dp(38) 0 dp(14);
+  font-family: var(--px-font-book);
+  font-weight: normal;
+  font-size: var(--px-text-label);
+  color: var(--px-color-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: dp(8);
+  // over the backdrop: the darker chip, a white label
+  --px-chip-bg: var(--px-surface-control);
+  --px-chip-color: var(--px-color-text);
+}
+
+.clearSearch {
+  margin-top: dp(10);
+}
+
+.playableToggle {
+  margin-top: dp(38);
+}
+
+// ── releases ────────────────────────────────────────────────────────────────
+
+.releases {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-top: dp(48);
+}
+
+.listHeader {
+  padding-right: dp(150);     // the shell's clock
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--px-font-bold);
+  font-weight: normal;
+  font-size: var(--px-text-large);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  margin: dp(10) 0 0;
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-label);
+  color: var(--px-color-text-muted);
+}
+
+.listNote {
+  margin-top: dp(40);
+}
+
+.releasesViewport {
+  flex: 1;
+  min-height: 0;
+  margin-top: dp(30);
+  // the focused row grows a little: keep it whole at the edges
+  padding: dp(6) dp(12) 0 dp(6);
+  margin-left: dp(-6);
+  // a pxGrid: scrolls natively (wheel, keys), no scrollbar
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+  mask-image: linear-gradient(180deg, transparent 0, var(--px-black) dp(18), var(--px-black) calc(100% - dp(90)), transparent 100%);
+}
+
+.releaseList {
+  margin: 0;
+  padding: 0 0 dp(120);
+  list-style: none;
+
+  li {
+    height: $rowH;
+    margin-bottom: dp(12);
+  }
+}
+
+.release {
+  display: grid;
+  grid-template-columns: dp(132) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: dp(26);
+  width: 100%;
+  height: 100%;
+  padding: 0 dp(22) 0 dp(20);
+  border: none;
+  border-radius: dp(8);
+  background: var(--px-surface-row);
+  color: var(--px-color-text);
+  text-align: left;
+  transition: transform var(--px-dur), background var(--px-dur);
+
+  &.quiet {
+    opacity: .55;
+  }
+
+  &.focused {
+    background: var(--px-color-focus);
+    color: var(--px-color-on-focus);
+    opacity: 1;
+    transform: scale(1.015);
+
+    .seedLabel, .releaseMeta, .releaseName { color: var(--px-color-on-focus-muted); }
+    .releaseMeta .episode { color: var(--px-color-on-focus); }
+    .seedMeter { background: var(--px-color-on-focus-track); }
+    .seedMeter span { background: var(--px-color-on-focus); }
+    .tag { background: var(--px-color-on-focus-surface); color: var(--px-color-on-focus); }
+    .tag.warn { color: var(--px-color-warn-on-focus); }
+  }
+}
+
+// The headline of each row: how many people share it (= how well it streams)
+.seeds {
+  display: flex;
+  flex-direction: column;
+}
+
+.seedCount {
+  font-family: var(--px-font-bold);
+  font-size: var(--px-text-large);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: dp(-.5);
+}
+
+// a plugin's direct link: where it plays from, in the seeders' place
+.seedCount.via {
+  font-size: var(--px-text-heading);
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// a plugin's direct link with a picture: it, in the seeders' place
+.releaseThumb {
+  display: block;
+  width: 100%;
+  height: dp(76);
+  overflow: hidden;
+  border-radius: var(--px-radius-m);
+  background: var(--px-surface-card);
+
+  // a portrait poster: as tall as a still, at the column's start
+  &.poster { width: dp(52); }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.seedLabel {
+  margin-top: dp(4);
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-small);
+  color: var(--px-color-text-faint);
+}
+
+.seedMeter {
+  height: dp(3);
+  margin-top: dp(9);
+  border-radius: dp(2);
+  background: var(--px-surface-2);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: dp(2);
+    background: var(--px-color-text-soft);
+  }
+}
+
+.releaseInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.releaseTitle {
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.releaseMeta {
+  display: flex;
+  gap: dp(16);
+  margin-top: dp(6);
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-small);
+  color: var(--px-color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+
+  .studio {
+    font-family: var(--px-font-book);
+  }
+
+  // TV: the episode / season a release holds
+  .episode {
+    font-family: var(--px-font-book);
+    color: var(--px-color-text);
+  }
+}
+
+// the raw release name, for people who read those
+.releaseName {
+  margin-top: dp(5);
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-tiny);
+  color: var(--px-color-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.releaseTags {
+  display: flex;
+  gap: dp(8);
+}
+
+.tag {
+  padding: dp(6) dp(9);
+  border-radius: dp(5);
+  background: var(--px-surface-1);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-small);
+  white-space: nowrap;
+
+  &.quality {
+    font-family: var(--px-font-bold);
+  }
+
+  &.warn {
+    background: none;
+    color: var(--px-color-warn);
+    padding-left: dp(2);
+    padding-right: dp(2);
+  }
+}
+
+.moreNote {
+  font-family: var(--px-font-light);
+  color: var(--px-color-text-faint);
+  margin: 0 0 0 dp(20);
+}

@@ -1,0 +1,70 @@
+// Mirrors the movies page (movies-page + movie-description + movies-slider) so
+// the watch list reads as one more section of the app. Amber is reserved for
+// "how far you are".
+@use 'px' as *;
+
+
+// Flex item of .masterContainer next to the menu: without min-width 0 it grows
+// to its widest row and rows can't scroll
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.libraryPage {
+  justify-content: space-between;
+}
+
+// ── title info (as <movie-description>; not called .description: the menu hides every .description in the document) ────────────────────────────────────
+
+// the title's capitals centred on the masthead, level with the clock (the
+// section layout's title, and px-empty's, start .67em down: a margin, it
+// comes out a little negative)
+.titleInfo {
+  margin-top: calc(var(--px-masthead) - (var(--px-masthead-bd) + .67) * var(--px-text-hero));
+}
+
+// The rest mirrors movie-description: year, chips, score, genres, overview
+// Where this profile is with the title
+.note {
+  max-width: dp(640);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-body);
+  line-height: 1.7;
+  color: var(--px-color-text-muted);
+  margin: dp(18) 0 0;
+}
+
+// The one accent: how far into it you are
+// ── rows (pxStack of pxRows, motion="transform": the stack clips, its
+// track and the rows are translated, src/app/movement) ─────────────────────
+
+.sliderContainer {
+  height: dp(370);
+  position: relative;
+  // the rows' zoom room (below) stays inside the clipping stack, which also
+  // keeps posters scrolled off to the left from showing over the menu
+  margin: 0 dp(-10);
+  padding: 0 dp(10);
+
+  .overlay {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    width: var(--px-screen-w);
+    height: dp(250);
+    pointer-events: none;
+    background: var(--px-gradient-rows-fade);
+  }
+
+  .content {
+    position: relative;
+  }
+}
+
+
+// every row (plugins' too): poster gutters, a little space under each
+.content {
+  --px-row-margin-bottom: #{dp(4)};
+}

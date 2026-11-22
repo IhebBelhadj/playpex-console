@@ -1,0 +1,95 @@
+@use 'px' as *;
+
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+
+.curve {
+  display: flex;
+  align-items: center;
+  gap: dp(14);
+}
+
+// Bars sit on a common floor; the tallest reaches the top at 10
+.bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: dp(4);
+  height: dp(34);
+  margin-bottom: dp(6);      // room for the current episode's dot
+}
+
+.bar {
+  position: relative;
+  flex: none;
+  width: dp(10);
+  border-radius: dp(2) dp(2) 0 0;
+  background: var(--px-color-line);
+  transition: background var(--px-dur-fast), transform var(--px-dur-fast);
+  transform-origin: bottom;
+
+  &.unrated {
+    height: dp(2) !important;
+    background: var(--px-surface-2);
+  }
+
+  // the page's episode
+  &.current {
+    background: var(--px-color-text-secondary);
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: dp(-6);
+      width: dp(3);
+      height: dp(3);
+      margin-left: dp(-1.5);
+      border-radius: 50%;
+      background: var(--px-white);
+    }
+  }
+
+  // the focused episode card
+  &.lit {
+    background: var(--px-white);
+    transform: scaleX(1.25);
+  }
+}
+
+.average {
+  position: absolute;
+  left: dp(-4);
+  right: dp(-4);
+  height: 0;
+  border-top: dp(1) dashed var(--px-color-text-dim);
+  pointer-events: none;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: dp(8);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-label);
+
+  img {
+    width: dp(34);
+    display: block;
+  }
+
+  strong {
+    font-family: var(--px-font-bold);
+    font-weight: normal;
+  }
+
+  .hint {
+    opacity: .55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar { transition: none; }
+}

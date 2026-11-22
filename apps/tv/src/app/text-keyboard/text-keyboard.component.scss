@@ -1,0 +1,96 @@
+// The keys; the frame and the title are <px-panel>'s (ui/overlay)
+@use 'px' as *;
+
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  // a pxStack clips: room for the focused key's zoom
+  padding: dp(6);
+  margin: dp(-6);
+}
+
+.textDisplay {
+  min-width: dp(520);
+  max-width: dp(640);
+  padding: dp(14) dp(20);
+  margin-bottom: dp(26);
+  border-bottom: dp(2) solid var(--px-white);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &.empty {
+    color: var(--px-color-text-faint);
+  }
+
+  .caret {
+    display: inline-block;
+    width: dp(2);
+    height: dp(30);
+    margin-left: dp(3);
+    vertical-align: middle;
+    background: var(--px-white);
+    animation: blink 1s steps(1) infinite;
+  }
+}
+
+// a controller is connected (remote control): its own keyboard fills this field
+.remoteHint {
+  margin: dp(-14) 0 dp(22);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-small);
+  color: var(--px-color-text-muted);
+}
+
+
+.keyGrid {
+  display: grid;
+  grid-template-columns: repeat(9, dp(62));
+  gap: dp(8);
+}
+
+.keyRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: dp(8);
+  width: calc(9 * dp(62) + 8 * dp(8));
+  margin-top: dp(8);
+}
+
+.key {
+  height: dp(54);
+  border: none;
+  border-radius: dp(4);
+  background: var(--px-surface-1);
+  color: var(--px-color-text-soft);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-body);
+  transition: transform var(--px-dur-quick), background var(--px-dur-quick);
+
+  img {
+    height: dp(22);
+    filter: var(--px-icon-light);
+    opacity: .85;
+  }
+
+  &.primary {
+    background: var(--px-surface-3);
+  }
+
+  &.focused {
+    background: var(--px-color-focus);
+    color: var(--px-color-on-focus);
+    transform: scale(1.08);
+
+    img {
+      filter: none;
+    }
+  }
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}

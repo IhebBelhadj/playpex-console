@@ -1,0 +1,302 @@
+// Design tokens (docs/ui-system-plan.md §5.1): every colour, font, stacking
+// order, duration, shadow and gradient of Playpex TV, defined once as CSS
+// custom properties. Component stylesheets use var(--px-…) and dp() (_px.scss),
+// never a literal. Included once, by styles.scss. The step 1 notes in the plan
+// map each literal of the old stylesheets to its token.
+//
+// Two kinds: the palette (raw values, --px-white-62, --px-amber) and roles
+// (what a value is for, --px-color-text-muted, --px-surface-tile). Components
+// use roles; a role that doesn't exist yet is added here, not inlined.
+//
+// `// stable`: part of the UI contract (ui/public-api.ts UI_API_VERSION,
+// docs/tv-plugins.md): plugins may use them. Renaming one keeps the old name
+// as an alias for one UI_API_VERSION; removing one bumps it. The others may
+// change with the core.
+@use 'px' as *;
+
+:root {
+
+  // ── scale ──────────────────────────────────────────────────────────────────
+  // How big the whole UI is on a given screen: multiplies the root font size
+  // (styles.scss), so every dp() length follows. 1 = the 1440 × 810 design
+  // filling the screen; below 1, smaller content, more of it on screen (full-
+  // screen frames are in vw / vh and still fill it).
+  --px-ui-scale: 0.8;
+
+  // ── palette ────────────────────────────────────────────────────────────────
+  --px-white: #fff;
+  --px-black: #000;
+  --px-ink: #141414;                  // the app's near-black: page ground, text on white
+  --px-amber: #ffc107;
+  --px-wine: #c2405f;                 // the `adult` accent (a plugin's chrome)
+  --px-wine-light: #e88aa1;
+  --px-wine-dark: #8a1c38;
+  --px-green: #46d369;
+  --px-green-dark: #1a8a3b;
+  --px-mint: #2bb673;
+  --px-orange: #f5a524;
+  --px-orange-dark: #a86700;
+  --px-red: #e5383b;
+  --px-red-light: #ff6f6f;
+  --px-sand: #b0884a;
+  --px-grey-1: #1d1d1d;               // solid greys of the full-screen pages, darkest first
+  --px-grey-2: #2a2a2a;
+  --px-grey-3: #333;
+  --px-grey-4: #5a5a5a;
+  --px-grey-5: #808080;
+  --px-grey-6: #e5e5e5;
+
+  // ── colour roles: text ─────────────────────────────────────────────────────
+  --px-color-text: var(--px-white);   // stable
+  --px-color-text-soft: rgba(255, 255, 255, .9);   // stable
+  --px-color-text-secondary: rgba(255, 255, 255, .7);   // stable
+  --px-color-text-muted: rgba(255, 255, 255, .62);   // stable
+  --px-color-text-dim: rgba(255, 255, 255, .5);   // stable
+  --px-color-text-faint: rgba(255, 255, 255, .46);   // stable · .38 until 2026-10-22: under 4.5:1 on the page ground (§13.6)
+
+  // ── colour roles: focus ────────────────────────────────────────────────────
+  // focus is a white fill (buttons, chips, keys), a white ring (portraits,
+  // episode stills, avatars) or a zoom (posters); never a colour of its own
+  --px-color-focus: var(--px-white);   // stable
+  --px-color-on-focus: var(--px-ink);   // stable
+  --px-color-on-focus-muted: rgba(20, 20, 20, .6);   // stable
+  --px-color-on-focus-track: rgba(0, 0, 0, .12);
+  --px-color-on-focus-line: rgba(0, 0, 0, .25);
+  --px-color-on-focus-surface: rgba(0, 0, 0, .08);
+  // themes override it (data-px-accent, below): the 18+ wine
+  --px-color-accent: var(--px-color-focus);   // stable
+
+  // ── colour roles: meaning ──────────────────────────────────────────────────
+  // amber means progress (resume bars, episode progress, the player's bar)…
+  --px-color-progress: var(--px-amber);   // stable
+  --px-color-progress-track: rgba(255, 255, 255, .22);   // stable
+  // …and "on": the menu's section, tiles in the watch list / watched, best match
+  --px-color-on: var(--px-amber);   // stable
+  --px-color-live: var(--px-green);           // in use, approved, reachable
+  --px-color-live-on-focus: var(--px-green-dark);
+  --px-color-positive: var(--px-mint);        // stable · a switch turned on (profile editor)
+  --px-color-caution: var(--px-orange);       // stable · needs attention: update, may not play
+  --px-color-caution-on-focus: var(--px-orange-dark);
+  --px-color-caution-soft: var(--px-sand);
+  --px-color-warn: var(--px-wine-light);      // release tags: "May not play"
+  --px-color-warn-on-focus: var(--px-wine-dark);
+  --px-color-danger: var(--px-red);           // stable · destructive buttons
+  --px-color-error: var(--px-red-light);      // stable · error text (wrong PIN, name taken)
+
+  // ── colour roles: lines ────────────────────────────────────────────────────
+  --px-color-line: rgba(255, 255, 255, .22);   // stable
+  --px-color-line-strong: rgba(255, 255, 255, .6);   // stable
+  --px-color-outline: var(--px-grey-5);       // outline buttons
+  --px-color-divider: var(--px-grey-3);
+  --px-color-track-dark: rgba(47, 47, 47, .75);
+
+  // ── surfaces ───────────────────────────────────────────────────────────────
+  --px-surface-bg: var(--px-ink);                       // stable · full-screen pages
+  --px-surface-1: rgba(255, 255, 255, .08);             // stable · keys, quiet chips, tags
+  --px-surface-2: rgba(255, 255, 255, .14);             // stable · a chosen chip, small tags
+  --px-surface-3: rgba(255, 255, 255, .22);             // stable · a primary key, a switch off
+  --px-surface-control: rgba(0, 0, 0, .56);             // stable · toolbar fields and buttons, chips over artwork
+  --px-surface-tile: rgba(28, 28, 28, .72);             // action tiles, season chips
+  --px-surface-option: rgba(40, 40, 40, .72);           // a dialog's options
+  --px-surface-card: rgba(103, 103, 103, .35);          // artwork not loaded (yet)
+  --px-surface-chip: rgba(29, 29, 29, .62);             // the title block's chips
+  --px-surface-score: rgba(21, 21, 21, .18);            // the title block's scores
+  --px-surface-row: rgba(0, 0, 0, .38);                 // a list's rows (releases)
+  --px-surface-pane: rgba(0, 0, 0, .62);                // the player's panels
+  --px-surface-pane-solid: rgba(20, 20, 20, .94);       // a panel docked at an edge (px-panel edge="end")
+  // the player's timeline: what's loaded around the playhead, and the ground a
+  // jump would have to download first (hatched)
+  --px-timeline-loaded: rgba(255, 255, 255, .38);
+  --px-timeline-track: rgba(255, 255, 255, .1);
+  --px-gradient-timeline-unloaded: repeating-linear-gradient(-60deg, rgba(255, 255, 255, .14) 0 #{dp(2)}, rgba(255, 255, 255, 0) #{dp(2)} #{dp(6)});
+  --px-surface-badge: rgba(0, 0, 0, .7);                // badges and notices over artwork
+  --px-surface-shade: rgba(0, 0, 0, .55);               // a darkened image (edit overlay, progress track)
+  --px-surface-raised: rgba(20, 20, 20, .85);           // stable · a dialog's panel
+  --px-surface-solid: var(--px-grey-1);                 // opaque plates (connect page)
+  --px-surface-solid-2: var(--px-grey-2);
+  --px-surface-field: var(--px-grey-3);                 // the profile editor's fields
+  --px-surface-fill-soft: var(--px-grey-6);             // a primary button, not focused
+  --px-surface-capsule: rgba(22, 22, 22, .55);          // the row chevrons
+  --px-surface-capsule-hover: rgba(22, 22, 22, .8);
+  --px-scrim: rgba(17, 17, 17, .4);                     // stable · behind a dialog
+  --px-scrim-strong: rgba(17, 17, 17, .55);             // behind "connection lost"
+  --px-scrim-panel: rgba(10, 10, 10, .92);              // stable · behind a full-screen panel
+  --px-scrim-notice: rgba(0, 0, 0, .75);                // a notice over the video
+  --px-scrim-edge: rgba(19, 19, 19, .9);                // a row's cut-off edge, hovered
+
+  // ── contrast (§13.6, scripts/check-contrast.js; decision P) ────────────────
+  // The pairs the UI really uses; `npm run check:contrast` checks each against
+  // WCAG (4.5:1 body, 3:1 large text and ui). Add a pair with a new role.
+  // contrast: --px-color-text on --px-surface-bg
+  // contrast: --px-color-text-soft on --px-surface-bg
+  // contrast: --px-color-text-secondary on --px-surface-bg
+  // contrast: --px-color-text-muted on --px-surface-bg
+  // contrast: --px-color-text-dim on --px-surface-bg
+  // contrast: --px-color-text-faint on --px-surface-bg
+  // contrast: --px-color-text-muted on --px-surface-raised
+  // contrast: --px-color-text-muted on --px-surface-1
+  // contrast: --px-color-text-muted on --px-scrim-panel over white
+  // contrast: --px-color-text on --px-surface-control over white
+  // chips over a picture (--px-chip-bg: control) have white labels: --px-chip-color
+  // contrast: --px-color-text on --px-surface-badge over white
+  // contrast: --px-color-text on --px-surface-pane over white
+  // contrast: --px-color-text on --px-scrim-notice over white
+  // contrast: --px-color-on-focus on --px-color-focus
+  // contrast: --px-color-on-focus-muted on --px-color-focus
+  // contrast: --px-color-caution on --px-surface-bg
+  // contrast: --px-color-error on --px-surface-bg
+  // contrast: --px-color-live on --px-surface-bg
+  // contrast: --px-color-warn on --px-surface-row
+  // contrast: --px-color-caution-on-focus on --px-color-focus
+  // contrast: --px-color-warn-on-focus on --px-color-focus
+  // contrast: --px-color-focus on --px-surface-bg ui
+  // contrast: --px-color-progress on --px-color-progress-track ui
+  // contrast: --px-color-line-strong on --px-surface-bg ui
+  // contrast: --px-wine on --px-surface-bg ui
+
+  // ── gradients ──────────────────────────────────────────────────────────────
+  --px-gradient-backdrop: linear-gradient(38deg, var(--px-black) 0%, rgb(52, 47, 43) 85%);
+  --px-gradient-backdrop-overlay: linear-gradient(44deg, rgb(23, 23, 23) 0%, rgba(13, 13, 12, .97) 35%, rgba(75, 70, 51, 0) 100%);
+  --px-gradient-rows-fade: linear-gradient(0deg, rgb(19, 19, 19) 0%, rgba(143, 143, 143, 0) 50%);
+  --px-gradient-edge-back: linear-gradient(90deg, var(--px-scrim-edge) 0%, rgba(19, 19, 19, 0) 100%);
+  --px-gradient-edge-forward: linear-gradient(270deg, var(--px-scrim-edge) 0%, rgba(19, 19, 19, 0) 100%);
+  --px-gradient-card-foot: linear-gradient(0deg, rgba(0, 0, 0, .85) 0%, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, 0) 100%);   // px-card's overlay line
+  --px-gradient-shimmer: linear-gradient(90deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .06) 50%, rgba(255, 255, 255, 0) 70%);   // px-skeleton
+  --px-gradient-panel-end: linear-gradient(270deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 60%);   // a panel docked at the right edge
+  --px-gradient-player-controls: linear-gradient(0deg, var(--px-black) 0%, rgba(0, 0, 0, .6) 49%, rgba(0, 0, 0, 0) 65%);
+  --px-gradient-power: linear-gradient(90deg, var(--px-ink) 0%, rgba(20, 20, 20, .94) 34%, rgba(20, 20, 20, .62) 70%, rgba(20, 20, 20, .45) 100%);   // the power screen: the column solid, the last backdrop showing at the right
+  --px-gradient-trailer: linear-gradient(39deg, var(--px-black) 0%, rgba(0, 0, 0, .94) 55%, rgba(0, 0, 0, .76) 78%, rgba(0, 0, 0, .48) 89%);
+
+  // ── shadows, rings, icon filters ───────────────────────────────────────────
+  --px-shadow-text: #{dp(1)} #{dp(1)} #{dp(2)} rgba(0, 0, 0, .34);
+  --px-shadow-button: rgba(0, 0, 0, .15) #{dp(1.95)} #{dp(1.95)} #{dp(2.6)};
+  --px-shadow-capsule: inset 0 0 0 #{dp(1)} rgba(255, 255, 255, .18), 0 #{dp(8)} #{dp(26)} rgba(0, 0, 0, .45);
+  --px-shadow-icon: drop-shadow(#{dp(3)} #{dp(5)} #{dp(2)} rgba(0, 0, 0, .21));
+  --px-ring-selected: inset 0 0 0 #{dp(1.5)} var(--px-color-line-strong);
+  // the SVG icons are black: these make them white / amber ("on")
+  --px-icon-light: invert(1);
+  --px-icon-on: invert(80%) sepia(19%) saturate(2493%) hue-rotate(351deg) brightness(100%) contrast(104%);
+
+  // ── type ───────────────────────────────────────────────────────────────────
+  // one spelling per face (the @font-face names in styles.scss)
+  --px-font-bold: 'NetflixBd';   // stable
+  --px-font-book: 'NetflixBk';   // stable
+  --px-font-light: 'Netflixlt';   // stable
+  --px-font-display: 'FuturaLt';        // stable · row titles of the sections
+  // the type scale: every font size is one of these steps (docs/ui-system-plan.md
+  // §6; 30 sizes merged into 11 on 2026-10-22)
+  --px-text-tiny: #{dp(12)};            // stable · badges, tags
+  --px-text-small: #{dp(14)};           // stable · meta lines, captions
+  --px-text-label: #{dp(16)};           // stable · buttons, chips, cards' names
+  --px-text-lead: #{dp(18)};            // stable · hints, a setting's name
+  --px-text-body: #{dp(19.2)};          // stable · an overview, dialog options (1.2rem at 16px)
+  --px-text-heading: #{dp(22)};   // stable
+  --px-text-headline: #{dp(26)};   // stable
+  --px-text-title: #{dp(32)};           // stable · a panel's title
+  --px-text-large: #{dp(36)};   // stable
+  --px-text-hero: #{dp(44.8)};          // stable · a title's name
+  --px-text-display: #{dp(54)};         // stable · full-screen headings (Who's watching?)
+  --px-text-row: var(--px-text-label);  // a row's title
+
+  // ── shape and space (primitives, from step 3) ──────────────────────────────
+  --px-radius-xs: #{dp(2)};
+  --px-radius-s: #{dp(4)};   // stable
+  --px-radius-m: #{dp(6)};   // stable
+  --px-radius-l: #{dp(8)};   // stable
+  --px-radius-xl: #{dp(12)};
+  --px-radius-pill: 999px;              // stable · more than any height: a pill, at any scale
+  --px-space-1: #{dp(4)};   // stable
+  --px-space-2: #{dp(8)};   // stable
+  --px-space-3: #{dp(12)};   // stable
+  --px-space-4: #{dp(16)};   // stable
+  --px-space-5: #{dp(20)};   // stable
+  --px-space-6: #{dp(24)};   // stable
+  --px-space-7: #{dp(32)};   // stable
+  --px-space-8: #{dp(40)};   // stable
+  --px-page-gutter: #{dp(35)};          // stable · left edge of a page next to the menu
+  // The masthead: one line through the middle of the capitals of the clock and
+  // of every page's first line (a title, the episode's trail; boxes such as the
+  // list's search bar are centred on it), from the top inside the screen edges.
+  // NetflixBd / NetflixBk: capitals 0.71 em tall; with line-height normal the
+  // middle of the capitals is 0.649 em (Bd) / 0.655 em (Bk) under the line's top
+  --px-masthead: #{dp(56)};
+  --px-masthead-bd: .649;               // a NetflixBd line's top → the middle of its capitals, in em
+  --px-masthead-bk: .655;               // the same for NetflixBk
+
+  // ── the screen area (docs/web-client-plan.md §3, ui-system-plan §13.1) ─────
+  // The whole app lives in the screen area: the window inside the calibrated
+  // edges (overscan), narrowed to the chosen shape (ui/display.ts applyFrame
+  // sets these on :root). The page (body) is placed and sized to it, so
+  // backdrops, the video and everything else stay inside, and the bands
+  // around it are black (--px-color-band), like YouTube's TV app; the root
+  // size follows it, so the UI scales evenly with the window.
+  --px-frame-x: 0px;   // ui-check: allow (where the area starts in the window, set by applyFrame)
+  --px-frame-y: 0px;   // ui-check: allow (the same)
+  // the area's size: what a page's own height / width is (never 100vh)
+  --px-screen-w: 100vw;   // stable
+  --px-screen-h: 100vh;   // stable
+  // insets inside the area: none since the page itself is the area (kept for
+  // plugins and older stylesheets)
+  --px-safe-x: 0rem;   // stable
+  --px-safe-y: 0rem;   // stable
+  --px-color-band: var(--px-black);      // around the screen area
+
+  // ── focus zoom (primitives, from step 3) ───────────────────────────────────
+  --px-zoom-card: 1.1;   // stable
+  --px-zoom-tile: 1.06;   // stable
+  --px-zoom-key: 1.08;
+  --px-zoom-control: 1.05;             // toolbar controls
+
+  // ── motion ─────────────────────────────────────────────────────────────────
+  --px-dur-quick: 100ms;   // stable
+  --px-dur-fast: 150ms;   // stable
+  --px-dur: 200ms;   // stable
+  --px-dur-slow: 300ms;   // stable
+  --px-ease-out: cubic-bezier(.2, .8, .2, 1);
+
+  // ── stacking ───────────────────────────────────────────────────────────────
+  // Document level (app.component.html): the backdrop under the shell, the
+  // splash over it. Inside .masterContainer (the shell, a stacking context):
+  // the rest, in the order of nav/layer-stack.service.ts's LAYER_PRIORITY.
+  --px-z-behind: -1;                    // a page's own backdrop (18+ list)
+  --px-z-raise: 1;                      // within a component: over its neighbours
+  --px-z-raise-2: 2;
+  --px-z-backdrop: 2;
+  --px-z-backdrop-image: 3;
+  --px-z-row-arrows: 3;
+  --px-z-backdrop-overlay: 4;
+  --px-z-page-layer: 5;                 // a page's layer over its own backdrop (search, trailer)
+  --px-z-shell: 6;                      // .masterContainer
+  --px-z-page-cover: 6;                 // a page over the shell's page (power menu)
+  --px-z-back-button: 7;
+  --px-z-clock: 8;
+  --px-z-modal: 8;                      // torrent picker, play choice
+  --px-z-alert: 9;                      // the error notification
+  --px-z-root-page: 10;                 // "Who's watching?", the profile editor, /connect
+  --px-z-notice: 10;                    // the player's notices
+  --px-z-panel: 11;                     // keyboards, PIN pad, filter panels
+  --px-z-toast: 12;                     // Toasts: over panels and the player, under connection lost
+  --px-z-system: 13;                    // connection lost
+  --px-z-splash: 13;                    // document level
+  --px-z-splash-video: 14;
+  --px-z-remote: 15;                    // remote control: its badge and the remote pointer (over everything people see)
+  --px-z-dev: 1000;                     // development overlays (nav-debug)
+}
+
+// ── themes ───────────────────────────────────────────────────────────────────
+// Set on .masterContainer from the shown screen's chrome (nav/screen.ts
+// Chrome.accent): a plugin's screens whose manifest asks for it (chrome.accent,
+// adults plugins)
+[data-px-accent="adult"] {
+  --px-color-accent: var(--px-wine);
+}
+
+// ── reduced motion: every transition of the app, in one place ────────────────
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --px-dur-quick: 0ms;
+    --px-dur-fast: 0ms;
+    --px-dur: 0ms;
+    --px-dur-slow: 0ms;
+  }
+}

@@ -1,0 +1,338 @@
+<div class="player" [class.ready]="playerReady" [class.controlsShown]="controlsVisible" [class.scrubbing]="!!scrub">
+  <!-- A plugin's embed source: YouTube's player in the server's page (embed.ts); never focused, no pointer
+       events (keys and clicks stay the player's: the empty <video> above it takes the clicks) -->
+  <iframe *ngIf="embedUrl" class="embedPlayer" [src]="embedUrl" tabindex="-1" title="YouTube"
+    allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin" referrerpolicy="strict-origin-when-cross-origin"
+    [style.transform]="zoom != 100 ? 'scale(' + zoom / 100 + ')' : null"
+    [style.filter]="brightness != 100 ? 'brightness(' + brightness / 100 + ')' : null"></iframe>
+  <video crossorigin="anonymous" class="moviePlayer" [class.overEmbed]="embedUrl" [style.object-fit]="pictureFit" [style.transform]="zoom != 100 ? 'scale(' + zoom / 100 + ')' : null"
+    [style.filter]="brightness != 100 ? 'brightness(' + brightness / 100 + ')' : null" (click)="onVideoClick()"></video>
+
+  <!-- Before the first frame: what the torrent is doing, as the steps it goes
+       through; later stalls: the same spinner with the swarm's numbers -->
+  <div class="loadingView" *ngIf="!playerReady || buffering">
+    <img class="spinner" src="assets/icons/loading.svg" alt="">
+    <ng-container *ngIf="!playerReady; else stalled">
+      <p class="castFrom" *ngIf="playback?.castFrom"><img src="assets/icons/cast.svg" alt="">Cast from {{ playback.castFrom }}</p>
+      <p class="loadingTitle">{{ playback?.title }}</p>
+      <p class="loadingMeta" *ngIf="metaLine">{{ metaLine }}</p>
+      <ol class="stages">
+        <li *ngFor="let s of stages; let i = index" [class.done]="i < stage" [class.current]="i == stage">{{ s }}</li>
+      </ol>
+    </ng-container>
+    <ng-template #stalled><p class="loadingTitle small">{{ pendingSeek !== null ? 'Jumping to ' + clock(pendingSeek) : 'Loading more of the video' }}</p></ng-template>
+    <p class="swarm" *ngIf="stats">
+      <span><b>{{ stats.peers.total }}</b> {{ stats.peers.total == 1 ? 'peer' : 'peers' }}</span>
+      <span><b>{{ formatBytes(stats.speed.down) }}</b>/s</span>
+      <span><b>{{ formatBytes(stats.traffic.down) }}</b> downloaded</span>
+    </p>
+  </div>
+
+  <div class="notice" *ngIf="resumeNotice || audioWarning">
+    {{ audioWarning ? "No sound: this release's audio (Dolby or DTS) can't be played here. Try another release." : resumeNotice }}
+  </div>
+
+  <!-- A plugin marked an intro / recap here: OK skips it (controls hidden), Back dismisses it -->
+  <button class="skip" *ngIf="skipMarker as marker" tabindex="-1" (click)="skipNow()">
+    {{ skipLabel(marker) }}<span class="skipKey" *ngIf="!controlsVisible">OK</span>
+  </button>
+
+  <!-- Up next (episodes, the last 40 s or from the credits): Enter plays it, Back dismisses it -->
+  <div class="upNext" *ngIf="upNextShown">
+    <div class="upNextStill">
+      <img *ngIf="upNext.episode.stillPath" [src]="stillBase + upNext.episode.stillPath" alt="">
+    </div>
+    <div class="upNextText">
+      <p class="upNextLabel">Up next</p>
+      <p class="upNextName">{{ upNext.code }} {{ upNext.episode.name }}</p>
+      <ng-container *ngIf="upNext.source; else noRelease">
+        <div class="countdown"><span [style.width.%]="countdownPct"></span></div>
+        <p class="upNextHint">Plays in {{ clock(remaining) }}. Press OK to play now.</p>
+      </ng-container>
+      <ng-template #noRelease>
+        <p class="upNextHint">{{ upNextLooking ? 'Finding a release…' : 'No release found for it' }}</p>
+      </ng-template>
+    </div>
+  </div>
+
+  <!-- A TV channel's banner: at the start, on every flip (↑ / ↓), 4 s -->
+  <div class="channelBanner" *ngIf="banner as b">
+    <span class="channelNumber">{{ b.channel.number }}</span>
+    <img class="channelLogo" *ngIf="b.logo" [src]="b.logo" alt="">
+    <div class="channelText">
+      <p class="channelName">{{ b.channel.name }}</p>
+      <ng-container *ngIf="b.onAir?.now as now; else noGuide">
+        <p class="onAir"><b>{{ now.title }}</b> <span>{{ onAirTime(now) }}</span></p>
+        <div class="onAirProgress"><span [style.width.%]="onAirProgress(now) * 100"></span></div>
+        <p class="onAirNext" *ngIf="b.onAir.next as next">Next: {{ next.title }} <span>{{ onAirTime(next) }}</span></p>
+      </ng-container>
+      <ng-template #noGuide><p class="onAirNext">{{ b.onAir ? 'No programme information' : '' }}</p></ng-template>
+    </div>
+  </div>
+
+  <div class="controls" pxSection="playerControls" (focusin)="poke()">
+    <div class="titleBlock">
+      <span class="liveMark" *ngIf="live">Live</span>
+      <p class="castFrom" *ngIf="playback?.castFrom"><img src="assets/icons/cast.svg" alt="">Cast from {{ playback.castFrom }}</p>
+      <h1 class="title">{{ playback?.title }}</h1>
+      <p class="meta" *ngIf="metaLine">{{ metaLine }}</p>
+    </div>
+
+    <div class="controlStack" pxStack="player">
+      <!-- a live stream has no time to move in: the Live mark instead -->
+      <div class="timeline" *ngIf="!live">
+        <button class="scrubber" pxItem pxItemKey="timeline" data-pointer="own"
+          (click)="onTimelineClick($event)" (mousemove)="onTimelineHover($event)" (mouseleave)="hoverAt = null">
+          <span class="track"></span>
+          <span class="unloaded" [style.left.%]="loadedEnd * 100"></span>
+          <span class="loaded" [style.left.%]="loadedStart * 100" [style.width.%]="(loadedEnd - loadedStart) * 100"></span>
+          <span class="played" [style.width.%]="playedPct"></span>
+          <span class="playhead" [style.left.%]="playedPct"></span>
+          <span class="mark preview" *ngIf="scrub" [style.left.%]="scrubPct" [class.away]="scrubOutsideLoaded">
+            <span class="tab">
+              <b>{{ clock(scrub.target) }}</b>
+              <small>{{ scrubDelta }}</small>
+            </span>
+          </span>
+          <span class="mark hover" *ngIf="hoverAt !== null && !scrub" [style.left.%]="hoverAt * 100">
+            <span class="tab"><b>{{ clock(hoverAt * duration) }}</b></span>
+          </span>
+        </button>
+        <div class="times">
+          <span class="now">{{ clock(position()) }}</span>
+          <span class="hint" *ngIf="scrub">{{ scrubHint }}</span>
+          <span class="hint" *ngIf="!scrub && endsAt">Ends at {{ endsAt }}</span>
+          <span class="left">−{{ clock(remaining) }}</span>
+        </div>
+      </div>
+
+      <div class="buttons" pxGrid>
+        <div class="group">
+          <px-button variant="icon" *ngIf="format != 'embed'" key="tracks" icon="caption" label="Audio & subtitles" (pxSelect)="openTracks()"></px-button>
+          <px-button variant="icon" *ngIf="playback?.channel && lineupChannels.length" key="channels" icon="list" label="Channels" (pxSelect)="openChannels()"></px-button>
+        </div>
+        <div class="group center">
+          <px-button variant="icon" *ngIf="!live" key="back10" icon="leftSeek" label="10 s back" (pxSelect)="jump(-10)"></px-button>
+          <px-button variant="icon" size="l" key="play" [icon]="paused ? 'playSharp' : 'pause'" [label]="paused ? 'Play' : 'Pause'"
+            (pxSelect)="togglePlay()"></px-button>
+          <px-button variant="icon" *ngIf="!live" key="fwd10" icon="rightSeek" label="10 s ahead" (pxSelect)="jump(10)"></px-button>
+        </div>
+        <div class="group end">
+          <px-button variant="icon" *ngIf="upNext" key="next" icon="next" [label]="upNextLooking ? 'Finding a release…' : 'Next episode'"
+            (pxSelect)="playNext()"></px-button>
+          <px-button variant="icon" *ngIf="castScreens.length && !playback?.channel" key="cast" icon="cast" label="Play on another screen" (pxSelect)="openCastPanel()"></px-button>
+          <px-button variant="icon" *ngIf="pipAvailable" key="pip" icon="pip"
+            [label]="inPip ? 'Back from picture in picture' : 'Picture in picture'" (pxSelect)="togglePip()"></px-button>
+          <px-button variant="icon" key="settings" icon="opts" label="Settings" (pxSelect)="openSettings()"></px-button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats on screen: Settings › Stats › "Show on screen while watching" -->
+  <div class="statsPanel" *ngIf="statsVisible">
+    <p class="statsTitle">Stats</p>
+    <ng-container *ngTemplateOutlet="statsList"></ng-container>
+  </div>
+
+  <ng-template #statsList>
+    <dl class="statsList">
+      <dt>Peers</dt><dd>{{ stats ? stats.peers.total + ' (' + stats.peers.unchocked + ' sending)' : '…' }}</dd>
+      <dt>Download</dt><dd>{{ stats ? formatBytes(stats.speed.down) + '/s' : '…' }}</dd>
+      <dt>Downloaded</dt><dd>{{ stats ? formatBytes(stats.traffic.down) : '…' }}</dd>
+      <dt>Upload</dt><dd>{{ stats ? formatBytes(stats.speed.up) + '/s, ' + formatBytes(stats.traffic.up) : '…' }}</dd>
+      <dt>Buffered ahead</dt><dd>{{ videoInfo?.bufferedAhead || '…' }}</dd>
+      <dt>Resolution</dt><dd>{{ videoInfo?.resolution || '…' }}</dd>
+      <dt>Dropped frames</dt><dd>{{ videoInfo?.droppedFrames || '…' }}</dd>
+    </dl>
+  </ng-template>
+
+  <!-- Audio & subtitles: the file's tracks in two columns (←/→ between them,
+       ↑/↓ inside); the current ones carry the amber mark. Switching is at
+       once; Back closes it. Image subtitles are listed, not focusable -->
+  <px-panel *ngIf="tracksOpen && tracks" id="playerTracks" edge="end" [width]="760" title="Audio & subtitles"
+    focus=".trackRow.selected" (closed)="tracksOpen = false">
+    <div class="tracksBody" pxRow="playerTracks">
+      <section class="trackColumn">
+        <p class="columnName">Audio</p>
+        <div class="trackList" pxGrid="trackAudio" [columns]="1" enter="selected">
+          <ng-container *ngFor="let t of tracks.audio">
+            <button *ngIf="trackUsable(t); else stillAudio" class="trackRow" pxItem [pxItemKey]="t.id"
+              [class.selected]="t === audioTrack" (pxSelect)="selectAudio(t)">
+              <span class="trackName">{{ trackLabel(t) }}</span>
+              <span class="trackDetail" *ngIf="trackDetail(t)">{{ trackDetail(t) }}</span>
+            </button>
+            <ng-template #stillAudio>
+              <div class="trackRow unusable"><span class="trackName">{{ trackLabel(t) }}</span><span class="trackDetail">{{ trackDetail(t) }}</span></div>
+            </ng-template>
+          </ng-container>
+          <p class="note" *ngIf="!tracks.audio.length">{{ tracks.probed ? 'This video has no sound track.' : "The server can't read this video's tracks (it needs ffmpeg)." }}</p>
+        </div>
+      </section>
+      <section class="trackColumn">
+        <p class="columnName">Subtitles</p>
+        <div class="trackList" pxGrid="trackSubtitles" [columns]="1" enter="selected">
+          <button class="trackRow" pxItem pxItemKey="off" [class.selected]="!subtitleTrack && !selectedSubtitle" (pxSelect)="hideSubtitles()">
+            <span class="trackName">Off</span>
+          </button>
+          <ng-container *ngFor="let t of tracks.subtitles">
+            <button *ngIf="trackUsable(t); else stillSubtitle" class="trackRow" pxItem [pxItemKey]="t.id"
+              [class.selected]="t === subtitleTrack" (pxSelect)="showTrack(t)">
+              <span class="trackName">{{ trackLabel(t) }}</span>
+              <span class="trackDetail" *ngIf="trackDetail(t)">{{ trackDetail(t) }}</span>
+            </button>
+            <ng-template #stillSubtitle>
+              <div class="trackRow unusable"><span class="trackName">{{ trackLabel(t) }}</span><span class="trackDetail">{{ trackDetail(t) }}</span></div>
+            </ng-template>
+          </ng-container>
+          <button *ngIf="selectedSubtitle" class="trackRow selected" pxItem pxItemKey="provider">
+            <span class="trackName">{{ selectedSubtitle.languageName }}</span>
+            <span class="trackDetail">{{ selectedSubtitle.name }}</span>
+          </button>
+          <button class="trackRow" pxItem pxItemKey="find" (pxSelect)="findSubtitles()">
+            <span class="trackName">Find subtitles…</span>
+          </button>
+        </div>
+      </section>
+    </div>
+    <p class="tracksFoot" *ngIf="otherVideos.length">Other videos of this torrent: Settings › Video.</p>
+  </px-panel>
+
+  <!-- Settings: a layer docked at the right edge. Tabs on top (moving onto
+       one shows it), its content under them: one pxStack, so Up from the
+       content always comes back to the shown tab. Back closes it and the
+       focus goes back to the button that opened it -->
+  <px-panel *ngIf="settingsOpen" id="playerSettings" edge="end" [width]="620" title="Settings"
+    focus=".px-tab.active" (closed)="settingsOpen = false">
+    <div class="settingsBody" pxStack="playerSettings">
+      <px-tabs gridId="settingsTabs" [tabs]="tabs" [active]="tab" (activeChange)="tab = $any($event)"></px-tabs>
+
+      <!-- Subtitles: the source, then the list (it scrolls on its own) -->
+      <ng-container *ngIf="tab == 'subtitles'">
+        <div class="chips" pxGrid="subtitleSources" enter="selected" *ngIf="subtitleProviders.length > 1">
+          <px-chip *ngFor="let p of subtitleProviders" [key]="'provider:' + p.id" [label]="p.name"
+            [selected]="p.id == subtitleProvider" (pxSelect)="switchSubtitleProvider(p.id)"></px-chip>
+        </div>
+        <div class="subList" pxGrid="subtitleList" enter="selected">
+          <button class="subRow" pxItem pxItemKey="off" [class.selected]="!selectedSubtitle" (pxSelect)="hideSubtitles()">
+            <span class="subName">Off</span>
+          </button>
+          <button *ngFor="let subtitle of subtitles || []; let i = index" class="subRow" pxItem [pxItemKey]="'sub:' + i"
+            [class.selected]="subtitle === selectedSubtitle" (pxSelect)="showSubtitle(subtitle)">
+            <span class="subName">{{ subtitle.name }}</span>
+            <span class="subLang">{{ subtitle.languageName }}</span>
+          </button>
+          <p class="note" *ngIf="!subtitles">Looking for subtitles…</p>
+          <p class="note" *ngIf="subtitles && !subtitles.length">{{ subtitlesError || 'This source has no subtitles for this title. Try another source.' }}</p>
+        </div>
+      </ng-container>
+
+      <!-- Size & timing: a sample at the chosen size, then the two sliders -->
+      <ng-container *ngIf="tab == 'style'">
+        <div class="cueSample" aria-hidden="true"><span>Subtitles will look like this.</span></div>
+        <px-slider key="size" label="Size" [min]="0" [max]="subtitleSizes.length - 1" [step]="1"
+          [value]="subtitleSizeIndex" [stops]="sizeStops" [format]="sizeName"
+          (valueChange)="setSubtitleSize(subtitleSizes[$event].key)"></px-slider>
+        <div class="setting">
+          <px-slider key="timing" label="Timing" [min]="-5" [max]="5" [step]="0.5" [origin]="0"
+            [value]="subtitleDelay" [format]="timingText" (valueChange)="setSubtitleDelay($event)"></px-slider>
+          <p class="settingHelp">For subtitles made for another release: move right if they show before the line is spoken.</p>
+        </div>
+      </ng-container>
+
+      <!-- Audio: volume (remembered on this device) -->
+      <ng-container *ngIf="tab == 'audio'">
+        <px-slider key="volume" label="Volume" [min]="0" [max]="100" [step]="5"
+          [value]="volume" [format]="volumeText" (valueChange)="setVolume($event)"></px-slider>
+        <div class="chips" pxGrid="mute" enter="selected">
+          <px-chip key="volume:mute" [label]="muted ? 'Sound off' : 'Turn sound off'" [selected]="muted" (pxSelect)="toggleMute()"></px-chip>
+        </div>
+        <p class="settingHelp" *ngIf="audioTrack">Playing: {{ trackLabel(audioTrack) }}. Other tracks are under Audio &amp; subtitles.</p>
+        <p class="settingHelp">{{ transcoding ? "This audio track is converted by the server so it plays here." : 'The audio plays as it is in the release.' }}</p>
+      </ng-container>
+
+      <!-- Video: speed, then the picture -->
+      <ng-container *ngIf="tab == 'video'">
+        <!-- a stream with several qualities (a plugin's HLS stream) -->
+        <div class="setting" *ngIf="qualities.length">
+          <p class="settingName">Quality</p>
+          <div class="chips" pxGrid="quality" enter="selected">
+            <px-chip key="quality:auto" [label]="autoQualityLabel" [selected]="quality == 'auto'" (pxSelect)="setQuality('auto')"></px-chip>
+            <px-chip *ngFor="let q of qualities" [key]="'quality:' + q.key" [label]="q.label" [selected]="q.key == quality"
+              (pxSelect)="setQuality(q.key)"></px-chip>
+          </div>
+          <p class="settingHelp">{{ qualityHelp }}</p>
+        </div>
+        <px-slider key="speed" label="Speed" [min]="0.5" [max]="2" [step]="0.25" [origin]="1"
+          [value]="speed" [format]="speedText" (valueChange)="setSpeed($event)"></px-slider>
+        <p class="settingHelp" *ngIf="format == 'embed'">YouTube chooses the quality as it plays.</p>
+        <div class="setting" *ngIf="format != 'embed'">
+          <p class="settingName">Picture</p>
+          <div class="chips" pxGrid="picture" enter="selected">
+            <px-chip *ngFor="let mode of pictureModes" [key]="'picture:' + mode.key" [label]="mode.label"
+              [selected]="mode.key == pictureMode" (pxSelect)="pictureMode = mode.key"></px-chip>
+          </div>
+          <p class="settingHelp">{{ pictureHelp }}</p>
+        </div>
+        <px-slider key="zoom" label="Zoom" [min]="100" [max]="150" [step]="5"
+          [value]="zoom" [format]="percentText" (valueChange)="zoom = $event"></px-slider>
+        <px-slider key="brightness" label="Brightness" [min]="50" [max]="150" [step]="5" [origin]="100"
+          [value]="brightness" [format]="percentText" (valueChange)="brightness = $event"></px-slider>
+        <!-- the torrent's other videos: an extra, another episode of the pack -->
+        <div class="setting" *ngIf="otherVideos.length">
+          <p class="settingName">Other videos in this torrent</p>
+          <div class="subList" pxGrid="otherVideos">
+            <button *ngFor="let v of otherVideos" class="subRow" pxItem [pxItemKey]="v.id" (pxSelect)="playVideo(v)">
+              <span class="subName">{{ v.name.split('/').pop() }}</span>
+              <span class="subLang">{{ v.kind == 'extra' ? 'Extra' : v.kind == 'episode' ? 'Episode' : 'Video' }}{{ v.size ? ' · ' + formatBytes(v.size) : '' }}</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- Stats: the numbers, and whether they stay on screen -->
+      <ng-container *ngIf="tab == 'stats'">
+        <ng-container *ngTemplateOutlet="statsList"></ng-container>
+        <div class="chips" pxGrid="statsOnScreen" enter="selected">
+          <px-chip key="stats:screen" [label]="statsVisible ? 'Shown on screen while watching' : 'Show on screen while watching'"
+            [selected]="statsVisible" (pxSelect)="statsVisible = !statsVisible"></px-chip>
+        </div>
+      </ng-container>
+    </div>
+  </px-panel>
+</div>
+
+<!-- Play on another screen: the other screens that take casts; OK hands this playback over at its position -->
+<px-panel *ngIf="castPanelOpen" id="playerCast" edge="end" [width]="620" title="Play on another screen"
+  (closed)="castPanelOpen = false">
+  <div class="subList" pxGrid="player-cast">
+    <button *ngFor="let s of castScreens; trackBy: screenId" class="subRow" pxItem [pxItemKey]="'screen:' + s.deviceId" (pxSelect)="castTo(s)">
+      <span class="subName">{{ s.name }}</span>
+      <span class="subLang">{{ castSending ? 'Sending…' : castLine(s) }}</span>
+    </button>
+    <p class="note" *ngIf="!castScreens.length">No other screen is on. Open Playpex on another screen first.</p>
+  </div>
+  <p class="settingHelp castHelp">It carries on there from {{ clock(position()) }}{{ castAs ? ', as ' + castAs : '' }}.</p>
+</px-panel>
+
+<!-- A TV channel's list (OK with the controls hidden, or Channels in the controls): the lineup with what's on;
+     OK on another channel switches to it and the list stays open, on the one playing closes it -->
+<px-panel *ngIf="channelsOpen" id="playerChannels" edge="end" [width]="620" [title]="'Channels'"
+  focus=".channelRow.current" (closed)="channelsOpen = false">
+  <div class="channelList" pxGrid="player-channels" align="third" enter="selected">
+    <button class="channelRow focusable" *ngFor="let c of lineupChannels" pxItem [pxItemKey]="c.id"
+      [class.current]="c.id == playback.channel?.id" [class.selected]="c.id == playback.channel?.id" (pxSelect)="chooseChannel(c)">
+      <span class="channelNumber">{{ c.number }}</span>
+      <img class="channelLogo" *ngIf="channelLogo(c) as logo; else noLogo" [src]="logo" alt="">
+      <ng-template #noLogo><span class="channelLogo"></span></ng-template>
+      <span class="channelText">
+        <span class="channelName">{{ c.name }}</span>
+        <ng-container *ngIf="channelGuide[c.id]?.now as now">
+          <span class="onAir">{{ now.title }}</span>
+          <span class="onAirProgress"><span [style.width.%]="onAirProgress(now) * 100"></span></span>
+        </ng-container>
+      </span>
+      <span class="playing" *ngIf="c.id == playback.channel?.id">Playing</span>
+    </button>
+  </div>
+</px-panel>

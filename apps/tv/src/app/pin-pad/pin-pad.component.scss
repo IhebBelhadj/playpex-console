@@ -1,0 +1,116 @@
+@use 'px' as *;
+
+// the frame is <px-panel>'s (ui/overlay)
+.pinPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pinAvatar {
+  width: dp(96);
+  height: dp(96);
+  border-radius: dp(8);
+  margin-bottom: dp(28);
+}
+
+.pinTitle {
+  font-family: var(--px-font-bold);
+  font-size: var(--px-text-large);
+  margin: 0;
+}
+
+.pinSubtitle {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  color: var(--px-color-text-secondary);
+  margin: dp(12) 0 0;
+}
+
+.pinBoxes {
+  display: flex;
+  gap: dp(16);
+  margin-top: dp(40);
+
+  &.shake {
+    animation: shake .35s;
+  }
+}
+
+.pinBox {
+  width: dp(72);
+  height: dp(72);
+  border: dp(2) solid var(--px-grey-4);
+  border-radius: dp(6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--px-dur-fast), transform var(--px-dur-fast);
+
+  &.current {
+    border-color: var(--px-white);
+    transform: scale(1.06);
+  }
+
+  &.filled {
+    border-color: var(--px-color-outline);
+  }
+
+  .dot {
+    width: dp(16);
+    height: dp(16);
+    border-radius: 50%;
+    background: var(--px-white);
+  }
+}
+
+.pinError {
+  min-height: dp(24);
+  margin: dp(18) 0 dp(10);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-label);
+  color: var(--px-color-error);
+}
+
+.pinKeys {
+  display: grid;
+  grid-template-columns: repeat(3, dp(96));
+  gap: dp(12);
+}
+
+.pinKey {
+  height: dp(64);
+  border: none;
+  border-radius: dp(6);
+  background: var(--px-surface-1);
+  color: var(--px-color-text-soft);
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-headline);
+  transition: transform var(--px-dur-quick), background var(--px-dur-quick);
+
+  &.textKey {
+    font-size: var(--px-text-label);
+  }
+
+  img {
+    width: dp(30);
+    filter: var(--px-icon-light);
+    opacity: .85;
+  }
+
+  &.focused {
+    background: var(--px-color-focus);
+    color: var(--px-color-on-focus);
+    transform: scale(1.08);
+
+    img {
+      filter: none;
+    }
+  }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(dp(-10)); }
+  40%, 80% { transform: translateX(dp(10)); }
+}

@@ -1,0 +1,221 @@
+{
+  "$schema": "../../packages/protocol/plugin.schema.json",
+  "id": "velvet",
+  "name": "Velvet",
+  "description": "Adult films (18+): TMDB or ThePornDB catalogs, studios' scenes, torrents ranked by seeders, films streamed from Sex-Empire, studio videos from TheSexTube, and a Sites view of the sites (xHamster, Sex-Empire, TheSexTube). Never in the official repository.",
+  "version": "1.6.5",
+  "publisher": {
+    "name": "Playpex"
+  },
+  "api": {
+    "server": "^1.5",
+    "nav": "^1",
+    "ui": "^1"
+  },
+  "audience": "adults",
+  "icon": "assets/seal.svg",
+  "listing": {
+    "summary": "Adult films: TMDB studios or ThePornDB, torrents ranked by seeders, films from Sex-Empire and videos from TheSexTube.",
+    "disclaimer": "Adult content. Hidden from kids profiles and never shared over DLNA. Streaming copyrighted content via torrents or unlicensed streaming sites may be illegal where you live.",
+    "license": "PolyForm-Noncommercial-1.0.0",
+    "categories": [
+      "catalog",
+      "sources",
+      "streams"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "apibay.org",
+      "therarbg.to",
+      "therarbg.com",
+      "api.theporndb.net",
+      "api.themoviedb.org",
+      "sex-empere.org",
+      "morencius.com",
+      "playmogo.com",
+      "*.acek-cdn.com",
+      "*.dramiyos-cdn.com",
+      "*.cloudatacdn.com",
+      "thesextube.net",
+      "luluvid.com",
+      "luluvido.com",
+      "luluvdoo.com",
+      "luluvdo.com",
+      "lulustream.com",
+      "lplaygo.com",
+      "*.tnmr.org",
+      "*.cdn-tnmr.org",
+      "xhamster.com",
+      "*.xhcdn.com"
+    ],
+    "images": [
+      "sex-empire.org",
+      "*.metadataapi.net",
+      "*.theporndb.net"
+    ],
+    "storage": "1MB",
+    "secrets": [
+      "tmdbApiKey",
+      "theporndbApiKey"
+    ],
+    "play": true,
+    "sources": [
+      "magnet",
+      "http",
+      "hls"
+    ]
+  },
+  "contributes": {
+    "sections": [
+      {
+        "screen": "browse",
+        "menu": {
+          "label": "18+",
+          "icon": "assets/seal.svg",
+          "order": 50
+        }
+      }
+    ],
+    "screens": [
+      {
+        "name": "browse",
+        "template": "catalog",
+        "data": "browse",
+        "title": "18+"
+      },
+      {
+        "name": "title",
+        "template": "title",
+        "data": "title",
+        "params": [
+          "provider",
+          "id"
+        ]
+      },
+      {
+        "name": "releases",
+        "template": "releases",
+        "data": "releases",
+        "title": "18+"
+      },
+      {
+        "name": "sites",
+        "template": "catalog",
+        "data": "sites",
+        "title": "18+"
+      },
+      {
+        "name": "find",
+        "template": "releases",
+        "data": "releases",
+        "params": [
+          "q"
+        ]
+      },
+      {
+        "name": "siteList",
+        "template": "catalog",
+        "data": "siteList",
+        "params": [
+          "site",
+          "list",
+          "name"
+        ]
+      },
+      {
+        "name": "siteVideo",
+        "template": "title",
+        "data": "siteVideo",
+        "params": [
+          "site",
+          "id"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "slot": "core.search.filters",
+        "data": "searchFilter"
+      }
+    ],
+    "settings": [
+      {
+        "key": "metadataProvider",
+        "scope": "profile",
+        "type": "choice",
+        "label": "Films from",
+        "group": "Catalog",
+        "description": "Where the films' posters, studios and performers come from (the other one is used when this one has no key). Scenes always come from ThePornDB.",
+        "options": [
+          [
+            "tmdb",
+            "TMDB"
+          ],
+          [
+            "theporndb",
+            "ThePornDB"
+          ]
+        ],
+        "default": "tmdb"
+      },
+      {
+        "key": "sceneStudios",
+        "scope": "profile",
+        "type": "text",
+        "label": "Scene studios",
+        "group": "Catalog",
+        "description": "Studios whose scenes get a row of their own, as ThePornDB names them, separated by commas (needs the ThePornDB key).",
+        "maxLength": 400,
+        "placeholder": "Ersties, Sinful XXX",
+        "default": ""
+      },
+      {
+        "key": "tmdbApiKey",
+        "scope": "server",
+        "type": "secret",
+        "label": "TMDB API key",
+        "group": "Catalog",
+        "description": "For the TMDB catalog (adult films through their studios): a free key from themoviedb.org."
+      },
+      {
+        "key": "theporndbApiKey",
+        "scope": "server",
+        "type": "secret",
+        "label": "ThePornDB API key",
+        "group": "Catalog",
+        "description": "For scenes (studios' web releases, small studios included) and the ThePornDB film catalog (theporndb.net, free account)."
+      },
+      {
+        "key": "sexEmpire",
+        "scope": "server",
+        "type": "switch",
+        "label": "Streams from Sex-Empire",
+        "group": "Sources",
+        "description": "Full films from sex-empere.org (no account): in the section, Search, Find releases (direct links), the Sites view, and its streams offered with the torrents when a film is played.",
+        "default": true
+      },
+      {
+        "key": "theSexTube",
+        "scope": "server",
+        "type": "switch",
+        "label": "Studio videos from TheSexTube",
+        "group": "Sources",
+        "description": "Ersties, Lustery and Playboy Plus videos from thesextube.net (only those studios, never its personal or leaked posts): direct links, the Sites view and their scenes' Play.",
+        "default": true
+      },
+      {
+        "key": "xhamster",
+        "scope": "server",
+        "type": "switch",
+        "label": "xHamster in the Sites view",
+        "group": "Sources",
+        "description": "The Sites view (View › Sites): xHamster's trending, newest and best videos, its categories, performers and channels and its search, played from its HLS streams.",
+        "default": true
+      }
+    ],
+    "chrome": {
+      "accent": "adult"
+    }
+  }
+}

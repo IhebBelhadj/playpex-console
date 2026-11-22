@@ -1,0 +1,69 @@
+<!-- Entries of the section page's pxStack (src/app/movement): the buttons, the
+     seasons row, the episodes row, the cast, similar shows -->
+<div class="showOptionsContainer" pxSection="showOptions" [leaveFor]="{ left: '@menu' }">
+  <px-action-bar>
+    <px-action key="play" icon="play" [label]="playLabel" [progress]="continueAt?.progress ?? null" (pxSelect)="play()"></px-action>
+    <px-action key="trailer" icon="trailer" label="Trailer" (pxSelect)="playTrailer()"></px-action>
+    <!-- every source's releases of this show: episodes and season packs -->
+    <px-action *ngIf="releasesShown$ | async" key="releases" icon="search" label="Find releases" (pxSelect)="findReleases()"></px-action>
+    <px-action key="watchlist" icon="bookmark" onIcon="tick" [on]="inWatchlist"
+      [label]="inWatchlist ? 'In your watch list' : 'Add to watch list'" (pxSelect)="toggleWatchlist()"></px-action>
+    <!-- plugins' actions (ui/slots) -->
+    <px-slot name="core.show.actions" [context]="slotContext"></px-slot>
+  </px-action-bar>
+
+  <px-card-row class="seasons" *ngIf="seasons.length" pxStackItem rowKey="seasons" title="Seasons" tone="detail" align="third"
+   >
+    <!-- a season chip, with the season's IMDb mean -->
+    <ng-container *ngFor="let season of seasons; trackBy: bySeason">
+      <button class="season focusable" pxItem [pxItemKey]="season.seasonNumber"
+        [class.selected]="season.seasonNumber === selectedSeason" [attr.data-season]="season.seasonNumber"
+        (pxSelect)="pickSeason(season.seasonNumber)">
+        {{season.name}}
+        <span class="seasonRating" *ngIf="seasonRating(season.seasonNumber) as rating">{{rating | number:'1.1-1'}}</span>
+        <!-- episodes of the season on the Playpex server -->
+        <span class="seasonOnServer" *ngIf="seasonOnServer(season.seasonNumber) as n"
+          [attr.aria-label]="n + ' on this server'"><img src="assets/icons/server.svg" alt="">{{n}}</span>
+      </button>
+    </ng-container>
+  </px-card-row>
+
+  <px-card-row class="episodes" pxStackItem rowKey="episodes" tone="detail" align="third" variant="still"
+   >
+    <!-- the row's title, with the season's ratings beside it -->
+    <div pxRowHeader class="rowHeader">
+      <h3 class="sectionTitle">
+        {{seasonName}}
+        <span class="count" *ngIf="episodes.length">{{episodes.length}} episodes</span>
+        <px-spinner *ngIf="loadingEpisodes"></px-spinner>
+      </h3>
+      <season-curve [episodes]="episodes" [imdb]="selectedSeasonImdb" [highlight]="focusedEpisode"></season-curve>
+    </div>
+    <ng-container *ngFor="let ep of episodes; let i = index; trackBy: byEpisode">
+      <px-card variant="still" [key]="ep.episodeNumber" [image]="ep.stillPath ? stillBase + ep.stillPath : null"
+        [title]="ep.name" [number]="ep.episodeNumber" [dim]="ep.upcoming"
+        [rating]="episodeRating(ep) ? { source: 'imdb', value: episodeRating(ep) } : null"
+        [meta]="episodeMeta(ep)" [badges]="episodeBadges(ep)"
+        [progress]="progressOf(ep) && !progressOf(ep).finished ? progressOf(ep).ratio : null"
+        [busy]="isResolving(ep)" busyLabel="Finding sources…" [data]="{ index: i, episode: ep.episodeNumber }"
+        (pxSelect)="openEpisode(ep)"></px-card>
+    </ng-container>
+  </px-card-row>
+
+  <px-card-row class="cast" *ngIf="cast?.length" pxStackItem rowKey="cast" title="Cast" tone="detail" align="third">
+    <ng-container *ngFor="let person of cast; trackBy: byCredit">
+      <px-card variant="portrait" [key]="person.creditId" [image]="profileBase + person.profilePath" [title]="person.name"
+        [subtitle]="person.character || ''" (pxSelect)="openPerson(person)"></px-card>
+    </ng-container>
+  </px-card-row>
+
+  <!-- Enter: that show's page, over this one -->
+  <px-card-row class="similar" *ngIf="similar?.length" pxStackItem rowKey="similar" title="Similar shows" tone="detail" align="third">
+    <ng-container *ngFor="let title of similar; let i = index; trackBy: byTitle">
+      <px-card variant="compact" [key]="title.tmdbId" [image]="posterBase + title.posterPath" [title]="title.title"
+        [subtitle]="title.year || ''" [data]="{ index: i, id: title.tmdbId }" (pxSelect)="openSimilar(title)"></px-card>
+    </ng-container>
+  </px-card-row>
+
+  <px-slot name="core.show.rows" [context]="slotContext"></px-slot>
+</div>

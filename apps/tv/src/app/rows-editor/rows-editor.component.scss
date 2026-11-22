@@ -1,0 +1,54 @@
+// Settings › Rows: one line per row (its place, its name, Up, Down, Hide),
+// inside the settings page's card
+@use 'px' as *;
+
+.entry {
+  display: grid;
+  grid-template-columns: dp(28) 1fr auto auto auto;
+  align-items: center;
+  column-gap: dp(10);
+  padding: dp(6) 0;
+
+  & + .entry {
+    border-top: dp(1) solid var(--px-color-divider);
+  }
+}
+
+.position {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-small);
+  color: var(--px-color-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  display: flex;
+  align-items: baseline;
+  gap: dp(10);
+  min-width: 0;
+  font-family: var(--px-font-book);
+  font-size: var(--px-text-body);
+  color: var(--px-color-text);
+
+  .name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tag {
+    flex: none;
+    font-size: var(--px-text-small);
+    color: var(--px-color-text-muted);
+  }
+}
+
+.entry.hidden .name {
+  color: var(--px-color-text-dim);
+  text-decoration: line-through;
+}
+
+.actions {
+  display: flex;
+  margin-top: dp(20);
+}

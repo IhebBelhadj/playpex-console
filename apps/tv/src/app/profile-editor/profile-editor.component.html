@@ -1,0 +1,80 @@
+<px-fullscreen-layout class="profileEditor">
+
+  <div class="editorContent" *ngIf="ready" [class.dimmed]="panel" pxSection="profileEditor">
+    <h1 class="heading">{{ id ? 'Edit Profile' : 'Add Profile' }}</h1>
+    <p class="intro" *ngIf="!id">Add a profile for another person watching Playpex.</p>
+
+    <div class="editorBody">
+      <button class="avatarBtn focusable" data-field="avatar">
+        <img class="avatarImg" [src]="avatarUrl(avatar)" alt="">
+        <span class="editBadge"><img src="assets/icons/edit.svg" alt=""></span>
+      </button>
+
+      <div class="fields">
+        <button class="field nameField focusable" data-field="name" [class.placeholder]="!name">
+          {{ name || 'Name' }}
+        </button>
+        <p class="fieldError">{{ error }}</p>
+
+        <h2 class="settingTitle">Kids Profile</h2>
+        <p class="settingHint">Recommendations stick to family and animation titles.</p>
+        <div class="toggleField">
+          <px-switch key="kid" label="This profile is for a kid" [on]="isKid" (pxSelect)="saving || (isKid = !isKid)"></px-switch>
+        </div>
+
+        <h2 class="settingTitle">Profile Lock</h2>
+        <p class="settingHint">{{ pinActive ? 'A PIN is needed to open this profile.' : 'Anyone can open this profile.' }}</p>
+        <button class="field focusable" data-field="pin">
+          <img class="fieldIcon" src="assets/icons/lock.svg" alt="">
+          {{ pinActive ? 'Change PIN' : 'Lock with a PIN' }}
+        </button>
+        <button *ngIf="pinActive" class="field focusable" data-field="removePin">Remove profile lock</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <px-button key="save" variant="filled" [caps]="true" [label]="saving ? 'Saving…' : 'Save'" (pxSelect)="saving || save()"></px-button>
+      <px-button key="cancel" [caps]="true" label="Cancel" (pxSelect)="saving || cancel()"></px-button>
+      <px-button *ngIf="id" key="delete" [caps]="true" label="Delete Profile" (pxSelect)="saving || openPanel('confirmDelete', null)"></px-button>
+    </div>
+  </div>
+
+  <!-- Name: on-screen keyboard -->
+  <text-keyboard *ngIf="panel == 'keyboard'"
+    title="Profile name"
+    placeholder="Name"
+    [value]="name"
+    [maxLength]="nameMax"
+    (done)="onNameDone($event)"
+    (cancelled)="closePanel()">
+  </text-keyboard>
+
+  <!-- Avatar chooser -->
+  <px-panel *ngIf="panel == 'avatars'" id="avatarChooser" title="Choose a profile icon" focus=".current"
+    [restoreFocus]="false" (back)="saving || closePanel()">
+    <div class="avatarGrid" pxGrid enter="nearest" (pxSelect)="saving || chooseAvatar($event.dataset['avatar'])">
+      <button *ngFor="let a of avatars" class="avatarChoice focusable" pxItem [pxItemKey]="a" [attr.data-avatar]="a" [class.current]="a == avatar">
+        <img [src]="avatarUrl(a)" alt="">
+      </button>
+    </div>
+  </px-panel>
+
+  <!-- Delete confirmation -->
+  <px-panel *ngIf="panel == 'confirmDelete'" id="confirmDelete" [restoreFocus]="false" (back)="saving || closePanel()">
+    <img class="confirmAvatar" [src]="avatarUrl(avatar)" alt="">
+    <p class="panelTitle">Delete {{ name }}?</p>
+    <p class="confirmText">This profile's watch list, viewing history, resume points and ratings will be deleted for good.</p>
+    <div class="actions">
+      <px-button key="keep" [caps]="true" label="Keep Profile" (pxSelect)="saving || closePanel()"></px-button>
+      <px-button key="confirmDelete" variant="danger" [caps]="true" label="Delete Profile" (pxSelect)="saving || remove()"></px-button>
+    </div>
+  </px-panel>
+
+  <pin-pad *ngIf="panel == 'pin'"
+    [avatar]="avatar"
+    [title]="pinActive ? 'Enter a new PIN' : 'Lock this profile'"
+    subtitle="Choose a 4-digit PIN. You'll enter it every time you open this profile."
+    (completed)="onPinSet($event)"
+    (cancelled)="onPinCancelled()">
+  </pin-pad>
+</px-fullscreen-layout>

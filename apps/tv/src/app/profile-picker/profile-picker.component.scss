@@ -1,0 +1,134 @@
+// Full-screen over the shell (menu, backdrop, clock), under the splash video
+@use 'px' as *;
+
+.profilesContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: dp(1200);
+}
+
+.heading {
+  font-family: var(--px-font-book);
+  font-weight: normal;
+  font-size: var(--px-text-display);
+  margin: 0 0 dp(12);
+}
+
+.hint {
+  font-family: var(--px-font-light);
+  font-size: var(--px-text-lead);
+  color: var(--px-color-text-muted);
+  max-width: dp(560);
+  text-align: center;
+  margin: 0 0 dp(8);
+}
+
+.profileList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: dp(34);
+  margin: dp(36) 0 dp(56);
+}
+
+.profileTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: dp(160);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--px-color-text-dim);
+  transition: transform var(--px-dur) ease, color var(--px-dur) ease;
+
+  .avatar {
+    position: relative;
+    width: dp(160);
+    height: dp(160);
+    border-radius: dp(8);
+    overflow: hidden;
+    box-sizing: border-box;
+    border: dp(4) solid transparent;
+    transition: border-color var(--px-dur) ease;
+
+    > img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  }
+
+  .editOverlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--px-surface-shade);
+
+    img {
+      width: dp(44);
+    }
+  }
+
+  .kidsBadge {
+    position: absolute;
+    left: 50%;
+    bottom: dp(8);
+    transform: translateX(-50%);
+    padding: dp(3) dp(10);
+    border-radius: dp(4);
+    background: var(--px-surface-badge);
+    color: var(--px-color-text);
+    font-family: var(--px-font-bold);
+    font-size: var(--px-text-small);
+    letter-spacing: dp(1);
+  }
+
+  .name {
+    margin-top: dp(16);
+    font-family: var(--px-font-book);
+    font-size: var(--px-text-body);
+    max-width: dp(160);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lock {
+    width: dp(20);
+    margin-top: dp(10);
+    opacity: .55;
+  }
+
+  &.addTile .avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--px-surface-1);
+
+    .plus {
+      width: dp(64);
+      height: dp(64);
+      opacity: .6;
+    }
+  }
+
+  &.focused {
+    transform: scale(1.08);
+    color: var(--px-color-text);
+
+    .avatar {
+      border-color: var(--px-color-focus);
+    }
+
+    .lock,
+    &.addTile .plus {
+      opacity: 1;
+    }
+  }
+}
+
