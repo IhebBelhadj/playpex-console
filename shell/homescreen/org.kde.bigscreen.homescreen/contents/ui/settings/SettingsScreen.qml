@@ -30,6 +30,8 @@ FocusScope {
     signal done()
     signal profilesRequested()
     signal systemSettingsRequested()
+    // the file explorer (HomeScreen's Files): pickFolder({ title, folder }, cb)
+    property var files: null
 
     readonly property real u: height / 1080
     readonly property real side: 120 * u
@@ -130,7 +132,9 @@ FocusScope {
                 { kind: "switch", path: "downloads.portForwarding", label: root.translate("Open the port on the router"),
                   description: root.translate("Faster downloads, when the router allows it (UPnP). After a restart of the server."),
                   on: !!root.serverValue("downloads.portForwarding") },
-                { kind: "info", label: root.translate("Where downloads go"), value: root.serverValue("storage.downloadDir") || root.translate("The server's own folder") }
+                { kind: "folder", path: "storage.downloadDir", label: root.translate("Where downloads go"),
+                  description: root.translate("Choose a folder: the server uses it after its next restart."),
+                  value: root.serverValue("storage.downloadDir") || root.translate("The server's own folder") }
             ];
         }
         if (root.section === "profiles") {
@@ -244,6 +248,14 @@ FocusScope {
                 keyboard.visible = true;
                 keyboard.forceActiveFocus();
             }
+        } else if (r.kind === "folder" && root.files) {
+            const path = r.path;
+            root.files.pickFolder({ title: r.label, folder: root.serverValue(path) || "" }, chosen => {
+                main.forceActiveFocus();
+                if (!chosen) return;
+                root.setServer(path, chosen);
+                root.message = root.translate("Saved: the server uses it after its next restart");
+            });
         } else if (r.kind === "profile" || r.kind === "profiles") {
             root.profilesRequested();
         } else if (r.kind === "system") {
@@ -265,6 +277,7 @@ FocusScope {
         else if (r && r.kind === "option" && r.def.type === "action") a = r.label;
         else if (r && r.kind === "option") a = root.translate("Change");
         else if (r && (r.kind === "profile" || r.kind === "profiles" || r.kind === "system")) a = root.translate("Open");
+        else if (r && r.kind === "folder") a = root.translate("Choose a folder");
         const h = [];
         if (a) h.push({ button: "A", label: a });
         h.push({ button: "B", label: root.translate("Back") });

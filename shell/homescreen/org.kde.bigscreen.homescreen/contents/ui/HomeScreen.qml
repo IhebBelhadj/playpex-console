@@ -29,6 +29,7 @@ import "downloads" as Downloads
 import "boot" as Boot
 import "settings" as SettingsUi
 import "watch" as Watch
+import "files" as FilesUi
 import "playpex"
 import "../art/index.js" as Art
 
@@ -37,8 +38,8 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active
-    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active
+    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active
+    readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active
 
     // "Choose a profile": at start, and from the Home overlay
     function openProfiles() {
@@ -93,6 +94,8 @@ Item {
                     PlaypexClient.watchSoon.restart();     // back from Playpex: where you are now
                     if (boot.running) {
                         boot.forceActiveFocus();
+                    } else if (files.active) {
+                        files.forceActiveFocus();
                     } else if (picker.active) {
                         picker.forceActiveFocus();
                     } else if (settingsScreen.active) {
@@ -257,7 +260,8 @@ Item {
     // the console's own apps: screens of the home, listed in Apps after Media
     // Manager (art in contents/art/<id>/). A starts them here (launch()).
     readonly property var builtins: [
-        { id: "playpex-downloads", name: i18n("Downloads"), comment: i18n("Torrents on your Playpex server: what downloads, its files, peers and trackers"), icon: "folder-download" }
+        { id: "playpex-downloads", name: i18n("Downloads"), comment: i18n("Torrents on your Playpex server: what downloads, its files, peers and trackers"), icon: "folder-download" },
+        { id: "playpex-files", name: i18n("Files"), comment: i18n("The folders and disks of this console"), icon: "system-file-manager" }
     ]
     function builtinEntry(b) {
         const dir = Qt.resolvedUrl("../art/" + b.id + "/");
@@ -430,6 +434,23 @@ Item {
         onDone: home.forceActiveFocus()
         onProfilesRequested: picker.open()
         onSystemSettingsRequested: Plasmoid.openSettings()
+        files: files
+    }
+
+    // ── Files: the file explorer, an app of Apps and the picker of every
+    // screen that needs a file or a folder (over them all) ──
+    FilesUi.FileExplorer {
+        id: files
+        anchors.fill: parent
+        z: active ? 8 : 0
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+        // back to what had the focus (a picker's screen), else the home
+        onDone: Qt.callLater(() => {
+            if (settingsScreen.active) settingsScreen.forceActiveFocus();
+            else if (downloads.active) downloads.forceActiveFocus();
+            else home.forceActiveFocus();
+        })
     }
 
     // ── Watch: Search, a title's page (over the search when it opened it) ──
@@ -506,7 +527,8 @@ Item {
         z: 50
         u: root.height / 1080
         visible: !boot.running && !picker.active
-        hints: settingsScreen.active ? settingsScreen.hints
+        hints: files.active ? files.hints
+            : settingsScreen.active ? settingsScreen.hints
             : titleSheet.active ? titleSheet.hints
             : watchSearch.active ? watchSearch.hints
             : downloads.active ? downloads.hints

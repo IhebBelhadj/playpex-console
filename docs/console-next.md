@@ -25,13 +25,14 @@ committed.
   (files, peers, trackers as the server gives them), pause / resume / remove,
   adding a magnet. Controller first.
 
-## 3. A 10-foot file explorer
+## 3. A 10-foot file explorer ✓
 
 - One component (ui/files/) for every place that needs a file or a folder:
   pick a file (with filters), pick a folder, or just browse.
 - Places, a folder's contents, a path bar; controller first, hints.
 - Hooked to: Settings' download folder, adding a game (the .exe), the art of
-  a game (a picture). Also an app of Apps ("Files").
+  a game (a picture). Also an app of Apps ("Files"). Torrent files: the
+  server's add takes links only from the console, so not yet.
 
 ## 4. Add a game by hand (Games)
 
