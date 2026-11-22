@@ -5,6 +5,7 @@
 // closes (the home asks back()).
 
 import QtQuick
+import "../theme"
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -14,7 +15,7 @@ FocusScope {
     property real u: 1
     property PsSounds sounds
     property var translate: function (s) { return s; }
-    property string displayFont: ""
+    property string displayFont: ConsoleTheme.displayFont
     readonly property bool open: state === "open"
 
     // "all" or a category key
@@ -83,7 +84,7 @@ FocusScope {
             x: 120 * root.u
             y: 96 * root.u
             text: root.translate("Library")
-            color: "white"
+            color: PlaypexTheme.white
             font.family: root.displayFont
             font.weight: Font.ExtraBold
             font.variableAxes: ({ "wght": 800 })
@@ -148,13 +149,13 @@ FocusScope {
                             width: Math.max(2, Math.round(4 * root.u))
                             height: 34 * root.u
                             radius: width / 2
-                            color: "white"
+                            color: PlaypexTheme.white
                             visible: entry.selected && rail.activeFocus
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: entry.modelData.name
-                            color: "white"
+                            color: PlaypexTheme.white
                             opacity: entry.selected ? 1 : 0.45
                             font.family: root.displayFont
                             font.weight: Font.DemiBold
@@ -166,7 +167,7 @@ FocusScope {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.count(entry.modelData.key)
                             color: Qt.rgba(1, 1, 1, entry.selected ? 0.7 : 0.35)
-                            font.family: "Netflix Sans"
+                            font.family: PlaypexTheme.fontBook
                             font.pixelSize: Math.round(24 * root.u)
                         }
                         MouseArea {
@@ -274,8 +275,8 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     text: cell.modelData.name
                     elide: Text.ElideRight
-                    color: cell.current ? "white" : Qt.rgba(1, 1, 1, 0.62)
-                    font.family: "Netflix Sans"
+                    color: cell.current ? PlaypexTheme.white : PlaypexTheme.colorTextMuted
+                    font.family: PlaypexTheme.fontBook
                     font.pixelSize: Math.round(21 * root.u)
                 }
 
@@ -301,8 +302,8 @@ FocusScope {
             width: 700 * root.u
             wrapMode: Text.WordWrap
             text: root.translate("Nothing here yet. Apps you install show up in their category.")
-            color: Qt.rgba(1, 1, 1, 0.62)
-            font.family: "Netflix Sans"
+            color: PlaypexTheme.colorTextMuted
+            font.family: PlaypexTheme.fontBook
             font.pixelSize: Math.round(26 * root.u)
         }
     }

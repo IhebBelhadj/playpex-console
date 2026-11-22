@@ -7,6 +7,7 @@
 // focus back.
 
 import QtQuick
+import "../theme"
 import QtQuick.Window
 import Qt5Compat.GraphicalEffects as GE
 import org.kde.kirigami as Kirigami
@@ -17,7 +18,7 @@ FocusScope {
     property real u: 1
     property var translate: function (s) { return s; }
     // the display face (Jost), loaded by the home
-    property string displayFont: "Jost"
+    property string displayFont: ConsoleTheme.displayFont
     // the app being started: {id, name, icon, comment, poster?, backdrop?, logo?}
     property var app: null
     readonly property bool open: state !== ""
@@ -92,7 +93,7 @@ FocusScope {
     // ── the ground ──
     Rectangle {
         anchors.fill: parent
-        color: "#141414"
+        color: PlaypexTheme.ink
     }
 
     Item {
@@ -116,9 +117,9 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0.078, 0.078, 0.078, 0.25) }
-                GradientStop { position: 0.6; color: Qt.rgba(0.078, 0.078, 0.078, 0.7) }
-                GradientStop { position: 1; color: Qt.rgba(0.078, 0.078, 0.078, 0.92) }
+                GradientStop { position: 0; color: Qt.alpha(PlaypexTheme.ink, 0.25) }
+                GradientStop { position: 0.6; color: Qt.alpha(PlaypexTheme.ink, 0.7) }
+                GradientStop { position: 1; color: Qt.alpha(PlaypexTheme.ink, 0.92) }
             }
         }
 
@@ -146,7 +147,7 @@ FocusScope {
         visible: false
         layer.enabled: true
         gradient: Gradient {
-            GradientStop { position: 0; color: "white" }
+            GradientStop { position: 0; color: PlaypexTheme.white }
             GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.85) }
             GradientStop { position: 1; color: "transparent" }
         }
@@ -183,7 +184,7 @@ FocusScope {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.app ? root.app.name : ""
-                color: "white"
+                color: PlaypexTheme.white
                 font.family: root.displayFont
                 font.weight: Font.ExtraBold
                 font.variableAxes: ({ "wght": 800 })
@@ -216,7 +217,7 @@ FocusScope {
                         ctx.beginPath();
                         ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI);
                         ctx.stroke();
-                        ctx.strokeStyle = "#ffc107";
+                        ctx.strokeStyle = PlaypexTheme.amber;
                         ctx.beginPath();
                         ctx.arc(width / 2, height / 2, r, -Math.PI / 2, Math.PI / 3);
                         ctx.stroke();
@@ -238,9 +239,9 @@ FocusScope {
                 text: root.state === "slow"
                     ? root.translate("%1 is taking longer than usual. It keeps starting; B takes you home.").arg(root.app ? root.app.name : "")
                     : root.translate("Starting")
-                color: root.state === "slow" ? "white" : Qt.rgba(1, 1, 1, 0.66)
+                color: root.state === "slow" ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.66)
                 wrapMode: Text.WordWrap
-                font.family: "Netflix Sans"
+                font.family: PlaypexTheme.fontBook
                 font.weight: Font.Medium
                 font.pixelSize: Math.round(25 * root.u)
             }

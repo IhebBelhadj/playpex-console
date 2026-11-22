@@ -1,6 +1,6 @@
 # Playpex Console: plan
 
-Status: proposed 2026-11-22, nothing built. Working name **Playpex Console** (repo `playpex-console`).
+Status: proposed 2026-11-22. **P0 built 2026-11-22** (uncommitted; not yet tried in the TV session): the fork, `PlaypexTheme` generated from Playpex's tokens, Playpex's avatars and mark, `PlaypexClient` (tried against the real server: profiles, events), `PlaypexBackdrop` on Games. The server was already a system service (D2). Working name **Playpex Console** (repo `playpex-console`).
 
 ## 1. What we are building
 
@@ -77,11 +77,11 @@ Most of Watch and Downloads is client work against an API that's already there. 
 - Playpex changes go on a `console` branch and are merged into main step by step. They are additive, so main can take them as they land.
 - The plain Bigscreen setup stays installable from the frozen repo.
 
-**D2. The server becomes a system service.**
-- `playpex-server.service` (systemd, user `playpex`, data `/var/lib/playpex`, downloads on `/mnt/data`) starts at boot, before anyone logs in.
-- The tray app under `iheb` stops starting it and only shows status.
-- This makes the torrent server truly standalone: downloads keep running whoever is logged in, and both `tv` and `iheb` reach it on loopback.
-- iheb's existing database, plugins and torrent data move over once, with a migration script.
+**D2. The server is a system service.** Already true: `server/install-server.sh` installed `playpex-media-server.service`, which starts at boot, before anyone logs in. It runs as `iheb`, the owner of the library, with iheb's data (`~/.config/Playpex`, `~/.cache/Playpex`).
+- Downloads keep running whoever is logged in.
+- `tv` and iheb's desktop both reach it on loopback.
+- Moving it to a dedicated `playpex` user would only move data around for no gain, so it was dropped (2026-11-22).
+- The tray app must not start a second server. Port 28470 is taken, so it can't anyway.
 
 **D3. Profiles are the server's profiles.** The console reads and writes `/profiles`.
 - New: a **host profile**, the profile currently on the console.
@@ -225,7 +225,7 @@ Each step ends with something you can try on the TV. The order puts the cheapest
 2. `playpex-console` builds and installs like today's `install.sh`.
 3. `tools/gen-theme`: generate `PlaypexTheme.qml` from Playpex's `_tokens.scss`, and ship Playpex's fonts and avatars with the console. The console's own frame (`PsHome`, the overlay) then uses those tokens; its sounds and motion stay in `ConsoleTheme.qml`.
 4. A `PlaypexClient` QML module (REST, the events WebSocket with reconnect, the current profile) and an offscreen harness with a fake server for screenshots.
-5. The server as a system service (S1), with your data migrated.
+5. ~~The server as a system service~~: already one (D2).
 6. `PlaypexBackdrop.qml` (D10), on Games straight away.
 
 Done when: Home looks the same, except that its backdrop now drifts like Playpex's, `PlaypexClient` lists profiles from the real server, and the server runs with no one logged in.

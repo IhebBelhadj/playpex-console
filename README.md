@@ -1,4 +1,16 @@
-# Playpex for Plasma Bigscreen
+# Playpex Console
+
+The console being built from Playpex and Plasma Bigscreen: the plan and its status are in [`docs/console-plan.md`](docs/console-plan.md). Forked from `playpex-bigscreen` (tag `bigscreen-1.0`, remote `bigscreen`).
+
+## Playpex's look and the server (plan P0)
+
+- `contents/ui/theme/PlaypexTheme.qml`: Playpex TV's design tokens in QML, **generated** by `tools/gen-theme.py` from Playpex's `apps/tv/src/styles/_tokens.scss` (colours, dp lengths, durations, fonts, gradients). Never edited by hand: `tools/sync-playpex.sh [path to Playpex]` regenerates it and copies Playpex's avatars (`contents/avatars/`) and mark (`contents/brand/mark.svg`).
+- `contents/ui/theme/ConsoleTheme.qml`: what is only the console's (Jost, the mark, avatars by id, the backdrop's motion).
+- `contents/ui/playpex/PlaypexClient.qml`: the link to the Playpex Media Server on this machine (loopback, no pairing): requests as Promises, the profiles, the events WebSocket with back-off.
+- `contents/ui/ps/PlaypexBackdrop.qml`: Playpex's moving backdrop (a 20 s zoom to 1.13, a 1 s fade, Playpex's grade in `contents/shaders/grade.frag`; `tools/build-shaders.sh` compiles it).
+- The server runs as a system service from boot (`server/install-server.sh`, `playpex-media-server.service`), as the owner of the library, with their data: every session on this machine uses the same one.
+
+## The Bigscreen dressing
 
 Dresses Plasma Bigscreen as Playpex, for the TV user (`tv`):
 
@@ -54,7 +66,7 @@ sudo rm -rf /usr/share/plasma/look-and-feel/tv.playpex.bigscreen /usr/share/colo
 
 KDE's home back: `sudo rm -rf /home/tv/.local/share/plasma/plasmoids/org.kde.bigscreen.homescreen`, log in again.
 
-The `ps/` part runs on its own (sample apps, keys pressed, screenshots): see the harness in the `homescreen/ps-harness.qml` (its screenshots go to the scratch folder named in it), `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml <harness>.qml`.
+The `ps/` part runs on its own (sample apps, keys pressed, screenshots): `/usr/lib/qt6/bin/qml homescreen/ps-harness.qml -- <screenshot dir>`. With `QT_QPA_PLATFORM=offscreen` it needs no display, but shaders and masks (the backdrop, rounded art) don't draw there: run it in a desktop session to see them.
 
 ## Games
 

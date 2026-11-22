@@ -16,9 +16,9 @@
 // `launchRequested` / `closeRequested`, so it can be tried on its own.
 
 import QtQuick
+import "../theme"
 import QtQuick.Effects
 import QtQuick.Shapes
-import Qt5Compat.GraphicalEffects as GE
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -101,8 +101,7 @@ FocusScope {
     // the display face: Jost, as on playpex.pages.dev. A variable font: Qt
     // ignores font.weight for it, so each Jost text also sets
     // font.variableAxes: ({ "wght": <weight> })
-    FontLoader { id: jost; source: Qt.resolvedUrl("../../fonts/Jost.woff2") }
-    readonly property string displayFont: jost.name
+    readonly property string displayFont: ConsoleTheme.displayFont
 
     // each category remembers where its row was
     property var positions: ({})
@@ -272,43 +271,25 @@ FocusScope {
     }
 
     // ── the focused app's wide art, behind the top of the home ──
+    // It moves as Playpex's backdrop does (PlaypexBackdrop: a 20 s zoom, a 1 s
+    // fade, Playpex's grade).
     // It fades out to the left (where the row and the name are) and below,
-    // through one mask, so it blends into whatever is behind the home.
+    // through the fade below (drawn by the backdrop's shader, with the grade),
+    // so it blends into whatever is behind the home.
     Item {
         id: backdrop
         width: root.width
         height: Math.round(root.width * 620 / 1920)
         readonly property url source: root.current && root.current.backdrop ? root.current.backdrop : ""
-        property bool showA: true
-        onSourceChanged: {
-            const next = showA ? imgB : imgA;
-            next.source = source;
-            showA = !showA;
-        }
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
 
-        Item {
+        // Playpex's moving backdrop: a slow zoom, the old art fading out on top
+        PlaypexBackdrop {
             id: art
             anchors.fill: parent
-            visible: false
-
-            Image {
-                id: imgA
-                anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                opacity: backdrop.showA && status === Image.Ready ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-            }
-            Image {
-                id: imgB
-                anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                opacity: !backdrop.showA && status === Image.Ready ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-            }
+            source: backdrop.source
+            mask: fade
         }
 
         // the fade: a left-to-right ramp, cut by a top-to-bottom one
@@ -337,11 +318,6 @@ FocusScope {
             }
         }
 
-        GE.OpacityMask {
-            anchors.fill: parent
-            source: art
-            maskSource: fade
-        }
     }
 
     // ── the categories: a scale of words, top left ──
@@ -395,7 +371,7 @@ FocusScope {
                         anchors.baseline: parent.bottom
                         anchors.baselineOffset: -18 * root.u
                         text: tab.modelData.name
-                        color: "white"
+                        color: PlaypexTheme.white
                         opacity: tab.selected ? 1 : 0.42
                         font.family: root.displayFont
                         font.weight: Font.ExtraBold
@@ -411,7 +387,7 @@ FocusScope {
                         width: word.implicitWidth
                         height: Math.max(2, Math.round(4 * root.u))
                         radius: height / 2
-                        color: "white"
+                        color: PlaypexTheme.white
                         visible: tab.selected && tabs.activeFocus
                     }
 
@@ -485,7 +461,7 @@ FocusScope {
                     width: 56 * root.u
                     height: width
                     radius: width / 2
-                    color: focused ? "white" : Qt.rgba(1, 1, 1, 0.08)
+                    color: focused ? PlaypexTheme.white : PlaypexTheme.surface1
                     Behavior on color { ColorAnimation { duration: 160 } }
 
                     Kirigami.Icon {
@@ -494,7 +470,7 @@ FocusScope {
                         height: width
                         source: utility.modelData.icon
                         isMask: true
-                        color: utility.focused ? "#141414" : "white"
+                        color: utility.focused ? PlaypexTheme.ink : PlaypexTheme.white
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -627,9 +603,9 @@ FocusScope {
             width: row.labelWidth
             text: root.current ? root.current.name : ""
             elide: Text.ElideRight
-            color: "white"
+            color: PlaypexTheme.white
             opacity: row.activeFocus ? 1 : 0.6
-            font.family: "Netflix Sans"
+            font.family: PlaypexTheme.fontBook
             font.weight: Font.Medium
             font.pixelSize: Math.round(30 * root.u)
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -680,7 +656,7 @@ FocusScope {
                     visible: !logo.visible
                     width: parent.width
                     text: root.current ? root.current.name : ""
-                    color: "white"
+                    color: PlaypexTheme.white
                     elide: Text.ElideRight
                     font.family: root.displayFont
                     font.weight: Font.ExtraBold
@@ -696,7 +672,7 @@ FocusScope {
                 Rectangle {
                     visible: root.current && root.current.running
                     width: 10 * root.u; height: width; radius: width / 2
-                    color: "#ffc107"
+                    color: PlaypexTheme.amber
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
@@ -704,8 +680,8 @@ FocusScope {
                     text: !root.current ? ""
                         : root.current.running ? root.translate("Running")
                         : root.current.favourite ? root.translate("Favourite") : ""
-                    color: root.current && root.current.running ? "#ffc107" : Qt.rgba(1, 1, 1, 0.62)
-                    font.family: "Netflix Sans"
+                    color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+                    font.family: PlaypexTheme.fontBook
                     font.pixelSize: Math.round(22 * root.u)
                 }
             }
@@ -714,11 +690,11 @@ FocusScope {
                 width: Math.min(parent.width, 900 * root.u)
                 text: root.current ? (root.current.comment || "") : ""
                 visible: text.length > 0
-                color: Qt.rgba(1, 1, 1, 0.7)
+                color: PlaypexTheme.colorTextSecondary
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.family: "Netflix Sans"
+                font.family: PlaypexTheme.fontBook
                 font.pixelSize: Math.round(26 * root.u)
                 lineHeight: 1.15
             }

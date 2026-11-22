@@ -1,0 +1,11 @@
+#!/bin/sh
+# Compiles the console's shaders (contents/shaders/*.frag) to the .qsb files
+# Qt Quick loads. Run it after editing a shader, then commit both.
+set -eu
+DIR="$(cd "$(dirname "$0")/.." && pwd)/homescreen/org.kde.bigscreen.homescreen/contents/shaders"
+QSB="${QSB:-/usr/lib/qt6/bin/qsb}"
+for f in "$DIR"/*.frag "$DIR"/*.vert; do
+    [ -e "$f" ] || continue
+    "$QSB" --glsl "100 es,120,150" --hlsl 50 --msl 12 -o "$f.qsb" "$f"
+    echo "built $(basename "$f").qsb"
+done

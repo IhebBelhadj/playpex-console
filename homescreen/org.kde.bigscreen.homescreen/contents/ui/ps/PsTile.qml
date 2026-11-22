@@ -3,6 +3,7 @@
 // ring (Playpex's focus). An amber dot under it while the app runs.
 
 import QtQuick
+import "../theme"
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 
@@ -43,7 +44,7 @@ Item {
         color: Qt.rgba(0.17 + (root.tint.r - 0.17) * k, 0.17 + (root.tint.g - 0.17) * k, 0.18 + (root.tint.b - 0.18) * k, root.current ? 0.95 : 0.6)
         Behavior on color { ColorAnimation { duration: 260 } }
         border.width: root.current ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
-        border.color: root.current ? "white" : Qt.rgba(1, 1, 1, 0.08)
+        border.color: root.current ? PlaypexTheme.white : PlaypexTheme.surface1
 
         transform: Translate { id: shake }
 
@@ -79,7 +80,7 @@ Item {
             height: width
             source: root.iconSource
             isMask: root.mono
-            color: root.mono ? "white" : "transparent"
+            color: root.mono ? PlaypexTheme.white : "transparent"
             visible: !root.hasPoster
             opacity: root.current ? 1 : 0.85
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -91,7 +92,7 @@ Item {
         width: Math.round(7 * root.u)
         height: width
         radius: width / 2
-        color: "#ffc107"                // --px-amber: on
+        color: PlaypexTheme.amber                // --px-amber: on
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.bottom
         anchors.topMargin: Math.round(10 * root.u)

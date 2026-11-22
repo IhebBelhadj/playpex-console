@@ -21,6 +21,8 @@ import org.kde.bigscreen as Bigscreen
 import "launcher"
 import "homeoverlay"
 import "search" as Search
+import "theme"
+import org.kde.kirigami as Kirigami
 
 ContainmentItem {
     id: root
@@ -28,6 +30,11 @@ ContainmentItem {
     Layout.minimumHeight: Screen.desktopAvailableHeight * 0.6
 
     property Item wallpaper
+
+    // Playpex's look (theme/PlaypexTheme.qml, generated from Playpex's tokens):
+    // its lengths follow this screen, its motion the system's animation speed
+    Binding { target: PlaypexTheme; property: "screenWidth"; value: Math.max(root.width, 1) }
+    Binding { target: PlaypexTheme; property: "reduceMotion"; value: Kirigami.Units.longDuration < 1 }
 
     function configureWallpaper() {
         Plasmoid.internalAction("configure").trigger();

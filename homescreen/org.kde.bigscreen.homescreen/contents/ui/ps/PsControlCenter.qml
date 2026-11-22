@@ -17,6 +17,7 @@
 // `controls` and carries out what it asks for.
 
 import QtQuick
+import "../theme"
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -47,11 +48,9 @@ FocusScope {
     readonly property bool shown: state === "open"
     readonly property var currentCard: cards[Math.min(cardRow.index, cards.length - 1)]
 
-    readonly property color ink: "#141414"
-    readonly property color amber: "#ffc107"
+    readonly property color ink: PlaypexTheme.ink
+    readonly property color amber: PlaypexTheme.amber
     readonly property color dim: Qt.rgba(1, 1, 1, 0.58)
-
-    FontLoader { id: jost; source: Qt.resolvedUrl("../../fonts/Jost.woff2") }
 
     // going to a card (an app, or Home): its sound, the card grows as the
     // panel sinks (the window hides the menu once it is asked)
@@ -128,9 +127,9 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0.078, 0.078, 0.078, 0) }
-                GradientStop { position: 0.13; color: Qt.rgba(0.078, 0.078, 0.078, 0.92) }
-                GradientStop { position: 1; color: Qt.rgba(0.078, 0.078, 0.078, 0.97) }
+                GradientStop { position: 0; color: Qt.alpha(PlaypexTheme.ink, 0) }
+                GradientStop { position: 0.13; color: Qt.alpha(PlaypexTheme.ink, 0.92) }
+                GradientStop { position: 1; color: Qt.alpha(PlaypexTheme.ink, 0.97) }
             }
         }
         MouseArea { anchors.fill: parent }    // clicks on the panel stay on it
@@ -158,8 +157,8 @@ FocusScope {
                 text: tray.activeFocus ? root.translate("Sound") : root.currentCard ? root.currentCard.name : ""
                 onTextChanged: headerSwap.restart()
                 elide: Text.ElideRight
-                color: "white"
-                font.family: jost.name
+                color: PlaypexTheme.white
+                font.family: ConsoleTheme.displayFont
                 font.weight: Font.ExtraBold
                 font.variableAxes: ({ "wght": 800 })
                 font.pixelSize: Math.round(42 * root.u)
@@ -174,7 +173,7 @@ FocusScope {
                     ? root.translate("Left and right change the volume. Press A when you're done.")
                     : root.translate("Press A to change the volume")
                 color: root.dim
-                font.family: "Netflix Sans"
+                font.family: PlaypexTheme.fontBook
                 font.pixelSize: Math.round(22 * root.u)
             }
 
@@ -226,7 +225,7 @@ FocusScope {
                             width: optionLabel.implicitWidth + 48 * root.u
                             height: 48 * root.u
                             radius: height / 2
-                            color: focused ? "white" : "transparent"
+                            color: focused ? PlaypexTheme.white : "transparent"
                             border.width: focused ? 0 : Math.max(1, Math.round(1.5 * root.u))
                             border.color: Qt.rgba(1, 1, 1, 0.28)
                             Behavior on color { ColorAnimation { duration: 140 } }
@@ -234,8 +233,8 @@ FocusScope {
                                 id: optionLabel
                                 anchors.centerIn: parent
                                 text: option.modelData.name
-                                color: option.focused ? root.ink : "white"
-                                font.family: "Netflix Sans"
+                                color: option.focused ? root.ink : PlaypexTheme.white
+                                font.family: PlaypexTheme.fontBook
                                 font.weight: Font.Medium
                                 font.pixelSize: Math.round(21 * root.u)
                             }
@@ -400,7 +399,7 @@ FocusScope {
                 radius: 25 * root.u
                 color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
                 border.width: focused ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
-                border.color: focused ? "white" : Qt.rgba(1, 1, 1, 0.08)
+                border.color: focused ? PlaypexTheme.white : PlaypexTheme.surface1
                 Behavior on color { ColorAnimation { duration: 160 } }
 
                 MouseArea {
@@ -414,7 +413,7 @@ FocusScope {
                     width: 36 * root.u
                     height: width
                     isMask: true
-                    color: "white"
+                    color: PlaypexTheme.white
                     source: soundCard.level === 0 ? "audio-volume-muted-symbolic"
                         : soundCard.level < 0.34 ? "audio-volume-low-symbolic"
                         : soundCard.level < 0.67 ? "audio-volume-medium-symbolic"
@@ -427,8 +426,8 @@ FocusScope {
                     anchors.rightMargin: 32 * root.u
                     y: 16 * root.u
                     text: Math.round(soundCard.level * 100)
-                    color: "white"
-                    font.family: jost.name
+                    color: PlaypexTheme.white
+                    font.family: ConsoleTheme.displayFont
                     font.weight: Font.ExtraBold
                     font.variableAxes: ({ "wght": 800 })
                     font.pixelSize: Math.round(64 * root.u)
@@ -458,7 +457,7 @@ FocusScope {
                         width: Math.max(height, parent.width * soundCard.level)
                         height: bar.thickness
                         radius: height / 2
-                        color: "white"
+                        color: PlaypexTheme.white
                         visible: soundCard.level > 0
                         Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
@@ -469,7 +468,7 @@ FocusScope {
                         width: 24 * root.u
                         height: width
                         radius: width / 2
-                        color: "white"
+                        color: PlaypexTheme.white
                         border.width: Math.max(2, Math.round(3 * root.u))
                         border.color: root.ink
                         Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -540,7 +539,7 @@ FocusScope {
                             width: parent.width
                             height: width
                             radius: width / 2
-                            color: control.focused ? "white" : Qt.rgba(1, 1, 1, 0.09)
+                            color: control.focused ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.09)
                             scale: control.focused ? 1.08 : 1
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -551,7 +550,7 @@ FocusScope {
                                 height: width
                                 source: control.modelData.icon
                                 isMask: true
-                                color: control.focused ? root.ink : "white"
+                                color: control.focused ? root.ink : PlaypexTheme.white
                             }
                             // a switch that is on: amber means "on"
                             Rectangle {
@@ -576,8 +575,8 @@ FocusScope {
                             text: control.isSwitch
                                 ? control.modelData.name + " " + (control.modelData.on ? root.translate("on") : root.translate("off"))
                                 : control.modelData.name
-                            color: "white"
-                            font.family: "Netflix Sans"
+                            color: PlaypexTheme.white
+                            font.family: PlaypexTheme.fontBook
                             font.weight: Font.Medium
                             font.pixelSize: Math.round(19 * root.u)
                         }
@@ -600,8 +599,8 @@ FocusScope {
             anchors.right: parent.right
             anchors.rightMargin: root.side
             y: controlRow.y + (64 * root.u - height) / 2
-            color: "white"
-            font.family: "Netflix Sans"
+            color: PlaypexTheme.white
+            font.family: PlaypexTheme.fontBook
             font.weight: Font.Medium
             font.pixelSize: Math.round(30 * root.u)
             function tick() {

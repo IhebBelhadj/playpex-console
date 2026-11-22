@@ -1,11 +1,18 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
-import "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/ui/ps" as Ps
+import "org.kde.bigscreen.homescreen/contents/ui/ps" as Ps
+// Tries the home and the Home overlay without Plasma:
+//   qml ps-harness.qml -- <dir for screenshots>   (default: ./shots)
 Window {
     id: w
     width: 1920; height: 1080; visible: true; color: "#0e0e0f"
-    function art(d) { return { card: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/" + d + "/card.jpg", poster: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/" + d + "/poster.jpg", backdrop: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/" + d + "/backdrop.jpg", logo: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/" + d + "/logo.png" }; }
+    readonly property string pkg: Qt.resolvedUrl("org.kde.bigscreen.homescreen/contents/")
+    readonly property string shots: {
+        const a = Qt.application.arguments, i = a.indexOf("--");
+        return i >= 0 && a[i + 1] ? a[i + 1] : "shots";
+    }
+    function art(d) { return { card: w.pkg + "art/" + d + "/card.jpg", poster: w.pkg + "art/" + d + "/poster.jpg", backdrop: w.pkg + "art/" + d + "/backdrop.jpg", logo: w.pkg + "art/" + d + "/logo.png" }; }
     function app(id, name, icon, comment, cat, extra) { return Object.assign({ id: id, name: name, icon: icon, comment: comment, category: cat, running: false, favourite: true }, extra || {}); }
     readonly property var everything: [
         app("gow", "God of War", "applications-games", "Kratos and Atreus set out across the Norse realms", "games", art("playpex-game-god-of-war")),
@@ -23,7 +30,7 @@ Window {
         app("spectacle", "Spectacle", "spectacle", "Screenshots", "apps")
     ]
     Item { id: stage; anchors.fill: parent
-        Image { anchors.fill: parent; source: "file:///home/iheb/projects/playpex-bigscreen/wallpaper/3840x2160.jpg"; sourceSize.width: 1920 }
+        Image { anchors.fill: parent; source: Qt.resolvedUrl("../wallpaper/3840x2160.jpg"); sourceSize.width: 1920 }
         Ps.PsHome {
             id: home
             anchors.fill: parent
@@ -37,8 +44,8 @@ Window {
             anchors.fill: parent
             soundsEnabled: false
             cards: [{ key: "home", name: "Home", icon: "go-home-symbolic" },
-                    { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/playpex-game-rdr2/poster.jpg", backdrop: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/playpex-game-rdr2/backdrop.jpg" },
-                    { key: "task:1", name: "Playpex TV", icon: "playpex-tv", running: true, poster: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/playpex-tv/poster.jpg", backdrop: "file:///home/iheb/projects/playpex-bigscreen/homescreen/org.kde.bigscreen.homescreen/contents/art/playpex-tv/backdrop.jpg" },
+                    { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: w.pkg + "art/playpex-game-rdr2/poster.jpg", backdrop: w.pkg + "art/playpex-game-rdr2/backdrop.jpg" },
+                    { key: "task:1", name: "Playpex TV", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },
                     { key: "task:2", name: "Firefox", icon: "firefox", running: true }]
             controls: [{ key: "search", name: "Search", icon: "system-search-symbolic" },
                        { key: "controller", name: "Controller", icon: "input-gamepad-symbolic", on: true },
@@ -56,7 +63,7 @@ Window {
     }
     TestEvent { id: ev }
     function key(k) { ev.keyClick(k, Qt.NoModifier, -1); }
-    function shot(name, next) { stage.grabToImage(r => { r.saveToFile("/tmp/claude-1000/-home-iheb-projects-Playpex/ee9034bc-51c1-4428-84ca-bf95319b7478/scratchpad/shots/" + name + ".png"); next(); }); }
+    function shot(name, next) { stage.grabToImage(r => { r.saveToFile(w.shots + "/" + name + ".png"); next(); }); }
     property var steps: [
         () => home.forceActiveFocus(),
         () => shot("1-games", go),

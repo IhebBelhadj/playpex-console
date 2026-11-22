@@ -26,6 +26,13 @@ fi
 
 step() { printf '\n==> %s\n' "$*"; }
 
+# what the home needs beyond Plasma Bigscreen (the server link, sounds, effects)
+missing=""
+for pkg in qt6-websockets qt6-multimedia qt6-5compat; do
+    pacman -Q "$pkg" >/dev/null 2>&1 || missing="$missing $pkg"
+done
+[ -z "$missing" ] || { echo "Install these first: sudo pacman -S$missing"; exit 1; }
+
 step "Playpex TV, for every user (unpacked: no AppImage mount, no AppImageLauncher prompt)"
 TMP="$(mktemp -d)"
 (cd "$TMP" && APPIMAGELAUNCHER_DISABLE=1 "$APPIMAGE_SRC" --appimage-extract >/dev/null)

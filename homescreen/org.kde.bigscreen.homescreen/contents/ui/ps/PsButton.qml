@@ -2,6 +2,7 @@
 // (Playpex's focus); otherwise a quiet glass pill.
 
 import QtQuick
+import "../theme"
 
 FocusScope {
     id: root
@@ -16,7 +17,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.activeFocus ? "white" : Qt.rgba(1, 1, 1, 0.12)
+        color: root.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.12)
         scale: root.activeFocus ? 1.04 : 1
         Behavior on color { ColorAnimation { duration: 160 } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -25,8 +26,8 @@ FocusScope {
             id: label
             anchors.centerIn: parent
             text: root.text
-            color: root.activeFocus ? "#141414" : "white"
-            font.family: "Netflix Sans"
+            color: root.activeFocus ? PlaypexTheme.ink : PlaypexTheme.white
+            font.family: PlaypexTheme.fontBook
             font.weight: Font.Medium
             font.pixelSize: Math.round(23 * root.u)
         }
