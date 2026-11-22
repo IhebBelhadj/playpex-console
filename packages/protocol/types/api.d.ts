@@ -7428,6 +7428,8 @@ export interface components {
             security: {
                 requirePairingOnLoopback: boolean;
                 pairingRequestMinutes: number;
+                /** @description Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin */
+                consoleAdmin: boolean;
             };
             storage: {
                 /** @description Empty = the default (<cache>/torrent_data) */

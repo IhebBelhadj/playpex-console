@@ -8323,10 +8323,11 @@ components:
             corsOrigins: { type: array, items: { type: string } }
         security:
           type: object
-          required: [requirePairingOnLoopback, pairingRequestMinutes]
+          required: [requirePairingOnLoopback, pairingRequestMinutes, consoleAdmin]
           properties:
             requirePairingOnLoopback: { type: boolean }
             pairingRequestMinutes: { type: integer, minimum: 1 }
+            consoleAdmin: { type: boolean, description: 'Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin' }
         storage:
           type: object
           required: [downloadDir]

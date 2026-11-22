@@ -56,7 +56,12 @@ function defaults() {
       // false: clients on this machine (loopback) need no pairing
       requirePairingOnLoopback: false,
       // how long a pairing code a client shows stays valid
-      pairingRequestMinutes: 10
+      pairingRequestMinutes: 10,
+      // Playpex Console's own Settings on this machine (loopback, its
+      // X-Playpex-Client, no web page's Origin) may use the admin's routes:
+      // plugins, their options, the server's settings. Off until the admin
+      // turns it on (docs/api/auth.md)
+      consoleAdmin: false
     },
     storage: {
       downloadDir: ''     // '' = <cache>/torrent_data (lib/paths.js)

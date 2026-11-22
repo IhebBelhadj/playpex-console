@@ -210,11 +210,22 @@ function requireClient(req, res, next) {
   });
 }
 
+// Playpex Console on the server's machine, once the admin allowed it
+// (security.consoleAdmin): its Settings act as the admin. Loopback only, the
+// console's client name, and no Origin (no web page can borrow it)
+function consoleAdmin(req) {
+  return require('../settings').get('security.consoleAdmin') === true && auth.isLoopback(req) && !req.headers.origin
+    && /^playpex-console\//.test(String(req.headers[protocol.CLIENT_HEADER.toLowerCase()] || ''));
+}
+
 function requireAdmin(req, res, next) {
   identified(req, res, next, function (who) {
     // A browser with both cookies, identified as its device: admin routes are the admin's
     if (who && who.kind === 'device' && who.admin) {
       who = req.auth = who.admin;
+    }
+    if ((!who || who.kind !== 'admin') && consoleAdmin(req)) {
+      who = req.auth = { kind: 'admin', username: 'console', console: true };
     }
     if (!who || who.kind !== 'admin') {
       return errors.fail(res, 'ADMIN_REQUIRED', 'Sign in as the server\'s admin');

@@ -1120,6 +1120,21 @@ test('downloads: add, files, rules, pause, start, remove', function () {
     .then(function () { return call('GET', '/downloads/' + H, undefined, { expect: 404 }); });
 });
 
+test('console admin: off by default, then Playpex Console on this machine acts as the admin', function () {
+  var CONSOLE = { 'X-Playpex-Client': 'playpex-console/0.1; api=1' };
+  return call('GET', '/admin/plugins', undefined, { expect: 401, headers: CONSOLE, generic: true })
+    .then(function () { return call('PUT', '/admin/settings', { security: { consoleAdmin: true } }, { admin: true, expect: 200 }); })
+    .then(function () { return call('GET', '/admin/plugins', undefined, { expect: 200, headers: CONSOLE }); })
+    // not another client, not from a web page
+    .then(function () { return call('GET', '/admin/plugins', undefined, { expect: 401, headers: { 'X-Playpex-Client': 'playpex-tv/1.0' }, generic: true }); })
+    .then(function () {
+      return call('GET', '/admin/plugins', undefined,
+        { expect: 401, generic: true, headers: Object.assign({ Origin: 'https://evil.example' }, CONSOLE) });
+    })
+    .then(function () { return call('PUT', '/admin/settings', { security: { consoleAdmin: false } }, { admin: true, expect: 200 }); })
+    .then(function () { return call('GET', '/admin/plugins', undefined, { expect: 401, headers: CONSOLE, generic: true }); });
+});
+
 test('torrent engines: the choices, install / remove routes', function () {
   return call('GET', '/admin/settings', undefined, { admin: true, expect: 200 }).then(function (res) {
     var ids = res.body.engines.map(function (e) { return e.id; });
