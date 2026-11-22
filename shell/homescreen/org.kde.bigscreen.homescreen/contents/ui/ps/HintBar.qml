@@ -39,29 +39,28 @@ Item {
             model: root.hints
             Row {
                 required property var modelData
-                spacing: 12 * root.u
+                spacing: 14 * root.u
                 visible: !!modelData.label
 
-                // the button: a ring with its letter; the shoulders a pill; Home its house
+                // the button: a white disc with its letter in ink, readable across
+                // the room; the shoulders a pill; Home the mark
                 Rectangle {
                     id: glyph
                     readonly property bool pill: modelData.button === "LB RB"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: pill ? letter.implicitWidth + 22 * root.u : 34 * root.u
-                    height: 34 * root.u
+                    width: pill ? letter.implicitWidth + 26 * root.u : 40 * root.u
+                    height: 40 * root.u
                     radius: height / 2
-                    color: "transparent"
-                    border.width: Math.max(1, Math.round(2 * root.u))
-                    border.color: Qt.rgba(1, 1, 1, 0.55)
+                    color: PlaypexTheme.white
                     Text {
                         id: letter
                         anchors.centerIn: parent
                         visible: modelData.button !== "home"
                         text: modelData.button
-                        color: PlaypexTheme.white
+                        color: PlaypexTheme.ink
                         font.family: PlaypexTheme.fontBold
                         font.weight: PlaypexTheme.fontBoldWeight
-                        font.pixelSize: Math.round((glyph.pill ? 15 : 17) * root.u)
+                        font.pixelSize: Math.round((glyph.pill ? 17 : 21) * root.u)
                         font.letterSpacing: glyph.pill ? 1.5 * root.u : 0
                     }
                     // Home opens the console's menu: Playpex's mark
@@ -69,9 +68,9 @@ Item {
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: 1.5 * root.u
                         visible: modelData.button === "home"
-                        width: 16 * root.u
+                        width: 19 * root.u
                         height: width
-                        source: ConsoleTheme.mark
+                        source: ConsoleTheme.markInk
                         sourceSize.width: 48
                         fillMode: Image.PreserveAspectFit
                     }
@@ -79,10 +78,10 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.label
-                    color: PlaypexTheme.colorTextSecondary
+                    color: PlaypexTheme.colorTextSoft
                     font.family: PlaypexTheme.fontBook
                     font.weight: PlaypexTheme.fontBookWeight
-                    font.pixelSize: Math.round(22 * root.u)
+                    font.pixelSize: Math.round(24 * root.u)
                 }
             }
         }

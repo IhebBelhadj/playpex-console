@@ -17,6 +17,8 @@ QtObject {
 
     // Playpex's mark (its gold "play" fold), without the name
     readonly property url mark: Qt.resolvedUrl("../../brand/mark.svg")
+    // the same in ink, for white grounds (the hint bar's Home button)
+    readonly property url markInk: Qt.resolvedUrl("../../brand/mark-ink.svg")
 
     // a profile's picture: Playpex's avatar ids (avatar-01 … avatar-12)
     function avatar(id) {

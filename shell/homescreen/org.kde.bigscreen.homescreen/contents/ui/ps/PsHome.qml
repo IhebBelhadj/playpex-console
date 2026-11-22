@@ -167,7 +167,7 @@ FocusScope {
         if (a) h.push({ button: "A", label: a });
         if (canGoBack) h.push({ button: "B", label: translate("Back") });
         if (!library.open) h.push({ button: "X", label: translate("Search") });
-        if (!library.open) h.push({ button: "LB RB", label: translate("Games, Watch, Apps") });
+        if (!library.open) h.push({ button: "LB RB", label: translate("Switch tab") });
         h.push({ button: "home", label: translate("Menu") });
         return h;
     }
