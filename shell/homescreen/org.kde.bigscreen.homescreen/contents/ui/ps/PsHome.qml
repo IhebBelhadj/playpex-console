@@ -393,122 +393,147 @@ FocusScope {
     // pill. With the focus on them it is white with a ring (as the hint
     // bar's buttons); otherwise a quiet light pill. The words never change
     // size, so nothing jumps as you switch; the pill glides to its tab. ──
-    FocusScope {
-        id: tabs
+    //
+    // Playpex's mark leads it. The two are one group with its own depth of
+    // field, the shelf's opposite: full size while you choose a tab, smaller
+    // and quieter (from the left edge) while you are in a section.
+    Item {
+        id: brandBar
+        readonly property bool front: tabs.activeFocus
         x: root.leftMargin
         y: 52 * root.u
-        width: track.width
-        height: track.height
-        opacity: library.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        width: tabs.x + tabs.width
+        height: tabs.height
+        opacity: library.open ? 0 : front ? 1 : 0.78
+        scale: front ? 1 : 0.8
+        transformOrigin: Item.Left
+        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
-        Keys.onLeftPressed: root.setCategory(root.categoryIndex - 1)
-        Keys.onRightPressed: {
-            if (root.categoryIndex === root.categories.length - 1) {
-                sounds.play(sounds.move);
-                utilities.forceActiveFocus();
-            } else {
-                root.setCategory(root.categoryIndex + 1);
-            }
-        }
-        Keys.onDownPressed: {
-            sounds.play(sounds.row);
-            root.focusMain();
-        }
-        Keys.onUpPressed: sounds.play(sounds.edge)
-        Keys.onReturnPressed: {
-            sounds.play(sounds.row);
-            root.focusMain();
+        Image {
+            id: brandMark
+            anchors.verticalCenter: parent.verticalCenter
+            width: 52 * root.u
+            height: Math.round(width * 677 / 762)
+            source: ConsoleTheme.mark
+            sourceSize.width: 128
+            fillMode: Image.PreserveAspectFit
         }
 
-        // the capsule
-        Rectangle {
-            id: track
-            readonly property real pad: 7 * root.u
-            width: tabRow.width + pad * 2
-            height: 62 * root.u + pad * 2
-            radius: height / 2
-            color: Qt.rgba(0.078, 0.078, 0.078, 0.55)
-            border.width: Math.max(1, Math.round(root.u))
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+        FocusScope {
+            id: tabs
+            x: brandMark.width + 30 * root.u
+            width: track.width
+            height: track.height
 
-            // the pill, under the chosen tab
-            Rectangle {
-                id: pill
-                readonly property Item at: tabRepeater.count > 0 ? tabRepeater.itemAt(Math.max(0, root.categoryIndex)) : null
-                x: track.pad + (at ? at.x : 0)
-                y: track.pad
-                width: at ? at.width : 0
-                height: 62 * root.u
-                radius: height / 2
-                color: tabs.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.16)
-                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 160 } }
-
-                // the focus ring, a gap of ink then white
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: -8 * root.u
-                    radius: height / 2
-                    color: "transparent"
-                    border.width: Math.max(2, Math.round(4 * root.u))
-                    border.color: PlaypexTheme.white
-                    opacity: tabs.activeFocus ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+            Keys.onLeftPressed: root.setCategory(root.categoryIndex - 1)
+            Keys.onRightPressed: {
+                if (root.categoryIndex === root.categories.length - 1) {
+                    sounds.play(sounds.move);
+                    utilities.forceActiveFocus();
+                } else {
+                    root.setCategory(root.categoryIndex + 1);
                 }
             }
+            Keys.onDownPressed: {
+                sounds.play(sounds.row);
+                root.focusMain();
+            }
+            Keys.onUpPressed: sounds.play(sounds.edge)
+            Keys.onReturnPressed: {
+                sounds.play(sounds.row);
+                root.focusMain();
+            }
 
-            Row {
-                id: tabRow
-                x: track.pad
-                y: track.pad
-                height: 62 * root.u
-                spacing: 6 * root.u
+            // the capsule
+            Rectangle {
+                id: track
+                readonly property real pad: 7 * root.u
+                width: tabRow.width + pad * 2
+                height: 62 * root.u + pad * 2
+                radius: height / 2
+                color: Qt.rgba(0.078, 0.078, 0.078, 0.55)
+                border.width: Math.max(1, Math.round(root.u))
+                border.color: Qt.rgba(1, 1, 1, 0.12)
 
-                Repeater {
-                    id: tabRepeater
-                    model: root.categories
+                // the pill, under the chosen tab
+                Rectangle {
+                    id: pill
+                    readonly property Item at: tabRepeater.count > 0 ? tabRepeater.itemAt(Math.max(0, root.categoryIndex)) : null
+                    x: track.pad + (at ? at.x : 0)
+                    y: track.pad
+                    width: at ? at.width : 0
+                    height: 62 * root.u
+                    radius: height / 2
+                    color: tabs.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.16)
+                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
 
-                    Item {
-                        id: tab
-                        required property var modelData
-                        required property int index
-                        readonly property bool selected: index === root.categoryIndex
-                        readonly property bool lit: selected && tabs.activeFocus
-                        width: tabContent.width + 56 * root.u
-                        height: tabRow.height
+                    // the focus ring, a gap of ink then white
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -8 * root.u
+                        radius: height / 2
+                        color: "transparent"
+                        border.width: Math.max(2, Math.round(4 * root.u))
+                        border.color: PlaypexTheme.white
+                        opacity: tabs.activeFocus ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 160 } }
+                    }
+                }
 
-                        Row {
-                            id: tabContent
-                            anchors.centerIn: parent
-                            anchors.horizontalCenterOffset: -4 * root.u
-                            spacing: 14 * root.u
-                            // white, or ink on the white pill
-                            Image {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 30 * root.u
-                                height: width
-                                sourceSize.width: 64
-                                sourceSize.height: 64
-                                source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
-                                opacity: tab.lit || tab.selected ? 1 : 0.62
+                Row {
+                    id: tabRow
+                    x: track.pad
+                    y: track.pad
+                    height: 62 * root.u
+                    spacing: 6 * root.u
+
+                    Repeater {
+                        id: tabRepeater
+                        model: root.categories
+
+                        Item {
+                            id: tab
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: index === root.categoryIndex
+                            readonly property bool lit: selected && tabs.activeFocus
+                            width: tabContent.width + 56 * root.u
+                            height: tabRow.height
+
+                            Row {
+                                id: tabContent
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: -4 * root.u
+                                spacing: 14 * root.u
+                                // white, or ink on the white pill
+                                Image {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 30 * root.u
+                                    height: width
+                                    sourceSize.width: 64
+                                    sourceSize.height: 64
+                                    source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
+                                    opacity: tab.lit || tab.selected ? 1 : 0.62
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: tab.modelData.name
+                                    color: tab.lit ? PlaypexTheme.ink : PlaypexTheme.white
+                                    opacity: tab.lit || tab.selected ? 1 : 0.62
+                                    font.family: root.displayFont
+                                    font.weight: tab.selected ? Font.DemiBold : Font.Medium
+                                    font.variableAxes: ({ "wght": tab.selected ? 600 : 500 })
+                                    font.pixelSize: Math.round(28 * root.u)
+                                }
                             }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: tab.modelData.name
-                                color: tab.lit ? PlaypexTheme.ink : PlaypexTheme.white
-                                opacity: tab.lit || tab.selected ? 1 : 0.62
-                                font.family: root.displayFont
-                                font.weight: tab.selected ? Font.DemiBold : Font.Medium
-                                font.variableAxes: ({ "wght": tab.selected ? 600 : 500 })
-                                font.pixelSize: Math.round(28 * root.u)
-                            }
-                        }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: root.setCategory(tab.index)
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.setCategory(tab.index)
+                            }
                         }
                     }
                 }
@@ -516,7 +541,7 @@ FocusScope {
         }
     }
 
-    // ── top right: Search, Settings, the profile, the time, Playpex's mark ──
+    // ── top right: Search, Settings, the profile, the time ──
     FocusScope {
         id: utilities
         anchors.right: parent.right
@@ -672,16 +697,6 @@ FocusScope {
                 Timer { interval: 10000; running: true; repeat: true; onTriggered: clock.tick() }
             }
 
-            // Playpex's mark, small, last on the right
-            Image {
-                id: mark
-                anchors.verticalCenter: parent.verticalCenter
-                width: 28 * root.u
-                height: width
-                source: ConsoleTheme.mark
-                sourceSize.width: Math.ceil(width * 2)
-                fillMode: Image.PreserveAspectFit
-            }
         }
     }
 
