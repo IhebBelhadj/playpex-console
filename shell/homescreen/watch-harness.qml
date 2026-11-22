@@ -34,7 +34,7 @@ Window {
 
     function art(d) { return { card: w.pkg + "art/" + d + "/card.jpg", poster: w.pkg + "art/" + d + "/poster.jpg", backdrop: w.pkg + "art/" + d + "/backdrop.jpg", logo: w.pkg + "art/" + d + "/logo.png" }; }
     readonly property var watchApps: [
-        Object.assign({ id: "playpex-tv.desktop", name: "Media Manager", icon: "playpex-tv", comment: "Films and shows from your Playpex server", category: "watch", running: false, favourite: true }, art("playpex-tv"))
+        Object.assign({ id: "playpex-tv.desktop", name: "Media Manager", icon: "playpex-tv", comment: "Films and shows from your Playpex server", category: "apps", running: false, favourite: true }, art("playpex-tv"))
     ]
 
     Rectangle { anchors.fill: parent; color: "#141414" }
@@ -45,7 +45,7 @@ Window {
         category: "watch"
         profileName: PlaypexClient.profile ? PlaypexClient.profile.name : ""
         profileAvatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : ""
-        rows: ({ games: [], watch: w.watchApps, apps: [] })
+        rows: ({ games: [], watch: [], apps: w.watchApps })
         library: w.watchApps
         onTitleRequested: (t) => sheet.open(t)
         onWatchSearchRequested: search.open()

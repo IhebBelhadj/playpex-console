@@ -23,6 +23,7 @@ import org.kde.plasma.private.kicker 0.1 as Kicker
 import org.kde.taskmanager as TaskManager
 
 import "ps" as Ps
+import "theme"
 import "profiles" as Profiles
 import "downloads" as Downloads
 import "boot" as Boot
@@ -243,11 +244,11 @@ Item {
         boot.start();
     }
 
-    // Games, Watch or Apps. Watch's one app is Media Manager (Playpex TV,
-    // as the console names it); players and the rest are Apps
+    // Games or Apps (Watch is the server's rows, no apps). Media Manager
+    // (Playpex TV, as the console names it) is an app, the first of Apps
     function categoryOf(storageId, categories) {
         if (storageId === root.playpexId) {
-            return "watch";
+            return "apps";
         }
         const c = categories || [];
         return c.indexOf("Game") >= 0 ? "games" : "apps";
@@ -291,6 +292,10 @@ Item {
         const seen = {};
         const rows = { games: [], watch: [], apps: [] };
         const add = (e) => { seen[e.id] = true; rows[e.category].push(e); };
+        // Media Manager always, first of Apps
+        if (byId[root.playpexId]) {
+            add(root.entry(byId[root.playpexId], false));
+        }
         for (let i = 0; i < favourites.count; ++i) {
             const o = favourites.objectAt(i);
             if (o && o.storageId && !seen[o.storageId] && byId[o.storageId]) {
@@ -319,6 +324,7 @@ Item {
         for (const key in rows) {
             rows[key].sort((a, b) => rank(a) - rank(b));   // stable: the rest keep their order
         }
+        rows.apps.sort((a, b) => (b.id === root.playpexId) - (a.id === root.playpexId));
 
         root.libraryApps = everything;
         root.rows = rows;
@@ -456,6 +462,14 @@ Item {
 
     // ── what the controller's buttons do, bottom right, on every screen of
     // the home (not over "Choose a profile" nor the boot sequence) ──
+    // mouse or keys: the hints follow (theme/InputMode.qml). Every key passes
+    // through here first (the shortcut check), whoever handles it
+    Ps.InputWatcher {}
+    Keys.onShortcutOverride: (event) => {
+        InputMode.key(event.key);
+        event.accepted = false;
+    }
+
     Ps.HintBar {
         anchors.left: parent.left
         anchors.right: parent.right

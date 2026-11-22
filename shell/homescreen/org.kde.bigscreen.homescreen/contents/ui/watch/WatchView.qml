@@ -1,13 +1,13 @@
 // Watch (plan P4): the home's Watch tab, a native client of the Playpex
 // server. The profile's rows of the server's Home (as Playpex TV's: Continue
-// watching, For you, Because you watched…, My list, trending, plugins' rows),
-// under the apps for watching (Media Manager), first so they are at hand. Above them, the focused title: its name, what
-// it is, its story; behind it, its backdrop (PsHome draws it, from
-// `backdrop`, with Playpex's slow drift).
+// watching, For you, Because you watched…, My list, trending, plugins' rows).
+// Above them, the focused title: its name, what it is, its story; behind it,
+// its backdrop (PsHome draws it, from `backdrop`, with Playpex's slow drift).
+// Top right, a shortcut to Media Manager (an app of Apps, `mediaManager`).
 //
-// Left / Right move in a row, Up / Down between rows (Up from the first: the
-// top bar, `exitUp`). A opens a title's page (`titleRequested`), starts an
-// app (`appRequested`) or opens the library (`libraryRequested`).
+// Left / Right move in a row, Up / Down between rows; Up from the first: the
+// Media Manager button, then the top bar (`exitUp`). A opens a title's page
+// (`titleRequested`), or starts Media Manager (`appRequested`).
 
 import QtQuick
 import "../theme"
@@ -19,14 +19,22 @@ FocusScope {
     property real u: 1
     property real leftMargin: 120 * u
     property var sounds: null
-    // the apps of the Watch category (PsHome's rows.watch), and the library tile
-    property var apps: []
+    // Media Manager's app entry (PsHome's), for its shortcut; null: none
+    property var mediaManager: null
     property var translate: function (s) { return s; }
 
     signal exitUp()
     signal titleRequested(var title)
     signal appRequested(var app, rect rect)
-    signal libraryRequested()
+
+    // the focus on the Media Manager button (above the rows)
+    property bool onShortcut: false
+    onActiveFocusChanged: if (!activeFocus) onShortcut = false
+    function openMediaManager() {
+        if (!mediaManager) return;
+        play(sounds && sounds.select);
+        root.appRequested(mediaManager, shortcut.mapToItem(root, 0, 0, shortcut.width, shortcut.height));
+    }
 
     // what PsHome draws behind: the focused title's, once the focus rests
     // (moving along a row doesn't start a download per card)
@@ -40,7 +48,7 @@ FocusScope {
     }
     readonly property color tint: current && current.tint ? current.tint : Qt.rgba(1, 1, 1, 0.2)
     // Back: to the first row's first card first
-    readonly property bool canGoBack: railIndex > 0 || (rails.length > 0 && itemIndexOf(0) > 0)
+    readonly property bool canGoBack: onShortcut || railIndex > 0 || (rails.length > 0 && itemIndexOf(0) > 0)
 
     // another profile: its rows, from the start
     Connections {
@@ -112,25 +120,6 @@ FocusScope {
 
     readonly property var rails: {
         const out = [];
-        // behind Media Manager: what's next to watch (the rows' first title with a picture)
-        let featured = "";
-        for (const row of PlaypexClient.watchRows) {
-            const it = (row.items || []).find(x => x.backdropPath);
-            if (it) {
-                featured = PlaypexClient.tmdb(it.backdropPath, "backdrop", 1920);
-                break;
-            }
-        }
-        // the apps for watching first (Media Manager), at hand
-        const apps = root.apps.map(a => ({
-            key: "app:" + a.id, kind: "app", wide: true, app: a,
-            title: a.name, image: a.card || a.backdrop || "", iconSource: a.card || a.backdrop ? "" : a.icon,
-            backdrop: a.id === "playpex-tv.desktop" ? featured : (a.backdrop || ""), tint: a.tint, subtitle: "",
-            meta: a.running ? root.translate("Running") : "", overview: a.comment || "", logo: a.logo || "", progress: -1
-        }));
-        if (apps.length > 0) {
-            out.push({ id: "__apps__", title: root.translate("Apps for watching"), wide: true, items: apps });
-        }
         for (const row of PlaypexClient.watchRows) {
             const items = (row.items || []).map(it => root.entry(row, it))
                 .filter(e => e.kind !== "title" || (e.tmdbId > 0 && !!e.title));
@@ -147,7 +136,7 @@ FocusScope {
     property string focusRail: ""
     property string focusKey: ""
     // moved since the rows came: until then the first row keeps the focus
-    // (the server's rows come after the apps' row, which is ready at once)
+    // (as the rows come in)
     property bool touched: false
 
     function itemIndexOf(r) {
@@ -209,6 +198,10 @@ FocusScope {
     }
 
     function moveItem(step) {
+        if (onShortcut) {
+            play(sounds && sounds.edge);
+            return;
+        }
         if (!currentRail) return;
         const i = itemIndexOf(railIndex) + step;
         if (i < 0 || i >= currentRail.items.length) {
@@ -220,10 +213,21 @@ FocusScope {
         setItem(i);
     }
     function moveRail(step) {
+        if (onShortcut) {
+            play(sounds && sounds.row);
+            if (step < 0) {
+                onShortcut = false;
+                root.exitUp();
+            } else if (rails.length > 0) {
+                onShortcut = false;
+            }
+            return;
+        }
         const r = railIndex + step;
         if (r < 0) {
             play(sounds && sounds.row);
-            root.exitUp();
+            if (mediaManager) onShortcut = true;
+            else root.exitUp();
             return;
         }
         if (r >= rails.length) {
@@ -236,6 +240,10 @@ FocusScope {
     }
 
     function back() {
+        if (onShortcut) {
+            onShortcut = false;
+            return true;
+        }
         if (railIndex > 0) {
             railIndex = 0;
             return true;
@@ -250,6 +258,10 @@ FocusScope {
     }
 
     function activate() {
+        if (onShortcut) {
+            openMediaManager();
+            return;
+        }
         const e = current;
         if (!e) return;
         if (e.kind === "title") {
@@ -260,12 +272,6 @@ FocusScope {
                 overview: e.overview || "", year: e.item ? (e.item.year || (e.item.releaseDate || "").slice(0, 4)) : "",
                 season: e.season, episode: e.episode, resume: e.item && e.item.kind ? e.item : null
             });
-        } else if (e.kind === "library") {
-            play(sounds && sounds.select);
-            root.libraryRequested();
-        } else if (e.kind === "app") {
-            const card = railView.currentCard();
-            root.appRequested(e.app, card ? card.mapToItem(root, 0, 0, card.width, card.height) : Qt.rect(0, 0, 0, 0));
         } else {
             play(sounds && sounds.edge);
         }
@@ -342,6 +348,68 @@ FocusScope {
                 font.family: PlaypexTheme.fontBook
                 font.weight: PlaypexTheme.fontBookWeight
                 font.pixelSize: Math.round(24 * root.u)
+            }
+        }
+    }
+
+    // ── the Media Manager shortcut, top right: a pill with its clapperboard ──
+    Rectangle {
+        id: shortcut
+        readonly property bool focused: root.activeFocus && root.onShortcut
+        visible: !!root.mediaManager
+        anchors.right: parent.right
+        anchors.rightMargin: root.leftMargin
+        y: 176 * root.u
+        width: shortcutRow.width + 52 * root.u
+        height: 64 * root.u
+        radius: height / 2
+        color: focused ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.12)
+        border.width: focused ? 0 : Math.max(1, Math.round(root.u))
+        border.color: Qt.rgba(1, 1, 1, 0.18)
+        scale: focused ? 1.04 : 1
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+        // the focus ring, as the tabs' pill
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -8 * root.u
+            radius: height / 2
+            color: "transparent"
+            border.width: Math.max(2, Math.round(4 * root.u))
+            border.color: PlaypexTheme.white
+            opacity: shortcut.focused ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+        }
+
+        Row {
+            id: shortcutRow
+            anchors.centerIn: parent
+            spacing: 14 * root.u
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 34 * root.u
+                height: Math.round(width * 58 / 64)
+                sourceSize.width: 96
+                source: ConsoleTheme.mediaManagerMark
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.translate("Media Manager")
+                color: shortcut.focused ? PlaypexTheme.ink : PlaypexTheme.white
+                font.family: ConsoleTheme.displayFont
+                font.weight: Font.DemiBold
+                font.variableAxes: ({ "wght": 600 })
+                font.pixelSize: Math.round(26 * root.u)
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                root.forceActiveFocus();
+                root.onShortcut = true;
+                root.openMediaManager();
             }
         }
     }
@@ -449,7 +517,7 @@ FocusScope {
                                 title: modelData.title
                                 subtitle: modelData.subtitle || ""
                                 progress: modelData.progress === undefined ? -1 : modelData.progress
-                                focused: root.activeFocus && rail.focusedRail && index === rail.currentItem
+                                focused: root.activeFocus && !root.onShortcut && rail.focusedRail && index === rail.currentItem
                                 dimmed: !rail.focusedRail
                                 opacity: index < rail.currentItem - 1 ? 0 : index === rail.currentItem - 1 ? 0.5 : 1
                                 Behavior on opacity { NumberAnimation { duration: 200 } }

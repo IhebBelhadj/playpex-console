@@ -159,8 +159,8 @@ FocusScope {
         else if (utilities.activeFocus) a = utilities.items[utilities.index] ? utilities.items[utilities.index].name : "";
         else if (watching) {
             const c = watch.current;
-            a = !c ? "" : c.kind === "title" ? translate("Details")
-                : c.app && c.app.running ? translate("Switch to") : translate("Open");
+            a = watch.onShortcut ? (watch.mediaManager && watch.mediaManager.running ? translate("Switch to") : translate("Open"))
+                : !c ? "" : c.kind === "title" ? translate("Details") : translate("Open");
         } else if (actions.activeFocus) a = closeButton.activeFocus ? translate("Close") : openButton.text;
         else a = isLibraryTile ? translate("Open") : current && current.running ? translate("Switch to") : translate("Open");
         const h = [];
@@ -168,7 +168,6 @@ FocusScope {
         if (canGoBack) h.push({ button: "B", label: translate("Back") });
         if (!library.open) h.push({ button: "X", label: translate("Search") });
         if (!library.open) h.push({ button: "LB RB", label: translate("Switch tab") });
-        h.push({ button: "home", label: translate("Menu") });
         return h;
     }
 
@@ -999,11 +998,10 @@ FocusScope {
             leftMargin: root.leftMargin
             sounds: sounds
             translate: root.translate
-            apps: root.apps
+            mediaManager: (root.rows.apps || []).find(a => a.id === "playpex-tv.desktop") || null
             onExitUp: tabs.forceActiveFocus()
             onTitleRequested: (t) => root.titleRequested(t)
             onAppRequested: (app, rect) => root.launch(app, rect)
-            onLibraryRequested: library.show(root.category)
 
             ParallelAnimation {
                 id: watchSwap
