@@ -3,7 +3,7 @@
 //   three categories (Games, Watch, Apps), each a space of its own: its
 //   shelf has its own shape (Games: square cover art; Watch: wide cards with
 //   the app's art, like a TV shelf; Apps: compact icon tiles). The switcher,
-//   top left, is a scale of words (the chosen one large); the shoulder
+//   top left, is a capsule of tabs (the chosen one a pill); the shoulder
 //   buttons (Tab / Shift+Tab) or Up then Left / Right switch, and the shelf
 //   slides in from the side you went. Top right: Search, Settings, the time
 //   one row of the category's apps; the focused one is bigger, at the start of
@@ -389,13 +389,16 @@ FocusScope {
 
     }
 
-    // ── the categories: a scale of words, top left ──
+    // ── the categories, top left: one dark capsule of tabs, the chosen one a
+    // pill. With the focus on them it is white with a ring (as the hint
+    // bar's buttons); otherwise a quiet light pill. The words never change
+    // size, so nothing jumps as you switch; the pill glides to its tab. ──
     FocusScope {
         id: tabs
         x: root.leftMargin
-        y: 44 * root.u
-        width: tabRow.width
-        height: 84 * root.u
+        y: 52 * root.u
+        width: track.width
+        height: track.height
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
 
@@ -418,51 +421,95 @@ FocusScope {
             root.focusMain();
         }
 
-        Row {
-            id: tabRow
-            height: parent.height
-            spacing: 40 * root.u
+        // the capsule
+        Rectangle {
+            id: track
+            readonly property real pad: 7 * root.u
+            width: tabRow.width + pad * 2
+            height: 62 * root.u + pad * 2
+            radius: height / 2
+            color: Qt.rgba(0.078, 0.078, 0.078, 0.55)
+            border.width: Math.max(1, Math.round(root.u))
+            border.color: Qt.rgba(1, 1, 1, 0.12)
 
-            Repeater {
-                model: root.categories
+            // the pill, under the chosen tab
+            Rectangle {
+                id: pill
+                readonly property Item at: tabRepeater.count > 0 ? tabRepeater.itemAt(Math.max(0, root.categoryIndex)) : null
+                x: track.pad + (at ? at.x : 0)
+                y: track.pad
+                width: at ? at.width : 0
+                height: 62 * root.u
+                radius: height / 2
+                color: tabs.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.16)
+                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 160 } }
 
-                Item {
-                    id: tab
-                    required property var modelData
-                    required property int index
-                    readonly property bool selected: index === root.categoryIndex
-                    width: word.implicitWidth
-                    height: tabRow.height
+                // the focus ring, a gap of ink then white
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -8 * root.u
+                    radius: height / 2
+                    color: "transparent"
+                    border.width: Math.max(2, Math.round(4 * root.u))
+                    border.color: PlaypexTheme.white
+                    opacity: tabs.activeFocus ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                }
+            }
 
-                    // the chosen word large, the others small: sizes ease as you switch
-                    Text {
-                        id: word
-                        anchors.baseline: parent.bottom
-                        anchors.baselineOffset: -18 * root.u
-                        text: tab.modelData.name
-                        color: PlaypexTheme.white
-                        opacity: tab.selected ? 1 : 0.42
-                        font.family: root.displayFont
-                        font.weight: Font.ExtraBold
-                        font.variableAxes: ({ "wght": 800 })
-                        font.pixelSize: Math.round((tab.selected ? 58 : 30) * root.u)
-                        font.letterSpacing: -0.035 * Math.round((tab.selected ? 58 : 30) * root.u)
-                        Behavior on font.pixelSize { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                    }
-                    // focus: a white bar under the chosen word while the words have the focus
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: word.implicitWidth
-                        height: Math.max(2, Math.round(4 * root.u))
-                        radius: height / 2
-                        color: PlaypexTheme.white
-                        visible: tab.selected && tabs.activeFocus
-                    }
+            Row {
+                id: tabRow
+                x: track.pad
+                y: track.pad
+                height: 62 * root.u
+                spacing: 6 * root.u
 
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.setCategory(tab.index)
+                Repeater {
+                    id: tabRepeater
+                    model: root.categories
+
+                    Item {
+                        id: tab
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: index === root.categoryIndex
+                        readonly property bool lit: selected && tabs.activeFocus
+                        width: tabContent.width + 56 * root.u
+                        height: tabRow.height
+
+                        Row {
+                            id: tabContent
+                            anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: -4 * root.u
+                            spacing: 14 * root.u
+                            // white, or ink on the white pill
+                            Image {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 30 * root.u
+                                height: width
+                                sourceSize.width: 64
+                                sourceSize.height: 64
+                                source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
+                                opacity: tab.lit || tab.selected ? 1 : 0.62
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: tab.modelData.name
+                                color: tab.lit ? PlaypexTheme.ink : PlaypexTheme.white
+                                opacity: tab.lit || tab.selected ? 1 : 0.62
+                                font.family: root.displayFont
+                                font.weight: tab.selected ? Font.DemiBold : Font.Medium
+                                font.variableAxes: ({ "wght": tab.selected ? 600 : 500 })
+                                font.pixelSize: Math.round(28 * root.u)
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.setCategory(tab.index)
+                        }
                     }
                 }
             }
