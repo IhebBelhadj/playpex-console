@@ -1,15 +1,17 @@
 # Playpex Console
 
-The console being built from Playpex and Plasma Bigscreen: the plan and its status are in [`docs/console-plan.md`](docs/console-plan.md). Forked from `playpex-bigscreen` (tag `bigscreen-1.0`, remote `bigscreen`).
+A living-room console on Plasma Bigscreen, **forked from Playpex**: the Playpex Media Server, Playpex TV and the dashboard (`apps/`), the protocol (`packages/`), the torrent engine (`engines/`) and the plugins (`plugins/`) come from Playpex (remote `playpex`); the console's shell is `shell/`. The plan and its status: [`docs/console-plan.md`](docs/console-plan.md). How the repo is laid out: [`CLAUDE.md`](CLAUDE.md). The shell started as `playpex-bigscreen` (tag `bigscreen-1.0`, remote `bigscreen`).
+
+The shell's paths below are inside `shell/` (`contents/` is the home's package, `shell/homescreen/org.kde.bigscreen.homescreen/contents/`).
 
 ## Playpex's look and the server (plan P0)
 
-- `contents/ui/theme/PlaypexTheme.qml`: Playpex TV's design tokens in QML, **generated** by `tools/gen-theme.py` from Playpex's `apps/tv/src/styles/_tokens.scss` (colours, dp lengths, durations, fonts, gradients). Never edited by hand: `tools/sync-playpex.sh [path to Playpex]` regenerates it and copies Playpex's avatars (`contents/avatars/`) and mark (`contents/brand/mark.svg`).
+- `contents/ui/theme/PlaypexTheme.qml`: Playpex TV's design tokens in QML, **generated** by `tools/gen-theme.py` from `apps/tv/src/styles/_tokens.scss` (colours, dp lengths, durations, fonts, gradients). Never edited by hand: `tools/sync-playpex.sh` regenerates it from `apps/tv` and copies Playpex's avatars (`contents/avatars/`) and mark (`contents/brand/mark.svg`).
 - `contents/ui/theme/ConsoleTheme.qml`: what is only the console's (Jost, the mark, avatars by id, the backdrop's motion).
 - `contents/ui/playpex/PlaypexClient.qml`: the link to the Playpex Media Server on this machine (loopback, no pairing): requests as Promises, the profiles, the events WebSocket with back-off.
 - `contents/ui/ps/PlaypexBackdrop.qml`: Playpex's moving backdrop (a 20 s zoom to 1.13, a 1 s fade, Playpex's grade in `contents/shaders/grade.frag`; `tools/build-shaders.sh` compiles it).
 - `contents/ui/profiles/`: "Choose a profile" (plan P1), in Playpex's look: `ProfilePicker` (at start and from the Home overlay's profile control), `PinPad`, `ProfileEditor` (Add Profile), `TextKeyboard`, `ProfileAvatar`, `PxButton`. The profiles are the Playpex server's; choosing one signs it in on the console (`PUT /console/profile`), and Playpex TV, started in the TV session (`PLAYPEX_CONSOLE=1`, set by the installer), opens on it.
-- Try it without Plasma: `tools/fake-server.py &` then `/usr/lib/qt6/bin/qml homescreen/profiles-harness.qml -- <screenshot dir>`.
+- Try it without Plasma: `tools/fake-server.py &` then `/usr/lib/qt6/bin/qml shell/homescreen/profiles-harness.qml -- <screenshot dir>`.
 - The boot sequence: `look-and-feel/tv.playpex.bigscreen/contents/splash/` (`Splash.qml`, the mark's shader `shaders/mark.frag`, the chord `sounds/boot.wav` from `sounds/make-sounds.py`).
 - The server runs as a system service from boot (`server/install-server.sh`, `playpex-media-server.service`), as the owner of the library, with their data: every session on this machine uses the same one.
 
@@ -27,7 +29,7 @@ Dresses Plasma Bigscreen as Playpex, for the TV user (`tv`):
 Log the TV user out of Bigscreen first, then:
 
 ```sh
-sudo ./install.sh          # or: sudo ./install.sh <tv user>
+sudo shell/install.sh          # or: sudo shell/install.sh <tv user>
 ```
 
 It takes Playpex TV from `~/.local/opt/playpex-tv/Playpex-TV.AppImage` (copy a newer build there, then run it again to update).
@@ -69,7 +71,7 @@ sudo rm -rf /usr/share/plasma/look-and-feel/tv.playpex.bigscreen /usr/share/colo
 
 KDE's home back: `sudo rm -rf /home/tv/.local/share/plasma/plasmoids/org.kde.bigscreen.homescreen`, log in again.
 
-The `ps/` part runs on its own (sample apps, keys pressed, screenshots): `/usr/lib/qt6/bin/qml homescreen/ps-harness.qml -- <screenshot dir>`. With `QT_QPA_PLATFORM=offscreen` it needs no display, but shaders and masks (the backdrop, rounded art) don't draw there: run it in a desktop session to see them.
+The `ps/` part runs on its own (sample apps, keys pressed, screenshots): `/usr/lib/qt6/bin/qml shell/homescreen/ps-harness.qml -- <screenshot dir>`. With `QT_QPA_PLATFORM=offscreen` it needs no display, but shaders and masks (the backdrop, rounded art) don't draw there: run it in a desktop session to see them.
 
 ## Games
 

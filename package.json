@@ -1,10 +1,10 @@
 {
-  "name": "playpex",
-  "version": "0.12.0-beta.1",
+  "name": "playpex-console",
+  "version": "0.1.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "author": "Iheb Belhadj",
-  "description": "Playpex: a media server and its TV client (npm workspaces, see docs/server-separation-plan.md)",
+  "description": "Playpex Console: a living-room console on Plasma Bigscreen, forked from Playpex (its media server, Playpex TV, the dashboard), see docs/console-plan.md",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -30,24 +30,13 @@
     "dist:tv": "npm run dist -w apps/tv",
     "dashboard": "npm run dev -w apps/dashboard",
     "build:dashboard": "npm run build -w apps/dashboard",
-    "server:desktop": "npm start -w apps/server-desktop",
-    "dist:server-desktop": "npm run dist -w apps/server-desktop",
-    "manager": "npm run dev -w apps/manager",
-    "build:manager": "npm run sync -w apps/manager",
-    "apk:manager": "npm run apk -w apps/manager",
-    "mobile": "npm start -w apps/mobile",
-    "android:mobile": "npm run android -w apps/mobile",
-    "release:mobile": "npm run release:android -w apps/mobile",
-    "website": "npm run dev -w apps/website",
-    "build:website": "npm run build -w apps/website",
     "build:tv-web": "npm run build:web -w apps/tv",
-    "build:mobile-web": "npm run build:web -w apps/mobile"
+    "theme": "tools/sync-playpex.sh",
+    "shaders": "tools/build-shaders.sh",
+    "fake-server": "tools/fake-server.py"
   },
   "overrides": {
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-native-gesture-handler": "3.3.0",
-    "react-native-worklets": "0.13.0",
-    "react-native-reanimated": "4.7.1"
+    "react-dom": "19.3.0"
   }
 }
