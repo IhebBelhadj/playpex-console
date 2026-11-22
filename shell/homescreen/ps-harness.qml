@@ -15,6 +15,7 @@ Window {
     function art(d) { return { card: w.pkg + "art/" + d + "/card.jpg", poster: w.pkg + "art/" + d + "/poster.jpg", backdrop: w.pkg + "art/" + d + "/backdrop.jpg", logo: w.pkg + "art/" + d + "/logo.png" }; }
     function app(id, name, icon, comment, cat, extra) { return Object.assign({ id: id, name: name, icon: icon, comment: comment, category: cat, running: false, favourite: true }, extra || {}); }
     readonly property var everything: [
+        app("bo2", "Call of Duty: Black Ops II", "applications-games", "A near-future Cold War, from the 1980s to 2025", "games", art("playpex-game-black-ops-2")),
         app("gow", "God of War", "applications-games", "Kratos and Atreus set out across the Norse realms", "games", art("playpex-game-god-of-war")),
         app("rdr2", "Red Dead Redemption 2", "applications-games", "America, 1899. Arthur Morgan and the Van der Linde gang", "games", Object.assign(art("playpex-game-rdr2"), { running: true })),
         app("steam", "Steam", "steam", "Play your games", "games"),

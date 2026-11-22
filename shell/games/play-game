@@ -9,7 +9,7 @@
 # Home, which still opens the Home overlay. The home screen lifts that while
 # it has the focus itself (the overlay, or the home with the game behind).
 #
-#   play-game god-of-war | rdr2 | rocket-league
+#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league
 set -euo pipefail
 
 PROTON=/opt/ge-proton/GE-Proton11-12-x86_64/proton
@@ -48,6 +48,17 @@ case "${1:-}" in
         EXE="Launcher.exe"
         # as in Steam: a 1080p gamescope window on the NVIDIA GPU
         WRAP=(gamescope -W 1920 -H 1080 -f --force-grab-cursor -- prime-run)
+        ;;
+    black-ops-2)
+        # not in the owner's Steam: a prefix of its own, made on the first
+        # start; the id is the game's Steam one (protonfixes knows it). Only
+        # the campaign is installed (t6sp.exe; sp.cmd's DLL swap is already done)
+        NAME="Call of Duty: Black Ops II"
+        ID=202970
+        DIR="/mnt/data/Games/Call of Duty - Black Ops 2"
+        EXE="t6sp.exe"
+        WRAP=(prime-run)
+        FRESH=1
         ;;
     rocket-league)
         # An Epic game: legendary (Heroic's own, with the owner's Heroic login,
@@ -89,7 +100,7 @@ sys.stdout.write("\0".join([d["working_directory"]] + argv) + "\0")
         exit
         ;;
     *)
-        echo "usage: play-game god-of-war | rdr2 | rocket-league" >&2
+        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league" >&2
         exit 2
         ;;
 esac
@@ -101,7 +112,10 @@ esac
 export STEAM_COMPAT_DATA_PATH="$PREFIXES/$ID"
 export SteamAppId="$ID" SteamGameId="$ID"
 
-if [ ! -d "$STEAM_COMPAT_DATA_PATH/pfx" ]; then
+if [ -n "${FRESH:-}" ]; then
+    mkdir -p "$PREFIXES/$1"
+    [ -d "$STEAM_COMPAT_DATA_PATH/pfx" ] || say "First start: setting up the game, this takes a minute"
+elif [ ! -d "$STEAM_COMPAT_DATA_PATH/pfx" ]; then
     echo "No prefix for $1 in $STEAM_COMPAT_DATA_PATH (run the Playpex Bigscreen installer)" >&2
     exit 1
 fi

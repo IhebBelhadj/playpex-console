@@ -173,10 +173,13 @@ install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
 
 PREFIXES="$TV_HOME/.local/share/proton-prefixes"
 install -d -o "$TV_USER" -g "$TV_USER" "$PREFIXES"
-# <slug> <Steam shortcut's compatdata id> <game folder>
+# <slug> <Steam shortcut's compatdata id, or - for a prefix of its own> <game folder>
 while read -r slug compat dir; do
     dest="$PREFIXES/$slug"
-    if [ -d "$dest/pfx" ]; then
+    if [ "$compat" = - ]; then
+        install -d -o "$TV_USER" -g "$TV_USER" "$dest"
+        echo "  $slug: a prefix of its own (made on the first start)"
+    elif [ -d "$dest/pfx" ]; then
         echo "  $slug: prefix kept ($dest)"
     else
         echo "  $slug: copying the prefix (saves included)"
@@ -200,6 +203,7 @@ while read -r slug compat dir; do
 done <<'GAMES'
 god-of-war 2323259945 /mnt/data/Games/God of War
 rdr2 3091634415 /mnt/data/Games/Red Dead Redemption 2
+black-ops-2 - /mnt/data/Games/Call of Duty - Black Ops 2
 GAMES
 
 # Rocket League is an Epic game in the owner's Heroic: play-game runs it with
@@ -257,6 +261,7 @@ DESKTOP
 done <<'GAMES'
 god-of-war|God of War|Kratos and Atreus set out across the Norse realms
 rdr2|Red Dead Redemption 2|America, 1899. Arthur Morgan and the Van der Linde gang
+black-ops-2|Call of Duty: Black Ops II|A near-future Cold War, from the 1980s to 2025
 rocket-league|Rocket League|Soccer meets driving: rocket-powered cars, one giant ball
 GAMES
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
@@ -267,6 +272,7 @@ install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config"
 python3 -I "$HERE/pin-favourite.py" "$TV_HOME/.config/bigscreen-favs" \
     /usr/share/applications/playpex-game-god-of-war.desktop \
     /usr/share/applications/playpex-game-rdr2.desktop \
+    /usr/share/applications/playpex-game-black-ops-2.desktop \
     /usr/share/applications/playpex-game-rocket-league.desktop \
     /usr/share/applications/playpex-tv.desktop
 chown "$TV_USER:$TV_USER" "$TV_HOME/.config/bigscreen-favs"
