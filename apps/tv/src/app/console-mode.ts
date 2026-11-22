@@ -24,6 +24,19 @@ import { SplashService } from './splash.service';
 
 export const consoleMode = { enabled: false };
 
+// The console's Resume / Play (a `playpex:` link with ?play=resume|start): the
+// title's page plays it once it has loaded (EpisodePageComponent,
+// MovieOptionsComponent), without asking Resume or start over again
+let autoplay:{ key:string, play:'resume' | 'start' } | null = null;
+
+export function takeAutoplay(mediaType:'movie' | 'tv', id:number | string | undefined, season?:number, episode?:number):'resume' | 'start' | null {
+  let key = `${mediaType}:${id}` + (mediaType == 'tv' ? `:${season}:${episode}` : '');
+  if (!autoplay || autoplay.key != key) return null;
+  let play = autoplay.play;
+  autoplay = null;
+  return play;
+}
+
 const WAIT_MS = 8000;
 
 async function consoleProfile(injector:Injector):Promise<Profile | null> {
@@ -77,6 +90,10 @@ export async function startOnConsole(injector:Injector):Promise<boolean> {
 function open(injector:Injector, intent:{ screen:string, params?:Record<string, any> }) {
   if (!injector.get(ProfilesService).current.value) return;
   console.info('[console] opening', intent.screen, JSON.stringify(intent.params || {}));
+  let p = intent.params || {};
+  autoplay = p['play'] == 'resume' || p['play'] == 'start'
+    ? { key: intent.screen == 'core.movie' ? `movie:${p['id']}` : `tv:${p['id']}:${p['season']}:${p['episode']}`, play: p['play'] }
+    : null;
   let navigator = injector.get(Navigator);
   // an episode opens over its show's page, so Back (and the page's show
   // button, top left) goes to the series, then Home

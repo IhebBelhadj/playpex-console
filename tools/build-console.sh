@@ -1,13 +1,20 @@
 #!/bin/bash
 # Builds what the console installs from this repo: the dashboard (served by
-# the server, apps/server/public) and Playpex TV's AppImage, put where
-# shell/install.sh takes it (~/.local/opt/playpex-tv/Playpex-TV.AppImage).
+# the server, apps/server/public), Media Manager's web build (the server's
+# /tv/, which the player shows), Playpex TV's AppImage, put where
+# shell/install.sh takes it (~/.local/opt/playpex-tv/Playpex-TV.AppImage), and
+# playpex-player (apps/player/build; libmpv, mpvqt, Qt WebEngine).
 # Run as yourself (not root), after npm install.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 echo "==> Dashboard"
 npm run build -w apps/dashboard
+echo "==> Media Manager's web build (the player's page, the server's /tv/)"
+npm run build:tv-web
+echo "==> playpex-player"
+cmake -S apps/player -B apps/player/build -DCMAKE_BUILD_TYPE=Release >/dev/null
+make -C apps/player/build -j"$(nproc)"
 echo "==> Playpex TV"
 (cd apps/tv && rm -rf release && npx ng build --base-href ./ && npx electron-builder --linux AppImage)
 mkdir -p ~/.local/opt/playpex-tv

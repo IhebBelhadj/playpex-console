@@ -15,6 +15,7 @@ import { EpisodeKey, EpisodeProgress, LibraryService, PlaybackState } from '../l
 import { FocusEngine, PositionStore } from '../movement/movement';
 import { ReleasesService } from '../releases.service';
 import { EpisodePlaybackService } from '../episode-playback.service';
+import { takeAutoplay } from '../console-mode';
 import { Download, DownloadTile, DownloadsService } from '../downloads.service';
 import { ServerLibraryService } from '../server-library.service';
 import { ImdbEpisode, ImdbSeries, ImdbService } from '../imdb.service';
@@ -342,6 +343,9 @@ export class EpisodePageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.episode = episode;
+    // the console's Resume / Play (console-mode.ts): plays at once
+    let autoplay = takeAutoplay('tv', this.show?.tmdbId, this.seasonNumber, episode.episodeNumber);
+    if (autoplay) setTimeout(() => this.episodePlayback.play({ show: this.show, imdbId: this.imdbId, season: this.seasonNumber, episode }, autoplay!));
     this.screen.setState(BACK_TICKET, {
       name: `${EpisodePlaybackService.code(this.seasonNumber, episode.episodeNumber)} ${episode.name}`.trim(),
       image: this.show?.posterPath || null, kind: 'poster',

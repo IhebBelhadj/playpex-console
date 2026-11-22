@@ -66,6 +66,25 @@ EOF
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 update-desktop-database -q /usr/share/applications || true
 
+step "Playpex's player (playpex-player: libmpv under Media Manager's player page)"
+PLAYER_SRC="$HERE/../apps/player/build/playpex-player"
+if [ -x "$PLAYER_SRC" ]; then
+    install -Dm755 "$PLAYER_SRC" /usr/local/bin/playpex-player
+    cat > /usr/share/applications/playpex-player.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Playpex player
+Comment=Films and shows, played by Media Manager
+Exec=/usr/local/bin/playpex-player
+Icon=playpex-tv
+NoDisplay=true
+StartupWMClass=playpex-player
+EOF
+    echo "  Media Manager plays through it"
+else
+    echo "  not built (npm run console:build): Media Manager keeps its own player"
+fi
+
 step "The start-bigscreen command"
 install -Dm755 "$HERE/start-bigscreen" /usr/local/bin/start-bigscreen
 

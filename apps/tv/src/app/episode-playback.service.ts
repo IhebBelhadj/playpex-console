@@ -6,7 +6,7 @@ import { CatalogDetails, EpisodeItem, MoviesService } from './movies.service';
 import { NotificationService } from './notification.service';
 import { PlaybackService, PlaybackSource } from './playback.service';
 import { LibraryService } from './library.service';
-import { PlayChoiceService } from './play-choice.service';
+import { PlayChoice, PlayChoiceService } from './play-choice.service';
 import { PlaySource, PlaySourcesService, SourcesQuery } from './play-sources.service';
 
 // Playing one episode of a show, shared by the show page and the episode page:
@@ -60,7 +60,8 @@ export class EpisodePlaybackService {
     return this.resolving === EpisodePlaybackService.keyOf(show, season, episode);
   }
 
-  play(target:EpisodeTarget) {
+  /** `choice`: the console's Resume / Play, already chosen (no question) */
+  play(target:EpisodeTarget, choice?:'resume' | 'start') {
     let ep = target.episode;
     if (!ep || this.resolving !== null) return;
     let code = EpisodePlaybackService.code(target.season, ep.episodeNumber);
@@ -81,11 +82,12 @@ export class EpisodePlaybackService {
         answered = true;
         this.resolving = null;
         let resume = state.resume;
-        if (!resume) {
-          this.findAndPlay(target, code);
+        if (!resume || choice == 'start') {
+          this.findAndPlay(target, code, choice == 'start' ? 0 : undefined);
           return;
         }
-        this.playChoice.choose(`${target.show.title} ${code}`, resume).pipe(takeUntil(left)).subscribe(choice => {
+        let chosen = choice == 'resume' ? of<PlayChoice>('resume') : this.playChoice.choose(`${target.show.title} ${code}`, resume);
+        chosen.pipe(takeUntil(left)).subscribe(choice => {
           if (choice == 'restart') this.findAndPlay(target, code, 0);
           // same file / release as last time, so the saved position matches
           else if (resume.fileId) this.findAndPlay(target, code, resume.positionS, source => source.ref == 'f_' + resume.fileId);

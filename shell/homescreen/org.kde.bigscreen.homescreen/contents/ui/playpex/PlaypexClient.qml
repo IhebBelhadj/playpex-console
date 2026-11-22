@@ -326,11 +326,14 @@ QtObject {
         });
     }
 
-    // Playpex TV at a title (its `playpex:` links, apps/tv/electron/intents.js)
-    function playpexLink(t, season, episode) {
+    // Media Manager (Playpex TV) at a title (its `playpex:` links,
+    // apps/tv/electron/intents.js); `play` ("resume" / "start"): and it plays
+    // at once, in Playpex's player (playpex-player)
+    function playpexLink(t, season, episode, play) {
         if (!t) return "playpex://home";
-        if (t.mediaType === "movie") return "playpex://movie/" + t.tmdbId;
-        if (season !== undefined && episode !== undefined) return "playpex://episode/" + t.tmdbId + "/" + season + "/" + episode;
+        const q = play === "resume" || play === "start" ? "?play=" + play : "";
+        if (t.mediaType === "movie") return "playpex://movie/" + t.tmdbId + q;
+        if (season !== undefined && episode !== undefined) return "playpex://episode/" + t.tmdbId + "/" + season + "/" + episode + q;
         return "playpex://show/" + t.tmdbId;
     }
 

@@ -63,5 +63,11 @@ contextBridge.exposeInMainWorld('playpex', {
     intent: () => ipcRenderer.invoke('console:intent'),
     onOpen: on('console:open')
   },
+  // Playpex's player in playpex-player, where there is one (electron/externalPlayer.js)
+  player: {
+    available: () => ipcRenderer.invoke('player:available'),
+    play: options => ipcRenderer.invoke('player:play', options),
+    onClosed: on('player:closed')
+  },
   power: action => ipcRenderer.invoke('power', action)
 });

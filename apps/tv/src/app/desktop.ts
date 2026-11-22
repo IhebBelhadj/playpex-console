@@ -130,6 +130,12 @@ export interface PlaypexBridge {
     /** `playpex:` links opened while the app runs */
     onOpen?(listener:(intent:{ screen:string, params?:Record<string, any> }) => void):() => void;
   };
+  /** Playpex's player in playpex-player (libmpv; Linux, where it's installed: electron/externalPlayer.js) */
+  player?:{
+    available():Promise<boolean>;
+    play(options:{ request:unknown, profileId:string | null, server:string }):Promise<boolean>;
+    onClosed(listener:(closed:boolean) => void):() => void;
+  };
   power(action:string):Promise<void>;
 }
 

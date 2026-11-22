@@ -22,6 +22,16 @@ On the console Playpex TV is **Media Manager** (its launcher's name, its art in 
 
 Until P3, Resume and Play open Media Manager on that episode or film (one more press there to play); with the player they will play at once. Not done: the trailer, Sources (with the player), people.
 
+**P3 built 2026-11-22** (tried in a virtual KWin session: a 4K HEVC 10-bit HDR test file through a throwaway server; not yet on the TV):
+- the spike: libmpv in a Qt window under a transparent web view (option A) holds 4K60 HEVC 10-bit on NVDEC (0 to 1 dropped frames in 8 to 14 s); option B (Electron's experimental shared-texture import, a native add-on exporting mpv's frames as dmabufs) was not pursued. Chosen with the owner: one window, HDR tone mapped to SDR by mpv (mpvqt draws into Qt's 8-bit FBO). `apps/player/spike/bench.sh <file>` measures it on the real screen;
+- `apps/player` (playpex-player): MpvItem (headless libmpv: no OSC / OSD, hardware decoding, no subtitle of mpv's own accord) and the QWebChannel object `player`; with `--request <json> --profile <id>` it loads Media Manager's web build from the server (`/tv/?host=mpv`);
+- Media Manager's player page runs over it unchanged: `MpvVideo` (`player-page/mpv.ts`) stands in for `<video>` as EmbedVideo does for YouTube; nothing is transcoded (mpv plays every codec, HLS streams included), audio tracks switch in place, subtitles are mpv's (libass), size and delay from the player's settings; the page is see-through from its first paint (`host-player.ts`, `index.html`, `styles.scss`);
+- Media Manager (Electron, Linux) hands every Play to it where it's installed (`electron/externalPlayer.js`, `PlaybackService.play`; YouTube embeds and development files stay in the app);
+- the console's Resume / Play (Watch's title page, its episodes) open Media Manager with `?play=resume|start`: the page plays at once without asking Resume or start over again (`takeAutoplay`, console-mode.ts); where the server has several sources, Media Manager's source choice still shows;
+- `npm run console:build` builds Media Manager's web build and playpex-player; `shell/install.sh` installs it to `/usr/local/bin`.
+
+Not done: subtitle styling from Playpex's subtitle settings beyond size; the stats panel's mpv details; Downloads' Play on a finished video; Windows and macOS (P3.4).
+
 ## 1. What we are building
 
 A living-room console on Linux (Arch, Plasma Bigscreen, Wayland) where the TV boots into one product:

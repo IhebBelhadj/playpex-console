@@ -7,6 +7,7 @@
 //   playpex://movie/<tmdb id>
 //   playpex://show/<tmdb id>
 //   playpex://episode/<tmdb id>/<season>/<episode>
+//   …?play=resume | start      and play it at once (the console's Resume / Play)
 //
 // Answers the navigator's intent ({ screen, params }), or null.
 
@@ -24,6 +25,13 @@ function parse(link) {
   // playpex://movie/603: the host is the first part
   let parts = [url.hostname, ...url.pathname.split('/')].filter(Boolean);
   let [kind, id, season, episode] = parts;
+  let play = url.searchParams.get('play');
+  let withPlay = intent => intent && kind != 'home' && (play == 'resume' || play == 'start')
+    ? { ...intent, params: { ...intent.params, play } } : intent;
+  return withPlay(screenOf(kind, parts, id, season, episode));
+}
+
+function screenOf(kind, parts, id, season, episode) {
   switch (kind) {
     case 'home':
       return parts.length === 1 ? { screen: 'core.home' } : null;

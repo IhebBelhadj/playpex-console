@@ -184,6 +184,10 @@ function connectIpc() {
     startIntent = null;
     return intent;
   });
+  // Playpex's player in playpex-player (libmpv under this app's player page)
+  const externalPlayer = require('./externalPlayer');
+  handle('player:available', () => externalPlayer.available());
+  handle('player:play', options => externalPlayer.play(options, () => send('player:closed', true)));
   handle('display:get', () => ({ scale: config.uiScale() }));
   handle('display:set', scale => config.setUiScale(scale));
   handle('display:shape', shape => {

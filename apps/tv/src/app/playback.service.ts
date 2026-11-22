@@ -1,6 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Injector } from '@angular/core';
+import { Subject } from 'rxjs';
+import { desktop } from './desktop';
 import { Artwork, LibraryService, MediaType } from './library.service';
 import { Navigator } from './nav/navigator.service';
+import { ProfilesService } from './profiles.service';
+import { ServerService } from './server.service';
 import type { PlaySource } from './play-sources.service';
 import { TitleItem, displayTitle } from './movies.service';
 
@@ -83,7 +87,17 @@ const TRACKERS = [
 })
 export class PlaybackService {
 
-  constructor(private navigator:Navigator) { }
+  // Playpex's player in playpex-player (libmpv, Playpex Console / Linux:
+  // electron/externalPlayer.js): Play hands it the request; `closed` when
+  // its window is gone (this app stayed where it was)
+  private external = false;
+  readonly closed = new Subject<void>();
+
+  constructor(private navigator:Navigator, private injector:Injector) {
+    let bridge = desktop()?.player;
+    bridge?.available().then(ok => this.external = !!ok).catch(() => {});
+    bridge?.onClosed(() => this.closed.next());
+  }
 
   // A movie torrent's magnet: its own, else built from its info hash (a resume's)
   static movieMagnet(movie:Partial<TitleItem>, torrent):string {
@@ -107,6 +121,17 @@ export class PlaybackService {
   // Each playback is its own session (`player/:session`): a new component,
   // never the previous one reused by the router
   play(request: PlaybackRequest, options:{ replace?:boolean } = {}) {
+    // YouTube's embeds and development files stay in this app's player
+    if (this.external && !(request as any).embed && !request.devSrc) {
+      let profiles = this.injector.get(ProfilesService), server = this.injector.get(ServerService);
+      desktop()!.player!.play({ request, profileId: profiles.current.value?.id || null, server: server.url })
+        .catch(() => this.playHere(request, options));
+      return;
+    }
+    this.playHere(request, options);
+  }
+
+  private playHere(request: PlaybackRequest, options:{ replace?:boolean } = {}) {
     let intent = { screen: 'core.player', params: { session: (Date.now() + ++session).toString(36) }, payload: request };
     if (options.replace) this.navigator.replace(intent);
     else this.navigator.open(intent);

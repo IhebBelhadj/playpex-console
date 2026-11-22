@@ -137,10 +137,17 @@ FocusScope {
         return (n.resume ? root.translate("Resume") : root.translate("Play")) + at;
     }
 
+    // Resume / Play: Media Manager plays it at once (Playpex's player)
     function playNext() {
         const n = root.next;
-        root.playpexRequested(root.isShow && n ? PlaypexClient.playpexLink(root.title, n.season, n.episode)
-                                               : PlaypexClient.playpexLink(root.title));
+        const how = n && n.resume ? "resume" : "start";
+        root.playpexRequested(root.isShow && n ? PlaypexClient.playpexLink(root.title, n.season, n.episode, how)
+                                               : PlaypexClient.playpexLink(root.title, undefined, undefined, how));
+    }
+    function playEpisode(e) {
+        const seen = root.progressOf(e.seasonNumber, e.episodeNumber);
+        root.playpexRequested(PlaypexClient.playpexLink(root.title, e.seasonNumber, e.episodeNumber,
+            seen && !seen.finished && seen.positionS > 0 ? "resume" : "start"));
     }
 
     // ── seasons and episodes ──
@@ -198,7 +205,7 @@ FocusScope {
     // what the controller's buttons do now (HomeScreen's HintBar)
     readonly property var hints: [
         { button: "A", label: root.zone === 0 ? (root.buttons[root.buttonIndex] || {}).label
-            : root.zone === 1 ? root.translate("Episodes") : root.translate("Open episode") },
+            : root.zone === 1 ? root.translate("Episodes") : root.translate("Play episode") },
         { button: "B", label: root.translate("Back") },
         { button: "X", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list") },
         { button: "home", label: root.translate("Menu") }
@@ -274,7 +281,7 @@ FocusScope {
                 const e = root.episodes[root.episodeIndex];
                 if (e) {
                     sounds.play(sounds.launch);
-                    root.playpexRequested(PlaypexClient.playpexLink(root.title, e.seasonNumber, e.episodeNumber));
+                    root.playEpisode(e);
                 }
             }
         }
@@ -581,7 +588,7 @@ FocusScope {
                             Behavior on opacity { NumberAnimation { duration: 200 } }
                             onClicked: {
                                 if (root.zone === 2 && index === root.episodeIndex) {
-                                    root.playpexRequested(PlaypexClient.playpexLink(root.title, modelData.seasonNumber, modelData.episodeNumber));
+                                    root.playEpisode(modelData);
                                 } else {
                                     root.zone = 2;
                                     root.episodeIndex = index;

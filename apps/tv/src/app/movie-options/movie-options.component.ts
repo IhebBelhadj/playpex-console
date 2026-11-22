@@ -21,6 +21,7 @@ import { ReleasesService } from '../releases.service';
 import { ImdbService } from '../imdb.service';
 import { Navigator, useScreen } from '../nav/public-api';
 import { tmdbImageBase } from '../ui/public-api';
+import { takeAutoplay } from '../console-mode';
 
 @Component({
   selector: 'app-movie-options',
@@ -270,8 +271,9 @@ export class MovieOptionsComponent implements AfterViewInit , OnDestroy {
           let minutes = Math.round((state.resume.durationS - state.resume.positionS) / 60);
           this.resumeLabel = `Resume (${Math.max(1, minutes)} min left)`;
         }
+        this.consoleAutoplay();
       },
-      error: () => {},
+      error: () => this.consoleAutoplay(),
     });
   }
 
@@ -319,6 +321,13 @@ export class MovieOptionsComponent implements AfterViewInit , OnDestroy {
     });
   }
 
+  // the console's Resume / Play (console-mode.ts): plays at once, as chosen there
+  private consoleAutoplay() {
+    let autoplay = takeAutoplay('movie', this.selectedMovie?.tmdbId);
+    if (autoplay == 'start' || (autoplay == 'resume' && !this.resume)) this.chooseSourceAndPlay(0);
+    else if (autoplay == 'resume') this.resumeNow();
+  }
+
   // Play: with a saved position, ask Resume / Play from the beginning first
   play(){
     let resume = this.resume;
@@ -328,11 +337,17 @@ export class MovieOptionsComponent implements AfterViewInit , OnDestroy {
     }
     this.playChoice.choose(displayTitle(this.selectedMovie) , resume).pipe(takeUntil(this.destroy$)).subscribe(choice => {
       if (choice == 'restart') this.chooseSourceAndPlay(0);
-      // same file / release as last time, so the saved position matches
-      else if (resume.fileId) this.chooseSourceAndPlay(resume.positionS, source => source.ref == 'f_' + resume.fileId);
-      else if (resume.infoHash) this.startPlayer({ hash : resume.infoHash , quality : '' } , resume.positionS);
-      else this.chooseSourceAndPlay(resume.positionS);
+      else this.resumeNow();
     })
+  }
+
+  // From the saved position: the same file / release as last time, so the position matches
+  private resumeNow() {
+    let resume = this.resume;
+    if (!resume) return this.chooseSourceAndPlay();
+    if (resume.fileId) this.chooseSourceAndPlay(resume.positionS, source => source.ref == 'f_' + resume!.fileId);
+    else if (resume.infoHash) this.startPlayer({ hash : resume.infoHash , quality : '' } , resume.positionS);
+    else this.chooseSourceAndPlay(resume.positionS);
   }
 
   // The movie as the server's play pipeline knows it
