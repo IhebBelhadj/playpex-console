@@ -150,7 +150,7 @@ FocusScope {
     readonly property var hints: root.zone === 0 ? [
         { button: "A", label: root.translate("Type") },
         { button: "B", label: root.translate("Back") },
-        { button: "X", label: root.query.length ? root.translate("Delete") : "" }
+        { button: "X", keyboard: "Backspace", label: root.query.length ? root.translate("Delete") : "" }
     ] : [
         { button: "A", label: root.translate("Details") },
         { button: "B", label: root.translate("Keys") }

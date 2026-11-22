@@ -320,7 +320,7 @@ FocusScope {
                 if (event.isAutoRepeat) { event.accepted = true; return; }
                 if (root.zone === 0) { sounds.play(sounds.row); root.zone = 1; }
                 else root.activate(root.row);
-            } else if (k === Qt.Key_Menu) {
+            } else if (InputMode.isX(k)) {
                 const r = root.row;
                 if (root.zone === 1 && r && r.kind === "plugin") {
                     sounds.play(sounds.select);

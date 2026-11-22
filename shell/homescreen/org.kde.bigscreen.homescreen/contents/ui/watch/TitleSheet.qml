@@ -137,10 +137,11 @@ FocusScope {
         return (n.resume ? root.translate("Resume") : root.translate("Play")) + at;
     }
 
-    // Resume / Play: Media Manager plays it at once (Playpex's player)
-    function playNext() {
+    // Resume / Play: Media Manager plays it at once (Playpex's player);
+    // fromStart: Start over (the More menu)
+    function playNext(fromStart) {
         const n = root.next;
-        const how = n && n.resume ? "resume" : "start";
+        const how = n && n.resume && !fromStart ? "resume" : "start";
         root.playpexRequested(root.isShow && n ? PlaypexClient.playpexLink(root.title, n.season, n.episode, how)
                                                : PlaypexClient.playpexLink(root.title, undefined, undefined, how));
     }
@@ -179,17 +180,28 @@ FocusScope {
     // ── the focus: the buttons (0), the seasons (1), the episodes (2) ──
     property int zone: 0
     property int buttonIndex: 0
+    // one main action and More (a context menu with the rest), not a row of
+    // buttons: Play / Resume, then My list, Start over, Open in Media Manager
     readonly property var buttons: [
-        { key: "play", label: root.primaryLabel },
-        { key: "list", label: root.inList ? root.translate("In my list") : root.translate("My list") },
-        { key: "playpex", label: root.translate("Open in Media Manager") }
+        { key: "play", label: root.primaryLabel, icon: "play" },
+        { key: "more", label: "", icon: "more" }
     ]
+    readonly property var moreItems: [
+        { key: "list", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list"),
+          icon: root.inList ? "check" : "plus" }
+    ].concat(root.next && root.next.resume ? [{ key: "start", label: root.translate("Start over"), icon: "restart" }] : [])
+     .concat([{ key: "playpex", label: root.translate("Open in Media Manager"), icon: String(ConsoleTheme.mediaManagerMark) }])
     readonly property int zones: root.isShow && root.seasons.length > 0 ? 3 : 1
 
     function press(key) {
         if (key === "play") {
             sounds.play(sounds.launch);
             root.playNext();
+        } else if (key === "start") {
+            sounds.play(sounds.launch);
+            root.playNext(true);
+        } else if (key === "more") {
+            moreMenu.open(actionRow.children[1] || actionRow, root.moreItems);
         } else if (key === "list") {
             sounds.play(sounds.select);
             const on = !root.inList;
@@ -203,8 +215,8 @@ FocusScope {
     }
 
     // what the controller's buttons do now (HomeScreen's HintBar)
-    readonly property var hints: [
-        { button: "A", label: root.zone === 0 ? (root.buttons[root.buttonIndex] || {}).label
+    readonly property var hints: moreMenu.shown ? moreMenu.hints : [
+        { button: "A", label: root.zone === 0 ? ((root.buttons[root.buttonIndex] || {}).label || root.translate("More"))
             : root.zone === 1 ? root.translate("Episodes") : root.translate("Play episode") },
         { button: "B", label: root.translate("Back") },
         { button: "X", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list") }
@@ -233,7 +245,7 @@ FocusScope {
             if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel) {
                 root.back();
                 event.accepted = true;
-            } else if (event.key === Qt.Key_Menu) {
+            } else if (InputMode.isX(event.key)) {
                 // X: in or out of My list, wherever the focus is
                 root.press("list");
                 event.accepted = true;
@@ -471,16 +483,18 @@ FocusScope {
             Item { width: 1; height: 14 * root.u }
 
             Row {
-                spacing: 16 * root.u
+                id: actionRow
+                spacing: 22 * root.u
                 Repeater {
                     model: root.buttons
-                    Profiles.PxButton {
+                    Ps.PsPill {
                         required property var modelData
                         required property int index
-                        label: modelData.label
+                        u: root.u
+                        text: modelData.label
+                        icon: modelData.icon
                         large: true
-                        variant: index === 0 ? "filled" : "outline"
-                        focused: root.activeFocus && root.zone === 0 && root.buttonIndex === index
+                        focused: main.activeFocus && root.zone === 0 && root.buttonIndex === index
                         onClicked: {
                             root.zone = 0;
                             root.buttonIndex = index;
@@ -598,5 +612,13 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // More: the actions that aren't the main one
+    Ps.PsContextMenu {
+        id: moreMenu
+        u: root.u
+        sounds: sounds
+        onChosen: (key) => root.press(key)
     }
 }

@@ -289,7 +289,7 @@ FocusScope {
             return;
         }
         // X (the Menu key): Search (films and shows on Watch)
-        if (event.key === Qt.Key_Menu && !library.open && !launchScreen.open) {
+        if (InputMode.isX(event.key) && !library.open && !launchScreen.open) {
             sounds.play(sounds.select);
             root.watching ? root.watchSearchRequested() : root.searchRequested();
             event.accepted = true;

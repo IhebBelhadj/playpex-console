@@ -363,14 +363,14 @@ FocusScope {
             }
             NumberAnimation { id: holdRelease; target: cardRow; property: "holdProgress"; to: 0; duration: 160 }
             Keys.onPressed: (event) => {
-                if (event.key !== Qt.Key_Menu) return;
+                if (!InputMode.isX(event.key)) return;
                 event.accepted = true;
                 if (event.isAutoRepeat || !root.currentCard || !root.currentCard.running) return;
                 holdRelease.stop();
                 holdAnim.restart();
             }
             Keys.onReleased: (event) => {
-                if (event.key !== Qt.Key_Menu || event.isAutoRepeat) return;
+                if (!InputMode.isX(event.key) || event.isAutoRepeat) return;
                 event.accepted = true;
                 if (holdAnim.running) {
                     holdAnim.stop();

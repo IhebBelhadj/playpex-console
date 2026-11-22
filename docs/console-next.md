@@ -1,0 +1,53 @@
+# Playpex Console: the next round
+
+Asked on 2026-11-22, in this order. Each step ticks when it is done and
+committed.
+
+## 1. Fixes
+
+- [x] **Title page buttons** (Watch → a film, show or episode): Resume, My list
+  and Open in Media Manager are Playpex TV's square outlined buttons. They
+  become the home's pills (as Games' Open / Close). One main action shows as a
+  button; the rest go in a context menu (a "More" pill opening a 10-foot
+  menu) instead of a cascade of buttons.
+- [x] **No Menu key on keyboards**: the keyboard hint for X is a key that
+  exists, and that key does what X does (the shell's X handlers).
+- [x] **Keyboard hints reset on Tab**: Tab (LB/RB on the controller) switched
+  the hints back to the controller. Keys both devices send (arrows, Enter,
+  Esc, Tab) keep the device in use; only a controller's own keys (Back,
+  Forward, Menu) or a new controller switch to it.
+
+## 2. Downloads: a 10-foot torrent client (an app of Apps)
+
+- Like Media Manager, an app in Apps ("Downloads"), opening a full screen.
+- Modelled on the dashboard's Downloads page (apps/dashboard/src/pages/
+  downloads.tsx): what downloads, speeds, filters, per-download details
+  (files, peers, trackers as the server gives them), pause / resume / remove,
+  adding a magnet. Controller first.
+
+## 3. A 10-foot file explorer
+
+- One component (ui/files/) for every place that needs a file or a folder:
+  pick a file (with filters), pick a folder, or just browse.
+- Places, a folder's contents, a path bar; controller first, hints.
+- Hooked to: Settings' download folder, adding a game (the .exe), the art of
+  a game (a picture). Also an app of Apps ("Files").
+
+## 4. Add a game by hand (Games)
+
+- An "Add a game" tile in Games (and the library).
+- Pick the game's .exe (or a Linux binary) with the file explorer.
+- The game's name detected (folder and file name, cleaned), matched on the
+  Steam store (no key needed: the store's search); the match gives the
+  Steam app id (for achievements later) and the art: poster, hero
+  (backdrop), logo, card. Wrong match: the person searches and picks the
+  right game; any picture can be replaced (the file explorer), the name
+  edited.
+- Options as in Steam: compatibility layer (native, GE-Proton / Proton
+  versions found on the machine, Wine), launch options (`%command%` style:
+  environment variables, arguments, wrappers like gamescope / prime-run).
+- Kept in ~/.local/share/playpex-console/games/<slug>/ (game.json and the
+  art); a .desktop entry (Categories=Game) so the home lists it; play-game
+  starts it (`play-game --custom <slug>`).
+- A helper does what QML can't (files, network, processes):
+  `playpex-games` (shell/games/), run through Plasma's executable engine.

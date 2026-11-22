@@ -1,14 +1,15 @@
 // What the person is using: the hint bars draw that device's buttons.
 //
 //   "controller"  A, B, X, LB RB (the input handler's buttons)
-//   "keyboard"    Enter, Esc, Menu, Tab
+//   "keyboard"    Enter, Esc, Space (X), Tab
 //   "mouse"       a click for A; the keyboard's keys for the rest
 //
 // The controller's buttons reach the shell as key presses (the input handler
 // sends them through the remote-desktop portal), so a key alone can't say
-// which it was. The rule: the mouse moving or pressing is the mouse; a key is
-// the controller while one is connected, else the keyboard; a key no
-// controller sends (letters, digits, Space…) is the keyboard.
+// which it was. The rule: the mouse moving or pressing is the mouse; a key only
+// a controller sends (X's Menu, Select's Back…) is the controller; a key no
+// controller sends (letters, Space, Backspace…) is the keyboard; the keys both
+// send (arrows, Enter, Esc, Tab) keep whichever was in use.
 //
 // main.qml sets `controllerConnected`. Each of the shell's windows reports:
 // its InputWatcher (ps/InputWatcher.qml) the pointer, its root every key
@@ -45,15 +46,31 @@ QtObject {
         lastPointerTime = Date.now();
         current = "mouse";
     }
-    // the keys a controller sends (the input handler's sdlcontroller.cpp)
-    readonly property var controllerKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Cancel, Qt.Key_Menu,
-        Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Back,
-        Qt.Key_Forward, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R]
+    // X: the controller's Menu key; a keyboard has none (or few do), its X is Space
+    function isX(k) {
+        return k === Qt.Key_Menu || k === Qt.Key_Space;
+    }
+
+    // the keys sent only by a controller (the input handler's sdlcontroller.cpp:
+    // X, Select / LT, RT, B's Cancel), and the ones both send (the d-pad, A,
+    // B's Escape, LB / RB): those keep the device in use. Anything else is a
+    // keyboard's.
+    readonly property var controllerOnlyKeys: [Qt.Key_Menu, Qt.Key_Back, Qt.Key_Forward, Qt.Key_Cancel]
+    readonly property var sharedKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab,
+        Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R]
+    // the keys device last used (what a shared key means after the mouse)
+    property string lastKeys: "controller"
     function key(k) {
-        current = controllerConnected && controllerKeys.indexOf(k) >= 0 ? "controller" : "keyboard";
+        let next;
+        if (controllerOnlyKeys.indexOf(k) >= 0) next = "controller";
+        else if (sharedKeys.indexOf(k) >= 0) next = current === "mouse" ? lastKeys : current;
+        else next = "keyboard";
+        if (next === "controller" && !controllerConnected) next = "keyboard";
+        lastKeys = next;
+        current = next;
     }
     onControllerConnectedChanged: {
-        if (!controllerConnected && current === "controller") current = "keyboard";
-        else if (controllerConnected && current === "keyboard") current = "controller";
+        if (!controllerConnected && current === "controller") current = lastKeys = "keyboard";
+        else if (controllerConnected) current = lastKeys = "controller";    // one just came: it's in hand
     }
 }

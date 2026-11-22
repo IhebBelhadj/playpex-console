@@ -82,6 +82,8 @@ Window {
         () => { ev.mouseMove(stage, 300, 300, -1, Qt.NoButton, Qt.NoModifier); ev.mouseMove(stage, 500, 420, -1, Qt.NoButton, Qt.NoModifier); console.warn("after mouse move:", InputMode.current); },
         () => { key(Qt.Key_Right); console.warn("after a key:", InputMode.current); },
         () => key(Qt.Key_Left),
+        () => { key(Qt.Key_Space); console.warn("after Space:", InputMode.current); key(Qt.Key_Tab); console.warn("after Tab:", InputMode.current); key(Qt.Key_Backtab); },
+        () => { ev.keyClick(Qt.Key_Back, Qt.NoModifier, -1); console.warn("after a controller-only key:", InputMode.current); },
         () => key(Qt.Key_Tab),
         () => shot("2-watch", go),
         () => key(Qt.Key_Up),

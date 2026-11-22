@@ -6,10 +6,11 @@
 //   A Enter · B Escape (Back) · X Menu key · LB / RB Shift+Tab / Tab ·
 //   Home (drawn as Playpex's mark): the Home overlay
 //
-//   hints: [{ button: "A" | "B" | "X" | "LB RB" | "home", label, hold? }]
+//   hints: [{ button: "A" | "B" | "X" | "LB RB" | "home", label, hold?, keyboard? }]
 //
 // The buttons are the device in use (theme/InputMode.qml): the controller's;
-// with a keyboard Enter, Esc, Menu and Tab as keycaps; with the mouse a click
+// with a keyboard Enter, Esc, Space and Tab as keycaps (a hint's `keyboard`
+// names another key); with the mouse a click
 // for A.
 //
 // A hint with `hold` is a long press: `holdProgress` (0–1) draws round its
@@ -62,7 +63,7 @@ Item {
                     readonly property bool keys: !InputMode.controller
                     readonly property bool click: InputMode.mouse && modelData.button === "A"
                     readonly property string label: !keys ? modelData.button
-                        : ({ "A": "Enter", "B": "Esc", "X": "Menu", "LB RB": "Tab" })[modelData.button] || modelData.button
+                        : modelData.keyboard || ({ "A": "Enter", "B": "Esc", "X": "Space", "LB RB": "Tab" })[modelData.button] || modelData.button
                     readonly property bool pill: !keys && modelData.button === "LB RB"
                     anchors.verticalCenter: parent.verticalCenter
                     width: click ? 40 * root.u
