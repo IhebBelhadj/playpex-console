@@ -57,6 +57,8 @@ FocusScope {
     signal titleRequested(var title)
     signal watchSearchRequested()
     readonly property bool watching: category === "watch"
+    // the hidden row never keeps the keys (nor Watch, hidden)
+    onWatchingChanged: if (row.activeFocus || watch.activeFocus) Qt.callLater(focusMain)
     // the main thing of the tab: the row of apps, or Watch's rows
     function focusMain() {
         if (watching) watch.forceActiveFocus();

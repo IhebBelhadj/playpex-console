@@ -157,10 +157,26 @@ ContainmentItem {
     // controller (only Home gets through, to open the overlay). The shell's own
     // screens lift that while they have the focus: the Home overlay, or the home
     // itself (no app window active), so the controller still finds its way here.
-    readonly property bool shellHasFocus: homeOverlayWindow.visible || !tasksModel.activeTask.valid
+    //
+    // This is the only place in the shell that asks for it (the home and the
+    // overlay used to as well: the input handler keeps one claim per D-Bus
+    // client, so one part letting go dropped the others' claim and the
+    // controller stopped moving the home). It asks only when that changes.
+    readonly property bool shellHasFocus: homeOverlayWindow.visible || homeScreen.hasFocus || !tasksModel.activeTask.valid
     onShellHasFocusChanged: applyControllerFocus()
-    function applyControllerFocus() {
-        if (root.shellHasFocus) {
+    property bool ignoringSuppression: false
+    function applyControllerFocus(again) {
+        const want = root.shellHasFocus;
+        if (want === root.ignoringSuppression && !again) {
+            return;
+        }
+        if (again && root.ignoringSuppression && want) {
+            // the input handler restarted: our claim went with it
+            ControllerHandler.ControllerHandlerStatus.beginIgnoreSuppression();
+            return;
+        }
+        root.ignoringSuppression = want;
+        if (want) {
             ControllerHandler.ControllerHandlerStatus.beginIgnoreSuppression();
         } else {
             ControllerHandler.ControllerHandlerStatus.endIgnoreSuppression();
@@ -169,7 +185,7 @@ ContainmentItem {
     Connections {
         target: ControllerHandler.ControllerHandlerStatus
         function onServiceAvailableChanged() {
-            root.applyControllerFocus();
+            root.applyControllerFocus(true);
         }
     }
 
@@ -192,6 +208,7 @@ ContainmentItem {
     }
 
     Component.onCompleted: {
+        root.ignoringSuppression = !root.shellHasFocus;     // so the first apply asks
         root.applyControllerFocus();
         for (var i in Plasmoid.applets) {
             root.addApplet(Plasmoid.applets[i], -1, -1)

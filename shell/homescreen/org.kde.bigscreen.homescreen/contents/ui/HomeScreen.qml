@@ -53,7 +53,6 @@ Item {
     readonly property string playpexId: "playpex-tv.desktop"
     function openPlaypex(link) {
         Qt.openUrlExternally(link);
-        root.claimController(false);
         const list = Plasmoid.applicationListModel;
         if (list.isApplicationRunning(root.playpexId)) {
             list.maximizeApplication(root.playpexId);
@@ -100,7 +99,6 @@ Item {
                     } else {
                         home.forceActiveFocus();
                     }
-                    controllerClaim.restart();
                 })
             }
         },
@@ -124,38 +122,10 @@ Item {
     }
 
     // ── the controller ──
-    // A game left running keeps the controller: Bigscreen then ignores it
-    // ("input suppression"), so back on the home the controller did nothing.
-    // While the home is on screen it ignores that suppression, as KDE's home
-    // overlay does; launching or switching to an app gives the controller back.
-    property bool holdingController: false
-
-    function claimController(claim) {
-        if (claim === root.holdingController) {
-            return;
-        }
-        root.holdingController = claim;
-        if (claim) {
-            ControllerHandler.ControllerHandlerStatus.beginIgnoreSuppression();
-        } else {
-            ControllerHandler.ControllerHandlerStatus.endIgnoreSuppression();
-        }
-    }
-
-    // a moment after the home gets the focus back: the overlay, closing, ends
-    // its own claim first
-    Timer {
-        id: controllerClaim
-        interval: 400
-        onTriggered: {
-            if (root.Window.activeFocusItem !== null) {
-                root.holdingController = false;     // claim again, even if the overlay ended it
-                root.claimController(true);
-            }
-        }
-    }
-
-    Component.onDestruction: root.claimController(false)
+    // Whether the home has the keys (its window is focused): main.qml gives
+    // the controller to the shell while it does (applyControllerFocus, the
+    // one place that talks to the input handler about it)
+    readonly property bool hasFocus: root.Window.activeFocusItem !== null
 
     // ── what runs ──
     TaskManager.TasksModel {
@@ -348,7 +318,6 @@ Item {
     }
 
     function launch(storageId) {
-        root.claimController(false);
         const list = Plasmoid.applicationListModel;
         if (list.isApplicationRunning(storageId)) {
             list.maximizeApplication(storageId);

@@ -28,8 +28,16 @@ FocusScope {
     signal appRequested(var app, rect rect)
     signal libraryRequested()
 
-    // what PsHome draws behind
-    readonly property url backdrop: current && current.backdrop ? current.backdrop : ""
+    // what PsHome draws behind: the focused title's, once the focus rests
+    // (moving along a row doesn't start a download per card)
+    property url backdrop: ""
+    readonly property url wantedBackdrop: current && current.backdrop ? current.backdrop : ""
+    onWantedBackdropChanged: backdropRest.restart()
+    Timer {
+        id: backdropRest
+        interval: 220
+        onTriggered: root.backdrop = root.wantedBackdrop
+    }
     readonly property color tint: current && current.tint ? current.tint : Qt.rgba(1, 1, 1, 0.2)
     // Back: to the first row's first card first
     readonly property bool canGoBack: railIndex > 0 || (rails.length > 0 && itemIndexOf(0) > 0)
@@ -104,12 +112,21 @@ FocusScope {
 
     readonly property var rails: {
         const out = [];
+        // behind Media Manager: what's next to watch (the rows' first title with a picture)
+        let featured = "";
+        for (const row of PlaypexClient.watchRows) {
+            const it = (row.items || []).find(x => x.backdropPath);
+            if (it) {
+                featured = PlaypexClient.tmdb(it.backdropPath, "backdrop", 1920);
+                break;
+            }
+        }
         // the apps for watching first (Media Manager), at hand
         const apps = root.apps.map(a => ({
             key: "app:" + a.id, kind: "app", wide: true, app: a,
             title: a.name, image: a.card || a.backdrop || "", iconSource: a.card || a.backdrop ? "" : a.icon,
-            backdrop: a.backdrop || "", tint: a.tint, subtitle: "", meta: a.running ? root.translate("Running") : "",
-            overview: a.comment || "", logo: a.logo || "", progress: -1
+            backdrop: a.id === "playpex-tv.desktop" ? featured : (a.backdrop || ""), tint: a.tint, subtitle: "",
+            meta: a.running ? root.translate("Running") : "", overview: a.comment || "", logo: a.logo || "", progress: -1
         }));
         if (apps.length > 0) {
             out.push({ id: "__apps__", title: root.translate("Apps for watching"), wide: true, items: apps });

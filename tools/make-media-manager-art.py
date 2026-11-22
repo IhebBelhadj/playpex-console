@@ -5,7 +5,8 @@ Playpex TV is "Media Manager" on Playpex Console: its tiles (poster.jpg,
 card.jpg) carry the Playpex mark alone (the home writes the name beside or on
 them), on Playpex's ink with a warm glow from the top left; logo.png (shown
 instead of the name above the row) is the mark and "Media Manager" in Jost
-800. backdrop.jpg (the mark in film stills, no name) is kept.
+800; backdrop.jpg the ink and its glow alone (in Watch, Media Manager shows
+what's next to watch behind it instead; this is for when there's nothing).
 
     tools/make-media-manager-art.py      (needs rsvg-convert and Pillow)
 """
@@ -65,4 +66,5 @@ if __name__ == "__main__":
     tile(512, 512, 210).save(OUT / "poster.jpg", quality=92)
     tile(960, 540, 190, dy=-40).save(OUT / "card.jpg", quality=92)
     logo().save(OUT / "logo.png")
+    ground(1920, 620).save(OUT / "backdrop.jpg", quality=90)
     print("wrote", ", ".join(sorted(p.name for p in OUT.iterdir())))

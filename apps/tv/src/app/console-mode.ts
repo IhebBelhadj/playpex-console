@@ -78,7 +78,18 @@ function open(injector:Injector, intent:{ screen:string, params?:Record<string, 
   if (!injector.get(ProfilesService).current.value) return;
   console.info('[console] opening', intent.screen, JSON.stringify(intent.params || {}));
   let navigator = injector.get(Navigator);
-  navigator.reset({ screen: 'core.home' }).then(() => navigator.open(intent));
+  // an episode opens over its show's page, so Back (and the page's show
+  // button, top left) goes to the series, then Home
+  let below = intent.screen == 'core.episode' && intent.params?.['id']
+    ? [{ screen: 'core.show', params: { id: intent.params['id'] } }] : [];
+  navigator.reset({ screen: 'core.home' })
+    .then(() => below.reduce((done, i) => done.then(() => navigator.open(i)), Promise.resolve(true)))
+    .then(() => navigator.open(intent))
+    .then(() => {
+      // Back lands on the episode's season, as the page's own show button does
+      let stack = navigator.stack, below = stack[stack.length - 2];
+      if (below?.screen.id == 'core.show' && intent.params?.['season'] != null) below.state['season'] = intent.params['season'];
+    });
 }
 
 // The console switched profile (or signed out): this app follows

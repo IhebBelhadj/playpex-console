@@ -275,7 +275,8 @@ QtObject {
         watchSoon.restart();
     }
 
-    // TMDB's pictures, at a size that covers `width` pixels
+    // TMDB's pictures, at a size that covers `width` pixels (never the
+    // original: a 4K original takes seconds to arrive and decode on the TV)
     function tmdb(path, kind, width) {
         if (!path) {
             return "";
@@ -286,8 +287,8 @@ QtObject {
         const sizes = kind === "backdrop" ? [300, 780, 1280]
             : kind === "still" ? [185, 300]
             : [154, 185, 342, 500, 780];
-        const w = sizes.find(s => s >= width);
-        return "https://image.tmdb.org/t/p/" + (w ? "w" + w : "original") + path;
+        const w = sizes.find(s => s >= width) || sizes[sizes.length - 1];
+        return "https://image.tmdb.org/t/p/w" + w + path;
     }
 
     function title(mediaType, tmdbId) {

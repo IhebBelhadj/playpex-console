@@ -37,11 +37,7 @@ ColumnLayout {
     onVisibleChanged: {
         if (visible) {
             homeButton.forceActiveFocus();
-
-            // Don't have controller input suppressed while the home overlay is open, so user can interact
-            ControllerHandler.ControllerHandlerStatus.beginIgnoreSuppression();
-        } else {
-            ControllerHandler.ControllerHandlerStatus.endIgnoreSuppression();
+            // the controller while the overlay is open: main.qml (shellHasFocus)
         }
     }
 
