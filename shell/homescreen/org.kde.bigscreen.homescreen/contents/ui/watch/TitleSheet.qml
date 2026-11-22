@@ -344,9 +344,9 @@ FocusScope {
             spacing: 28 * root.u
             Image {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 96 * root.u
+                width: 104 * root.u
                 height: width
-                source: ConsoleTheme.mark
+                source: ConsoleTheme.mediaManagerMark
                 sourceSize.width: Math.ceil(width * 2)
                 fillMode: Image.PreserveAspectFit
                 SequentialAnimation on opacity {

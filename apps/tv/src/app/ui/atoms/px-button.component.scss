@@ -9,8 +9,10 @@
   align-items: center;
   justify-content: center;
   gap: dp(12);
-  padding: dp(12) dp(30);
+  padding: dp(12) dp(34);
   border: dp(1) solid var(--px-color-outline);
+  // a pill, as the console's buttons (the variants below set their own)
+  border-radius: var(--px-radius-pill);
   background: transparent;
   color: var(--px-color-text-muted);
   font-family: var(--px-font-book);
@@ -28,6 +30,7 @@
     background: var(--px-color-focus);
     border-color: var(--px-color-focus);
     color: var(--px-color-on-focus);
+    transform: scale(1.04);
   }
 }
 
@@ -54,12 +57,12 @@
 }
 
 .large {
-  padding: dp(12) dp(34);
+  padding: dp(12) dp(40);
   font-size: var(--px-text-lead);
 }
 
 .round {
-  border-radius: var(--px-radius-m);
+  border-radius: var(--px-radius-pill);
 }
 
 .disabled {

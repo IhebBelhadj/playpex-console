@@ -24,8 +24,10 @@
   place-items: center;
   width: dp(102);
   height: dp(60);
-  border-radius: dp(5);
+  // a pill, as the console's buttons
+  border-radius: var(--px-radius-pill);
   background: var(--px-surface-tile);
+  transition: transform var(--px-dur-fast), background var(--px-dur-fast);
 
   img {
     width: dp(26);
@@ -43,10 +45,12 @@
 // How far in: amber, like everywhere progress shows
 .progress {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: dp(22);
+  right: dp(22);
+  bottom: dp(9);
   height: dp(3);
+  border-radius: dp(2);
+  overflow: hidden;
   background: var(--px-color-progress-track);
 
   span {
@@ -70,6 +74,7 @@
 
   .tile {
     background: var(--px-color-focus);
+    transform: scale(1.04);
 
     img { filter: none; }
   }

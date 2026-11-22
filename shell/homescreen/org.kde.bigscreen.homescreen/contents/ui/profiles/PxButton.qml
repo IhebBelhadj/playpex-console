@@ -1,4 +1,4 @@
-// Playpex's button (apps/tv/src/app/ui/atoms/px-button): square, a thin
+// Playpex's button (apps/tv/src/app/ui/atoms/px-button): a pill, a thin
 // outline, muted text; focused: white with ink text. variant "filled" is
 // the soft-white primary, "primary" a white outline. caps: spaced capitals.
 
@@ -19,9 +19,12 @@ Rectangle {
 
     signal clicked()
 
-    implicitWidth: text.implicitWidth + (large ? PlaypexTheme.dp(68) : PlaypexTheme.dp(60))
+    implicitWidth: text.implicitWidth + (large ? PlaypexTheme.dp(80) : PlaypexTheme.dp(68))
     implicitHeight: text.implicitHeight + PlaypexTheme.dp(24)
     opacity: available ? 1 : 0.4
+    radius: height / 2
+    scale: focused ? 1.04 : 1
+    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     color: focused ? PlaypexTheme.colorFocus
         : variant === "filled" ? PlaypexTheme.surfaceFillSoft : "transparent"
