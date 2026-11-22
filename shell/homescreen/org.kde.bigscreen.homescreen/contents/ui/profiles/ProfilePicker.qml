@@ -368,49 +368,6 @@ FocusScope {
             PxButton { label: "Try again"; large: true; variant: "filled"; focused: main.activeFocus && actionsRow.index === 0; onClicked: { actionsRow.index = 0; actionsRow.activate(); } }
             PxButton { label: "Go on without a profile"; large: true; focused: main.activeFocus && actionsRow.index === 1; onClicked: { actionsRow.index = 1; actionsRow.activate(); } }
         }
-
-        // what the controller's buttons do here, bottom right
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 120 * root.u
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 72 * root.u
-            spacing: 40 * root.u
-            visible: root.state_ === "profiles" || root.state_ === "empty"
-            Hint { key: "A"; label: root.index === root.profiles.length ? "Add" : "Choose" }
-            Hint { key: "B"; label: "Back"; visible: !!PlaypexClient.profile }
-        }
-    }
-
-    component Hint: Row {
-        property string key: ""
-        property string label: ""
-        spacing: 14 * root.u
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 38 * root.u
-            height: width
-            radius: width / 2
-            color: "transparent"
-            border.width: Math.max(1, 2 * root.u)
-            border.color: Qt.rgba(1, 1, 1, 0.6)
-            Text {
-                anchors.centerIn: parent
-                text: parent.parent.key
-                color: PlaypexTheme.white
-                font.family: PlaypexTheme.fontBold
-                font.weight: PlaypexTheme.fontBoldWeight
-                font.pixelSize: Math.round(19 * root.u)
-            }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: parent.label
-            color: PlaypexTheme.colorTextSecondary
-            font.family: PlaypexTheme.fontBook
-            font.weight: PlaypexTheme.fontBookWeight
-            font.pixelSize: Math.round(24 * root.u)
-        }
     }
 
     // a profile: its picture in a circle (large and ringed when focused), its

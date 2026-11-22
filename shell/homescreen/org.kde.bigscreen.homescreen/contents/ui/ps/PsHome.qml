@@ -150,6 +150,28 @@ FocusScope {
     readonly property var current: tiles[Math.min(currentIndex, tiles.length - 1)]
     readonly property bool isLibraryTile: current && current.id === libraryId
 
+    // what the controller's buttons do now (HomeScreen's HintBar)
+    readonly property var hints: {
+        if (launchScreen.open) return [];
+        let a = "";
+        if (library.open) a = translate("Open");
+        else if (tabs.activeFocus) a = "";
+        else if (utilities.activeFocus) a = utilities.items[utilities.index] ? utilities.items[utilities.index].name : "";
+        else if (watching) {
+            const c = watch.current;
+            a = !c ? "" : c.kind === "title" ? translate("Details")
+                : c.app && c.app.running ? translate("Switch to") : translate("Open");
+        } else if (actions.activeFocus) a = closeButton.activeFocus ? translate("Close") : openButton.text;
+        else a = isLibraryTile ? translate("Open") : current && current.running ? translate("Switch to") : translate("Open");
+        const h = [];
+        if (a) h.push({ button: "A", label: a });
+        if (canGoBack) h.push({ button: "B", label: translate("Back") });
+        if (!library.open) h.push({ button: "X", label: translate("Search") });
+        if (!library.open) h.push({ button: "LB RB", label: translate("Games, Watch, Apps") });
+        h.push({ button: "home", label: translate("Menu") });
+        return h;
+    }
+
     // Back steps back inside the home before Bigscreen's own Back (its overlay)
     readonly property bool libraryOpen: library.open
     readonly property bool launchOpen: launchScreen.open
@@ -265,6 +287,13 @@ FocusScope {
     Keys.onPressed: (event) => {
         if (root.handleBackKeys && (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel)) {
             event.accepted = root.back();
+            return;
+        }
+        // X (the Menu key): Search (films and shows on Watch)
+        if (event.key === Qt.Key_Menu && !library.open && !launchScreen.open) {
+            sounds.play(sounds.select);
+            root.watching ? root.watchSearchRequested() : root.searchRequested();
+            event.accepted = true;
             return;
         }
         // the shoulder buttons (RB = Tab, LB = Shift+Tab): the next / previous category

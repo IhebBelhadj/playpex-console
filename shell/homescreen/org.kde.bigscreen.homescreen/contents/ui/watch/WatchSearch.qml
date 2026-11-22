@@ -146,6 +146,18 @@ FocusScope {
         root.resultIndex = n;
     }
 
+    // what the controller's buttons do now (HomeScreen's HintBar)
+    readonly property var hints: root.zone === 0 ? [
+        { button: "A", label: root.translate("Type") },
+        { button: "B", label: root.translate("Back") },
+        { button: "X", label: root.query.length ? root.translate("Delete") : "" },
+        { button: "home", label: root.translate("Menu") }
+    ] : [
+        { button: "A", label: root.translate("Details") },
+        { button: "B", label: root.translate("Keys") },
+        { button: "home", label: root.translate("Menu") }
+    ]
+
     property double lastBack: 0
     function back() {
         const now = Date.now();
@@ -186,7 +198,7 @@ FocusScope {
                         root.titleRequested(t);
                     }
                 }
-            } else if (event.key === Qt.Key_Backspace) {
+            } else if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Menu) {
                 root.type("del");
             } else if (event.text.length === 1 && /[\p{L}\p{N} '\-&.:]/u.test(event.text)) {
                 if (root.query.length < 60) root.query += event.text;

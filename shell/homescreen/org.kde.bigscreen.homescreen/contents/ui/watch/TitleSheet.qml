@@ -195,6 +195,15 @@ FocusScope {
         }
     }
 
+    // what the controller's buttons do now (HomeScreen's HintBar)
+    readonly property var hints: [
+        { button: "A", label: root.zone === 0 ? (root.buttons[root.buttonIndex] || {}).label
+            : root.zone === 1 ? root.translate("Episodes") : root.translate("Open episode") },
+        { button: "B", label: root.translate("Back") },
+        { button: "X", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list") },
+        { button: "home", label: root.translate("Menu") }
+    ]
+
     property double lastBack: 0
     function back() {
         const now = Date.now();
@@ -217,6 +226,10 @@ FocusScope {
         Keys.onPressed: (event) => {
             if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel) {
                 root.back();
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Menu) {
+                // X: in or out of My list, wherever the focus is
+                root.press("list");
                 event.accepted = true;
             }
         }

@@ -97,4 +97,10 @@ Window {
     property int step: 0
     function go() { t.restart(); }
     Timer { id: t; interval: 1500; running: true; onTriggered: { const f = w.steps[w.step++]; f(); if (!String(f).includes("shot(")) t.restart(); } }
+
+    Ps.HintBar {
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        z: 50
+        hints: sheet.active ? sheet.hints : search.active ? search.hints : home.hints
+    }
 }

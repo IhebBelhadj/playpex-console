@@ -25,6 +25,7 @@ import org.kde.taskmanager as TaskManager
 import "ps" as Ps
 import "profiles" as Profiles
 import "downloads" as Downloads
+import "boot" as Boot
 import "watch" as Watch
 import "playpex"
 import "../art/index.js" as Art
@@ -34,7 +35,7 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active
+    readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active
     readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active
 
     // "Choose a profile": at start, and from the Home overlay
@@ -88,7 +89,9 @@ Item {
                 script: Qt.callLater(() => {
                     home.closeLaunch();     // back from the app: its launch screen goes
                     PlaypexClient.watchSoon.restart();     // back from Playpex: where you are now
-                    if (picker.active) {
+                    if (boot.running) {
+                        boot.forceActiveFocus();
+                    } else if (picker.active) {
                         picker.forceActiveFocus();
                     } else if (titleSheet.active) {
                         titleSheet.forceActiveFocus();
@@ -231,9 +234,10 @@ Item {
         onTriggered: root.rebuildLists()
     }
 
+    // the boot sequence first (ksplash is gone by now), then "Choose a profile"
     Component.onCompleted: {
         rebuild.start();
-        picker.open();
+        boot.start();
     }
 
     // Games, Watch or Apps. Watch's one app is Media Manager (Playpex TV,
@@ -425,5 +429,28 @@ Item {
         // Back is the picker's own while it shows, by its keys (the shell's
         // and the home's Back handlers stand aside: canGoBack above): it goes
         // back to the home only when a profile is already signed in
+    }
+
+    // ── the boot sequence, over everything, once at the session's start ──
+    Boot.BootSequence {
+        id: boot
+        z: 100
+        soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        onFinished: picker.open()
+    }
+
+    // ── what the controller's buttons do, bottom right, on every screen of
+    // the home (not over "Choose a profile" nor the boot sequence) ──
+    Ps.HintBar {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        z: 50
+        u: root.height / 1080
+        visible: !boot.running && !picker.active
+        hints: titleSheet.active ? titleSheet.hints
+            : watchSearch.active ? watchSearch.hints
+            : downloads.active ? downloads.hints
+            : home.hints
     }
 }
