@@ -701,18 +701,28 @@ FocusScope {
     }
 
     // ── depth of field: on the top bar (the tabs, Search, Settings…) the
-    // shelf, its details and Watch step back, dimmed and a touch smaller,
-    // so what you are choosing stands in front ──
+    // shelf, its details and Watch step back, out of focus: blurred, a little
+    // dimmed and a touch smaller, so what you are choosing stands in front.
+    // The blur's layer is only on while there is blur ──
     Item {
         id: depth
         readonly property bool back: tabs.activeFocus || utilities.activeFocus
+        property real blurLevel: back ? 0.5 : 0
         width: root.width
         height: root.height
-        opacity: back ? 0.32 : 1
+        opacity: back ? 0.62 : 1
         scale: back ? 0.985 : 1
         transformOrigin: Item.Bottom
         Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        Behavior on blurLevel { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        layer.enabled: blurLevel > 0.01
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blur: depth.blurLevel
+            blurMax: 40
+            autoPaddingEnabled: false
+        }
 
         // ── the row ──
         FocusScope {

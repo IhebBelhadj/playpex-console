@@ -1,16 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Generator: Adobe Illustrator 25.0.0, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
-<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
-	 viewBox="0 0 32 32" style="enable-background:new 0 0 32 32;" xml:space="preserve">
-<style type="text/css">
-	.st0{fill:#2D2D2D;}
-	.st1{fill:url(#SVGID_1_);}
-</style>
-<circle class="st0" cx="16" cy="16" r="15"/>
-<linearGradient id="SVGID_1_" gradientUnits="userSpaceOnUse" x1="7" y1="16" x2="26.792" y2="16">
-	<stop  offset="0" style="stop-color:#E3CC97"/>
-	<stop  offset="0.7241" style="stop-color:#F6E084"/>
-	<stop  offset="0.9412" style="stop-color:#D1B372"/>
-</linearGradient>
-<polygon class="st1" points="9.24,11.1 21.58,17.23 14.34,24.17 26.79,16.99 7,7.21 7,11.5 7,24.79 "/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e3cc97"/><stop offset="0.72" stop-color="#f6e084"/><stop offset="0.94" stop-color="#d1b372"/></linearGradient></defs><circle cx="16" cy="16" r="15" fill="#2D2D2D"/><g transform="translate(6.5 7.3) scale(0.3)"><rect x="4" y="25" width="56" height="29" rx="5" fill="url(#g)"/><rect x="4" y="19" width="56" height="9" rx="2.5" fill="url(#g)"/><path d="M14 19h7l-6 9H8zM29 19h7l-6 9h-7zM44 19h7l-6 9h-7z" fill="#1a1a1a"/><g transform="rotate(-16 6 17)"><rect x="4" y="7" width="56" height="9" rx="2.5" fill="url(#g)"/><path d="M14 7h7l-6 9H8zM29 7h7l-6 9h-7zM44 7h7l-6 9h-7z" fill="#1a1a1a"/></g><rect x="4" y="27" width="56" height="2.2" fill="#1a1a1a" opacity="0.35"/></g></svg>

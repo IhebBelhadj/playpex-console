@@ -5,7 +5,8 @@ Playpex TV is "Media Manager" on Playpex Console: its tiles (poster.jpg,
 card.jpg) carry the Playpex mark alone (the home writes the name beside or on
 them), on Playpex's ink with a warm glow from the top left; logo.png (shown
 instead of the name above the row) is the mark and "Media Manager" in Jost
-800; backdrop.jpg the ink and its glow alone (in Watch, Media Manager shows
+800. The mark is Media Manager's own (brand/media-manager.svg, a gold
+clapperboard), not Playpex's; backdrop.jpg the ink and its glow alone (in Watch, Media Manager shows
 what's next to watch behind it instead; this is for when there's nothing).
 
     tools/make-media-manager-art.py      (needs rsvg-convert and Pillow)
@@ -19,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 CONTENTS = ROOT / "shell/homescreen/org.kde.bigscreen.homescreen/contents"
 OUT = CONTENTS / "art/playpex-tv"
-MARK = CONTENTS / "brand/mark.svg"
+MARK = CONTENTS / "brand/media-manager.svg"
 JOST = CONTENTS / "fonts/Jost.woff2"
 INK = (13, 13, 13)
 GLOW = (58, 44, 24)
@@ -42,7 +43,7 @@ def ground(w, h):
 def tile(w, h, mark_h, dy=0):
     im = ground(w, h)
     m = mark(mark_h)
-    im.paste(m, ((w - m.width) // 2 + mark_h // 14, (h - m.height) // 2 + dy), m)
+    im.paste(m, ((w - m.width) // 2, (h - m.height) // 2 + dy), m)
     return im
 
 
