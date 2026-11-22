@@ -25,6 +25,8 @@ import { Marker, PlaySourcesService } from '../play-sources.service';
 import { MediaTrack, MediaTracks, MediaTracksService } from '../media-tracks.service';
 import { environment } from '../../environments/environment';
 import { HlsPlayer, loadHls } from './hls';
+import { MpvVideo } from './mpv';
+import { hostPlayer } from '../host-player';
 import { EmbedVideo, embedErrorText } from './embed';
 import { CastReceiver } from '../cast/cast-receiver.service';
 import { CastScreen, CastSender } from '../cast/cast-sender.service';
@@ -136,6 +138,8 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   private embed:EmbedVideo | null = null;
   live = false;               // no end: a live playlist or a continuous stream
   private hls:HlsPlayer | null = null;
+  // in playpex-player (Playpex Console, host-player.ts): libmpv plays, this stands in for <video>
+  private mpv:MpvVideo | null = null;
   // a stream's qualities (its playlist's variants: Settings › Video › Quality), highest first, one per height;
   // none for a stream with one quality
   qualities:{ key:string, label:string, level:number }[] = [];
@@ -333,6 +337,8 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   }
 
   ngOnInit(): void {
+    // playpex-player: see-through while it plays (mpv's picture is under the page)
+    if (hostPlayer.bridge) document.documentElement.classList.add('mpv-playing');
     this.playback = this.screen.payload;
     if (!this.playback) {
       this.navigator.back();
@@ -512,6 +518,7 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   }
 
   ngOnDestroy(): void {
+    document.documentElement.classList.remove('mpv-playing');
     // A throw here would stop the router halfway: the URL already the next
     // screen's, this player still shown. Each step on its own
     let safely = (fn:() => void) => { try { fn(); } catch (e) { console.error('Player teardown', e); } };
@@ -736,6 +743,8 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   // Codecs first: unplayable audio switches to the transcoded stream. If the
   // probe fails (no ffprobe), play the file directly as before.
   probeFile():Promise<void> {
+    // mpv decodes every codec: no transcoding to decide
+    if (hostPlayer.bridge) return Promise.resolve();
     let url = this.server.media(this.mediaPath('probe'));
     return fetch(url).then(r => r.ok ? r.json() : null).then(info => {
       this.probedDuration = info?.duration || 0;
@@ -997,6 +1006,8 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   leavePlayer() {
     if (this.destroyed || !this.screen.active) return;
     this.navigator.back();
+    // playpex-player: its window goes once this page has let go (progress saved, the lease released)
+    if (hostPlayer.bridge) setTimeout(() => hostPlayer.bridge?.close(), 400);
   }
 
   // Lets go of the torrent: the server pauses it 30 s after the last device
@@ -1127,12 +1138,22 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
       this.embed = new EmbedVideo(frame, code => this.zone.run(() => this.cantPlay(embedErrorText(code))));
       this.moviePlayer = this.embed as unknown as HTMLVideoElement;
     }
+    else if (hostPlayer.bridge) {
+      // mpv plays the file, a stream's playlist, anything: nothing transcoded
+      this.mpv = new MpvVideo(hostPlayer.bridge);
+      this.moviePlayer = this.mpv as unknown as HTMLVideoElement;
+      this.transcoding = false;
+    }
     else this.moviePlayer = this.host.nativeElement.querySelector('.moviePlayer');
     let player = this.moviePlayer;
     let on = (name:string, fn:() => void) => player.addEventListener(name, fn, { signal: this.videoListeners.signal });
 
     this.applyVolume();
     if (this.format == 'embed') this.moviePlayer.play()?.catch(() => {});
+    else if (this.format == 'hls' && this.mpv) {
+      this.moviePlayer.src = this.server.media(`${this.link}/index.m3u8`);
+      this.startPlay();
+    }
     else if (this.format == 'hls') this.attachHls();
     else {
       this.moviePlayer.src = this.playback.devSrc && !environment.production ? this.link
@@ -1613,6 +1634,18 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   // How `track` will play: natively, or through /transcode (no stream restarted here)
   private useAudio(track:MediaTrack) {
     this.audioTrack = track;
+    if (hostPlayer.bridge) {
+      // mpv plays them all: the file's own streams in place, a file beside it added
+      this.transcoding = false;
+      this.offset = 0;
+      if (track.source == 'file' && track.ref) {
+        this.nativeAudio = -1;
+        this.mpv?.audioFile(this.server.media(track.ref));
+      } else {
+        this.nativeAudio = this.tracks.audio.filter(t => t.source == 'embedded').indexOf(track);
+      }
+      return;
+    }
     let direct = this.tracks.audio.filter(t => t.source == 'embedded' && t.play == 'direct');
     if (track.play == 'direct') {
       this.transcoding = false;
@@ -1628,6 +1661,10 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   }
 
   private applyNativeAudio() {
+    if (this.mpv) {
+      if (this.nativeAudio >= 0) this.mpv.audioStream(this.nativeAudio);
+      return;
+    }
     let list = (this.moviePlayer as any)?.audioTracks;
     if (this.transcoding || this.nativeAudio < 0 || !list || list.length <= this.nativeAudio) return;
     for (let i = 0; i < list.length; i++) list[i].enabled = i == this.nativeAudio;
@@ -2057,6 +2094,11 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
 
   // One <track> at a time, its cues shifted like the others
   private addTrack(src:string, language:string, label:string) {
+    if (this.mpv) {
+      this.mpv.showSubtitle(src);
+      this.mpv.subtitleDelay(this.subtitleDelay);
+      return;
+    }
     this.moviePlayer.querySelectorAll('track').forEach(track => track.remove());
     let track = document.createElement('track');
     track.kind = 'subtitles';
@@ -2077,6 +2119,7 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
     this.subtitleTrack = null;
     this.chosenSubtitle = 'off';
     if (this.hls) this.hls.subtitleTrack = -1;
+    this.mpv?.showSubtitle(null);
     this.moviePlayer?.querySelectorAll('track').forEach(track => track.remove());
   }
 
@@ -2089,6 +2132,8 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   private applySubtitleSize() {
     let size = SUBTITLE_SIZES.find(s => s.key == this.subtitleSize) || SUBTITLE_SIZES[1];
     this.host.nativeElement.style.setProperty('--px-subtitle-size', `var(${size.token})`);
+    // mpv draws them: its scale, from Medium = 1
+    this.mpv?.subtitleScale([0.8, 1, 1.25, 1.5][SUBTITLE_SIZES.indexOf(size)] || 1);
   }
 
   setSubtitleDelay(seconds:number) {
@@ -2100,6 +2145,10 @@ export class PlayerPageComponent implements OnInit ,OnDestroy{
   // offset + the user's delay: only the difference with what was already
   // applied moves them
   applyCueShift(){
+    if (this.mpv) {
+      this.mpv.subtitleDelay(this.subtitleDelay);
+      return;
+    }
     let cues = this.moviePlayer?.textTracks[0]?.cues;
     let target = (this.transcoding ? this.offset : 0) - this.subtitleDelay;
     let delta = target - this.appliedCueShift;

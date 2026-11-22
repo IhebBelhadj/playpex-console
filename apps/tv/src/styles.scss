@@ -146,3 +146,30 @@ img {
 }
 
 // Row chevrons: the [rowArrows] component (src/app/row-arrows)
+
+// Playpex Console's player (playpex-player, host-player.ts): libmpv draws the
+// picture under this page, so while the player shows, the page is see-through;
+// between players (closing, the next episode) nothing of the app shows
+html.mpv-host,
+html.mpv-host body,
+html.mpv-host.mpv-playing app-root,
+html.mpv-host.mpv-playing .masterContainer {
+  background: transparent !important;
+}
+html.mpv-host.mpv-playing app-player-page .player,
+html.mpv-host.mpv-playing px-shell,
+html.mpv-host.mpv-playing px-shell .masterContainer {
+  background: transparent !important;
+}
+// the shell's backdrop images and their scrim go: the picture is mpv's
+html.mpv-host.mpv-playing .background_img,
+html.mpv-host.mpv-playing px-shell .background,
+html.mpv-host.mpv-playing px-shell .overlay {
+  display: none !important;
+}
+html.mpv-host .moviePlayer {
+  display: none;
+}
+html.mpv-host:not(.mpv-playing) app-root {
+  visibility: hidden;
+}

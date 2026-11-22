@@ -8,6 +8,9 @@
   <meta name="viewport" content="width=1440">
   <link rel="icon" type="image/x-icon" href="assets/icons/app_icon.svg">
   <base href="./">
+  <!-- Playpex Console's player (playpex-player, ?host=mpv): see-through from
+       the first paint, mpv's picture is under the page (host-player.ts) -->
+  <script>if (/[?&]host=mpv(&|$)/.test(location.search)) document.documentElement.classList.add('mpv-host');</script>
 </head>
 <body>
   <app-root></app-root>

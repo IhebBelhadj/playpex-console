@@ -20,20 +20,47 @@ Window {
     MpvItem {
         id: mpv
         anchors.fill: parent
-        onReady: if (startMedia) open(startMedia, startAt)
+        onReady: if (startMedia && !requestJson) open(startMedia, startAt)
     }
 
-    // what the web UI sees (QWebChannel id "player")
+    // what the web UI sees (QWebChannel id "player"; MpvVideo in
+    // apps/tv/src/app/player-page/mpv.ts)
     QtObject {
         id: bridge
         WebChannel.id: "player"
         property real position: mpv.position
         property real duration: mpv.duration
         property bool paused: mpv.paused
+        property bool buffering: mpv.buffering
+        property bool ended: mpv.ended
+        property real cacheAhead: mpv.cacheAhead
+        property int videoWidth: mpv.videoWidth
+        property int videoHeight: mpv.videoHeight
+        property int droppedFrames: mpv.droppedFrames
         property string hwdec: mpv.hwdec
+        property string request: requestJson
+        property string profileId: startProfileId
+        // loaded, ended, error, restart (a seek done)
+        signal event(string name, string detail)
+        function load(url, start) { mpv.open(url, start); }
+        function play() { mpv.setPaused(false); }
+        function pause() { mpv.setPaused(true); }
         function togglePause() { mpv.togglePause(); }
         function seek(seconds) { mpv.seekTo(seconds); }
+        function setSpeed(rate) { mpv.setSpeed(rate); }
+        function setVolume(volume, muted) { mpv.setVolume(volume, muted); }
+        function setSubtitle(url) { mpv.setSubtitle(url); }
+        function setSubtitleDelay(seconds) { mpv.setSubtitleDelay(seconds); }
+        function setSubtitleScale(scale) { mpv.setSubtitleScale(scale); }
+        function selectAudio(id) { mpv.selectAudio(id); }
+        function addAudio(url) { mpv.addAudio(url); }
         function close() { Qt.quit(); }
+    }
+    Connections {
+        target: mpv
+        function onFileLoaded() { bridge.event("loaded", ""); }
+        function onFileEnded(reason) { bridge.event(reason === "error" ? "error" : reason === "eof" ? "ended" : "stopped", reason); }
+        function onRestarted() { bridge.event("restart", ""); }
     }
     WebChannel { id: channel; registeredObjects: [bridge] }
 
@@ -42,9 +69,20 @@ Window {
         anchors.fill: parent
         visible: uiUrl !== ""
         backgroundColor: "transparent"
-        url: uiUrl
         webChannel: channel
         focus: true
+        // QWebChannel's client, in the page before its own scripts
+        Component.onCompleted: {
+            const script = WebEngine.script();
+            script.name = "qwebchannel";
+            script.sourceUrl = "qrc:///qtwebchannel/qwebchannel.js";
+            script.injectionPoint = WebEngineScript.DocumentCreation;
+            script.worldId = WebEngineScript.MainWorld;
+            ui.userScripts.insert(script);
+            if (uiUrl) ui.url = uiUrl;
+            ui.forceActiveFocus();
+        }
+        onJavaScriptConsoleMessage: (level, message, line, source) => console.log("[ui] " + message)
     }
 
     // the spike: mpv's counters and this process's CPU after N seconds
@@ -54,10 +92,9 @@ Window {
         onTriggered: {
             console.log("SPIKE " + JSON.stringify(mpv.stats()));
             if (shotFile) {
-                win.contentItem.grabToImage(r => { r.saveToFile(shotFile); Qt.quit(); });
-            } else {
-                Qt.quit();
+                mpv.saveWindow(shotFile);
             }
+            Qt.quit();
         }
     }
 }
