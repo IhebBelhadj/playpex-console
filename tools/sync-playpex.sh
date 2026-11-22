@@ -1,14 +1,14 @@
 #!/bin/sh
-# Brings Playpex's look into the console from a Playpex checkout (default:
-# ../Playpex): the theme generated from its design tokens, its avatars and
-# its mark. Run it after Playpex's tokens or assets change, then commit.
+# Brings Playpex TV's look (apps/tv, in this repo) into the shell's home: the
+# theme generated from its design tokens, its avatars, icons and mark. Run it
+# after apps/tv's tokens or assets change, then commit.
 #
-#   tools/sync-playpex.sh [path to Playpex]
+#   tools/sync-playpex.sh
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-PLAYPEX="${1:-$(dirname "$ROOT")/Playpex}"
-PKG="$ROOT/homescreen/org.kde.bigscreen.homescreen/contents"
+PLAYPEX="$ROOT"
+PKG="$ROOT/shell/homescreen/org.kde.bigscreen.homescreen/contents"
 TV="$PLAYPEX/apps/tv/src"
 
 python3 "$HERE/gen-theme.py" "$TV/styles/_tokens.scss"
