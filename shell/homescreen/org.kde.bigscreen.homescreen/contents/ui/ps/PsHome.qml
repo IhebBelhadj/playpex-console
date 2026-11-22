@@ -325,20 +325,6 @@ FocusScope {
 
     }
 
-    // ── Playpex's mark, in the margin before the words ──
-    Image {
-        id: mark
-        width: 46 * root.u
-        height: width
-        x: root.leftMargin - width - 26 * root.u
-        y: tabs.y + tabs.height - 18 * root.u - height * 0.92
-        source: ConsoleTheme.mark
-        sourceSize.width: Math.ceil(width * 2)
-        fillMode: Image.PreserveAspectFit
-        opacity: library.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-    }
-
     // ── the categories: a scale of words, top left ──
     FocusScope {
         id: tabs
@@ -419,7 +405,7 @@ FocusScope {
         }
     }
 
-    // ── top right: Search, Settings, the time ──
+    // ── top right: Search, Settings, the profile, the time, Playpex's mark ──
     FocusScope {
         id: utilities
         anchors.right: parent.right
@@ -525,6 +511,17 @@ FocusScope {
                 function tick() { text = Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat)); }
                 Component.onCompleted: tick()
                 Timer { interval: 10000; running: true; repeat: true; onTriggered: clock.tick() }
+            }
+
+            // Playpex's mark, small, last on the right
+            Image {
+                id: mark
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28 * root.u
+                height: width
+                source: ConsoleTheme.mark
+                sourceSize.width: Math.ceil(width * 2)
+                fillMode: Image.PreserveAspectFit
             }
         }
     }
