@@ -37,6 +37,7 @@ Window {
     signal searchRequested()
     signal settingsRequested()
     signal switchProfileRequested()
+    signal downloadsRequested()
 
     property bool _pendingScreenshot: false
 
@@ -271,6 +272,25 @@ Window {
         muted: window.hasOutput && window.sink.muted
         onVolumeRequested: (v) => window.setVolume(v)
         onControlActivated: (key) => window.control(key)
+
+        // the Downloads card: the first one running, and how far they all are
+        readonly property var firstDownload: PlaypexClient.downloading.find(d => d.state === "downloading")
+            || PlaypexClient.downloading[0] || null
+        downloadCount: PlaypexClient.downloading.length
+        downloadProgress: PlaypexClient.downloadingProgress
+        downloadTitle: PlaypexClient.downloadTitle(firstDownload)
+        downloadStatus: {
+            const n = PlaypexClient.downloading.length;
+            const speed = PlaypexClient.downloadSpeed;
+            const parts = [];
+            if (n > 1) parts.push(i18n("and %1 more", n - 1));
+            if (speed > 0) parts.push((speed >= 1048576 ? (speed / 1048576).toFixed(1) + " MB/s" : Math.round(speed / 1024) + " KB/s"));
+            return parts.join("  ·  ");
+        }
+        onDownloadsRequested: {
+            window.hideOverlay();
+            window.downloadsRequested();
+        }
         onCloseRequested: window.hideOverlay()
     }
 }

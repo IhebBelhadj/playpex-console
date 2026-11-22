@@ -4190,6 +4190,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/console/downloads/{infoHash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                infoHash: components["parameters"]["InfoHash"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a download from the console (Playpex Console's Downloads; this machine only)
+         * @description What `DELETE /downloads/{infoHash}` does, for Playpex Console, which has no admin session: on
+         *     the server machine (loopback, not a web page of another origin) the console is the admin.
+         *     Its sessions end (streams closed). Others get `403 FORBIDDEN`.
+         */
+        delete: operations["removeConsoleDownload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{profileId}/settings": {
         parameters: {
             query?: never;
@@ -14256,6 +14280,25 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["Error"];
+        };
+    };
+    removeConsoleDownload: {
+        parameters: {
+            query: {
+                data: "keep" | "delete";
+            };
+            header?: never;
+            path: {
+                infoHash: components["parameters"]["InfoHash"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Ok"];
+            400: components["responses"]["Invalid"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["NotFound"];
         };
     };
     updateProfileSettings: {

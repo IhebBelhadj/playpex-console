@@ -32,6 +32,7 @@ On **Playpex Console**, the console picks the profile in its own picker. A clien
 - `PUT /api/v1/console/profile` with `{ "profileId": "…", "pin": "1234" }` (the console's picker): the PIN is checked as `unlock` checks it (`403` wrong, `429` locked out), and the profile is recorded as last used. `{ "profileId": null }` signs out.
 - The event **`console.profile.changed`** `{ profileId }` ([events](events.md)): follow it. Another profile → reload that profile's data; null → back to your picker.
 - **This machine only**: clients on the server machine (loopback, not a web page of another origin), else `403`. Kept across restarts of the server; a profile removed since is null.
+- The console's Downloads removes downloads without the admin's session: `DELETE /api/v1/console/downloads/{infoHash}?data=keep|delete` does what `DELETE /downloads/{infoHash}` does (this machine only, like the rest of `/console`).
 
 ## The library
 

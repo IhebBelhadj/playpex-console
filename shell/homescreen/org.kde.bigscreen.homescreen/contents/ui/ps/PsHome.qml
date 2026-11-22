@@ -59,6 +59,10 @@ FocusScope {
     property string profileName: ""
     property string profileAvatar: ""
     signal profileRequested()
+    // the downloads chip (top right, only while something downloads)
+    property int downloadCount: 0
+    property real downloadProgress: 0
+    signal downloadsRequested()
 
     // each category's shelf: the size of the focused tile and of the others
     // (design pixels), and which art fills them
@@ -416,13 +420,23 @@ FocusScope {
         opacity: library.open ? 0 : 1
 
         property int index: 0
-        readonly property var items: [
+        readonly property var items: (root.downloadCount > 0 ? [
+            { key: "downloads", icon: Qt.resolvedUrl("../../icons/download.svg"), name: root.translate("Downloads") }
+        ] : []).concat([
             { key: "search", icon: "system-search-symbolic", name: root.translate("Search") },
             { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") },
             { key: "profile", icon: "system-switch-user-symbolic", name: root.profileName || root.translate("Choose a profile"), avatar: root.profileAvatar }
-        ]
+        ])
+        // the chip coming or going keeps the focus on the same control
+        property string focusedKey: "search"
+        onIndexChanged: focusedKey = items[index] ? items[index].key : focusedKey
+        onItemsChanged: {
+            const i = items.findIndex(c => c.key === focusedKey);
+            index = i >= 0 ? i : Math.min(index, items.length - 1);
+        }
         function activate(key) {
-            if (key === "search") root.searchRequested();
+            if (key === "downloads") root.downloadsRequested();
+            else if (key === "search") root.searchRequested();
             else if (key === "settings") root.settingsRequested();
             else root.profileRequested();
         }
@@ -468,16 +482,54 @@ FocusScope {
                     required property var modelData
                     required property int index
                     readonly property bool focused: utilities.activeFocus && utilities.index === index
+                    readonly property bool chip: modelData.key === "downloads"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 56 * root.u
-                    height: width
-                    radius: width / 2
+                    width: chip ? chipRow.width + 40 * root.u : 56 * root.u
+                    height: 56 * root.u
+                    radius: height / 2
                     color: focused ? PlaypexTheme.white : PlaypexTheme.surface1
                     Behavior on color { ColorAnimation { duration: 160 } }
 
+                    // the downloads chip: its icon and how far it all is, an amber line under
+                    Row {
+                        id: chipRow
+                        visible: utility.chip
+                        anchors.centerIn: parent
+                        spacing: 10 * root.u
+                        Kirigami.Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 24 * root.u
+                            height: width
+                            source: utility.modelData.icon
+                            isMask: true
+                            color: utility.focused ? PlaypexTheme.ink : PlaypexTheme.white
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Math.floor(root.downloadProgress * 100) + "%"
+                                + (root.downloadCount > 1 ? "  ·  " + root.downloadCount : "")
+                            color: utility.focused ? PlaypexTheme.ink : PlaypexTheme.white
+                            font.family: root.displayFont
+                            font.weight: Font.DemiBold
+                            font.variableAxes: ({ "wght": 600 })
+                            font.pixelSize: Math.round(24 * root.u)
+                            font.features: { "tnum": 1 }
+                        }
+                    }
+                    Rectangle {
+                        visible: utility.chip
+                        x: 24 * root.u
+                        y: parent.height - 9 * root.u
+                        width: Math.max(height, (parent.width - 48 * root.u) * root.downloadProgress)
+                        height: 3 * root.u
+                        radius: height / 2
+                        color: PlaypexTheme.amber
+                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                    }
+
                     Kirigami.Icon {
                         anchors.centerIn: parent
-                        visible: !utility.modelData.avatar
+                        visible: !utility.modelData.avatar && !utility.chip
                         width: 26 * root.u
                         height: width
                         source: utility.modelData.icon

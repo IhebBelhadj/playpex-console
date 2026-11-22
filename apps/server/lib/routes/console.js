@@ -93,4 +93,26 @@ router.put('/profile', handle(function (s, req) {
   });
 }));
 
+// The console's Downloads app removes downloads like the dashboard does: from
+// the server machine it is the admin's (DELETE /downloads/{infoHash} needs the
+// admin's session, which the console doesn't have).
+// ?data=keep|delete (required) → { ok: true }
+router.delete('/downloads/:infoHash', handle(function (s, req) {
+  var data = req.query.data;
+  if (data !== 'keep' && data !== 'delete') {
+    throw errors.invalid('data must be keep or delete');
+  }
+  // required here, not at load: they must start in api.js's order
+  var torrents = require('../torrents/client'),
+    sessions = require('../sessions'),
+    download = torrents.get(req.params.infoHash);
+  if (!download) {
+    throw errors.notFound('No such download: ' + req.params.infoHash);
+  }
+  sessions.dropTorrent(download.infoHash);
+  return torrents.remove(download.infoHash, { deleteData: data === 'delete' }).then(function () {
+    return { ok: true };
+  });
+}));
+
 module.exports = router;

@@ -14,6 +14,8 @@ Rectangle {
     property bool large: false
     property bool focused: false
     property bool available: true
+    // the label's colour, when the ground isn't Playpex's (transparent: the variant's)
+    property color labelColor: "transparent"
 
     signal clicked()
 
@@ -33,7 +35,8 @@ Rectangle {
         id: text
         anchors.centerIn: parent
         text: root.caps ? root.label.toUpperCase() : root.label
-        color: root.focused || root.variant === "filled" ? PlaypexTheme.colorOnFocus
+        color: root.labelColor.a > 0 ? root.labelColor
+            : root.focused || root.variant === "filled" ? PlaypexTheme.colorOnFocus
             : root.variant === "primary" ? PlaypexTheme.colorText : PlaypexTheme.colorTextMuted
         font.family: PlaypexTheme.fontBook
         font.weight: PlaypexTheme.fontBookWeight

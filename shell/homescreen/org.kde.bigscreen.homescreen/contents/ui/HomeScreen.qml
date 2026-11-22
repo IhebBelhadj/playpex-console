@@ -24,6 +24,7 @@ import org.kde.taskmanager as TaskManager
 
 import "ps" as Ps
 import "profiles" as Profiles
+import "downloads" as Downloads
 import "playpex"
 import "../art/index.js" as Art
 
@@ -32,11 +33,16 @@ Item {
 
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
-    readonly property bool canGoBack: home.canGoBack || picker.active
+    readonly property bool canGoBack: home.canGoBack || picker.active || downloads.active
 
     // "Choose a profile": at start, and from the Home overlay
     function openProfiles() {
         picker.open();
+    }
+
+    // Downloads: from the home's chip and the Home overlay's card
+    function openDownloads() {
+        downloads.open();
     }
 
     // read by main.qml: blur / darken the wallpaper while the home has no focus
@@ -64,6 +70,8 @@ Item {
                     home.closeLaunch();     // back from the app: its launch screen goes
                     if (picker.active) {
                         picker.forceActiveFocus();
+                    } else if (downloads.active) {
+                        downloads.forceActiveFocus();
                     } else {
                         home.forceActiveFocus();
                     }
@@ -356,10 +364,42 @@ Item {
         profileAvatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : ""
         onProfileRequested: picker.open()
 
+        downloadCount: PlaypexClient.downloading.length
+        downloadProgress: PlaypexClient.downloadingProgress
+        onDownloadsRequested: downloads.open()
+
         // Back steps back inside the home first, then Bigscreen's overlay
-        Bigscreen.BackHandler.enabled: home.canGoBack && !picker.active
+        Bigscreen.BackHandler.enabled: home.canGoBack && !picker.active && !downloads.active
         Bigscreen.BackHandler.onActivated: home.back()
 
+    }
+
+    // ── Downloads: over the home (Back, its own keys, returns to it) ──
+    Downloads.DownloadsScreen {
+        id: downloads
+        anchors.fill: parent
+        soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        onDone: home.forceActiveFocus()
+    }
+
+    // a download started (a magnet opened anywhere) or finished
+    Downloads.DownloadToast {
+        id: toast
+        anchors.fill: parent
+        z: 10
+    }
+    Connections {
+        target: PlaypexClient
+        function onDownloadAdded(d) {
+            if (d.intent === "download") {
+                toast.show(i18n("Downloading %1", PlaypexClient.downloadTitle(d)), false);
+            }
+        }
+        function onDownloadFinished(d) {
+            if (d.intent === "download") {
+                toast.show(i18n("%1 finished downloading", PlaypexClient.downloadTitle(d)), true);
+            }
+        }
     }
 
     // ── "Choose a profile": over the home, at start and when asked ──

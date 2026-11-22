@@ -4,7 +4,13 @@ Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2
 - console side: the boot sequence (KSplash), "Choose a profile" (PIN pad, Add Profile, on-screen keyboard), the mark and the profile in the top bar, Switch profile in the Home overlay;
 - the forked parts (`apps/server`, `apps/tv`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
 
-Not done: avatar upload (S3).
+**P2 built 2026-11-22** (tried against `tools/fake-server.py` and a throwaway server, not yet in the TV session):
+- Downloads (`ui/downloads/DownloadsScreen.qml`): the server's torrents by state, progress, speed, time left, peers; Pause / Resume, Remove (files kept or deleted); opened from the chip and the overlay card;
+- the downloads chip in the top bar (while something downloads), the Downloads card in the Home overlay's tray (left of Sound), toasts when a download starts or finishes (on the home);
+- `playpex-open-torrent` (`shell/downloads/`), the default for `x-scheme-handler/magnet` and `application/x-bittorrent` for `tv` and the owner (the installer);
+- server: `DELETE /console/downloads/{infoHash}` (the console removes as the admin, from this machine).
+
+Not done: avatar upload (S3); in Downloads, Add (typing a magnet; the phone relay), choosing files and Play on a finished video (P3, the player); a toast over a running game (the home's toast shows only on the home).
 
 ## 1. What we are building
 
@@ -192,8 +198,8 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
 
 - **Boot** → **Choose a profile**: Playpex's avatars in a row, the last one focused, a PIN pad when locked, and "Add profile" (name, avatar, kid, PIN).
 - **Top bar**:
-  - on the left, the Playpex mark (mark only, no name) and the zone tabs **Games · Watch · Apps**;
-  - on the right, a downloads chip (only while something downloads), the clock, and the profile's avatar.
+  - on the left, the zone tabs **Games · Watch · Apps**;
+  - on the right, a downloads chip (only while something downloads), Search, Settings, the profile's avatar, the clock, and the Playpex mark, small, last (mark only, no name).
 - **Games**: the row we have. The hero adds playtime, last played, a trophy count and a progress bar. Pressing Up on the hero opens the **Game hub**: achievements (locked and unlocked, rarity when known), progress, saves (backups with dates, restore) and settings for that game.
 - **Watch**:
   - Continue watching, as wide cards with a progress line;

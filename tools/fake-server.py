@@ -7,8 +7,9 @@ console's client copes: it retries with back-off).
     tools/fake-server.py [port]          default 28479
 
 Profiles: Iheb (no PIN), Sam (PIN 1234), Kid (a kids profile).
+Downloads: four, two of them running (their progress moves as time passes).
 """
-import json, re, sys, uuid
+import json, re, sys, time, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -25,6 +26,44 @@ PROFILES = [profile('Iheb', 'avatar-01'), profile('Sam', 'avatar-07', pin='1234'
             profile('Kid', 'avatar-04', kid=True)]
 CONSOLE = {'profileId': None, 'since': None}
 LAST = {'id': PROFILES[0]['id']}
+
+GB = 1024 ** 3
+
+def download(h, name, size, done, state, speed=0, peers=0, title=None, intent='download'):
+    return {'infoHash': h * 40, 'name': name, 'state': state, 'intent': intent, 'error': None,
+            'sizeBytes': size, 'doneBytes': done, 'progress': done / size, 'uploadedBytes': 0, 'ratio': 0,
+            'downloadSpeed': speed, 'uploadSpeed': 0, 'peers': peers, 'seeds': peers // 2, 'eta': None,
+            'checking': None, 'fileCount': 1, 'selectedFiles': None, 'title': title, 'addedBy': 'admin',
+            'profileId': None, 'removeWhenWatched': False, 'label': None, 'queuePosition': None, 'forced': False,
+            'seedRatio': None, 'seedMinutes': None, 'downLimitKBps': None, 'upLimitKBps': None, 'swarm': None,
+            'pieceMap': None, 'savePath': '/downloads', 'addedAt': now(),
+            'completedAt': now() if done >= size else None, 'lastActiveAt': now()}
+
+DOWNLOADS = [
+    download('a', 'Dune.Part.Two.2024.2160p.WEB-DL.mkv', 18.4 * GB, 11.2 * GB, 'downloading', 6.1 * 1024 ** 2, 48,
+             {'mediaType': 'movie', 'tmdbId': 693134, 'title': 'Dune: Part Two'}),
+    download('b', 'Severance.S02E05.1080p.WEB.h264', 2.1 * GB, 0.4 * GB, 'downloading', 2.4 * 1024 ** 2, 17,
+             {'mediaType': 'tv', 'tmdbId': 95396, 'season': 2, 'episode': 5, 'title': 'Severance · S02E05'}),
+    download('c', 'Ubuntu 24.04.1 Desktop amd64', 5.8 * GB, 1.9 * GB, 'paused'),
+    download('d', 'The.Bear.S03.1080p.WEB', 14.0 * GB, 14.0 * GB, 'seeding', 0, 9,
+             {'mediaType': 'tv', 'tmdbId': 136315, 'title': 'The Bear · Season 3'}),
+]
+CLOCK = {'t': time.time()}
+
+def advance():
+    t = time.time()
+    dt, CLOCK['t'] = t - CLOCK['t'], t
+    for d in DOWNLOADS:
+        if d['state'] != 'downloading':
+            continue
+        d['doneBytes'] = min(d['sizeBytes'], d['doneBytes'] + d['downloadSpeed'] * dt * 40)
+        d['progress'] = d['doneBytes'] / d['sizeBytes']
+        d['eta'] = int((d['sizeBytes'] - d['doneBytes']) / d['downloadSpeed']) if d['downloadSpeed'] else None
+        if d['doneBytes'] >= d['sizeBytes']:
+            d.update(state='seeding', downloadSpeed=0, eta=None, completedAt=now())
+
+def dl(h):
+    return next((d for d in DOWNLOADS if d['infoHash'] == h), None)
 
 def public(p):
     out = {k: v for k, v in p.items() if not k.startswith('_')}
@@ -103,11 +142,46 @@ class Handler(BaseHTTPRequestHandler):
                 LAST['id'] = p['id']
                 CONSOLE.update(profileId=p['id'], since=now())
                 return self.answer(200, self.console())
+        advance()
+        if method == 'GET' and path == '/downloads':
+            return self.answer(200, DOWNLOADS)
+        if method == 'POST' and path == '/downloads':
+            link = str(self.body().get('link') or '')
+            m = re.search(r'btih:([0-9a-fA-F]{40})', link) or re.fullmatch(r'([0-9a-fA-F]{40})', link)
+            if not m:
+                return self.fail(400, 'INVALID', 'Not a magnet link or an info hash')
+            h = m.group(1).lower()
+            if not dl(h):
+                n = re.search(r'dn=([^&]+)', link)
+                d = download('0', n.group(1).replace('+', ' ') if n else None, 3.5 * GB, 0, 'downloading', 3.2 * 1024 ** 2, 21)
+                d['infoHash'] = h
+                DOWNLOADS.append(d)
+            return self.answer(200, dl(h))
+        m = re.fullmatch(r'/downloads/([0-9a-f]{40})/(pause|start)', path)
+        if method == 'POST' and m:
+            d = dl(m.group(1))
+            if not d:
+                return self.fail(404, 'NOT_FOUND', 'No such download')
+            if m.group(2) == 'pause':
+                d.update(state='paused', downloadSpeed=0, eta=None)
+            elif d['doneBytes'] < d['sizeBytes']:
+                d.update(state='downloading', downloadSpeed=2.8 * 1024 ** 2)
+            return self.answer(200, d)
+        m = re.fullmatch(r'/console/downloads/([0-9a-f]{40})', path)
+        if method == 'DELETE' and m:
+            if 'data=keep' not in self.path and 'data=delete' not in self.path:
+                return self.fail(400, 'INVALID', 'data must be keep or delete')
+            d = dl(m.group(1))
+            if not d:
+                return self.fail(404, 'NOT_FOUND', 'No such download')
+            DOWNLOADS.remove(d)
+            return self.answer(200, {'ok': True})
         return self.fail(404, 'NOT_FOUND', 'No route ' + method + ' ' + path)
 
     def do_GET(self): self.route('GET')
     def do_POST(self): self.route('POST')
     def do_PUT(self): self.route('PUT')
+    def do_DELETE(self): self.route('DELETE')
 
 print(f'fake Playpex server on http://127.0.0.1:{PORT}', flush=True)
 ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

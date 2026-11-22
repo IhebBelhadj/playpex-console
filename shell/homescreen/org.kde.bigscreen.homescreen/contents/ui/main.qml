@@ -262,6 +262,11 @@ ContainmentItem {
             tasksModel.minimizeAllTasks();
             homeScreen.openProfiles();
         }
+        // the Downloads card: back to the home, Downloads over it
+        onDownloadsRequested: {
+            tasksModel.minimizeAllTasks();
+            homeScreen.openDownloads();
+        }
     }
 
     // Homescreen background - only loaded when wallpaperBlur setting is enabled

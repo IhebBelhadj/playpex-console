@@ -1107,6 +1107,16 @@ test('downloads: add, files, rules, pause, start, remove', function () {
     .then(function () { return call('DELETE', '/downloads/' + H + '?data=keep', undefined, { expect: 401 }); })
     .then(function () { return call('DELETE', '/downloads/' + H, undefined, { admin: true, expect: 400 }); })
     .then(function () { return call('DELETE', '/downloads/' + H + '?data=keep', undefined, { admin: true, expect: 200 }); })
+    .then(function () { return call('GET', '/downloads/' + H, undefined, { expect: 404 }); })
+    // Playpex Console removes from the server machine, without the admin's session
+    .then(function () { return call('POST', '/downloads', { link: H }, { expect: 200 }); })
+    .then(function () { return call('DELETE', '/console/downloads/' + H, undefined, { expect: 400 }); })
+    .then(function () { return call('DELETE', '/console/downloads/' + '6'.repeat(40) + '?data=keep', undefined, { expect: 404 }); })
+    .then(function () {
+      return call('DELETE', '/console/downloads/' + H + '?data=keep', undefined,
+        { expect: 403, generic: true, headers: { Origin: 'https://evil.example' } });
+    })
+    .then(function () { return call('DELETE', '/console/downloads/' + H + '?data=delete', undefined, { expect: 200 }); })
     .then(function () { return call('GET', '/downloads/' + H, undefined, { expect: 404 }); });
 });
 

@@ -36,12 +36,18 @@ FocusScope {
     // the sound card in the tray: 0–1 (1 = 100%), below 0 when there is no output
     property real volume: -1
     property bool muted: false
+    // the Downloads card (in the tray, left of Sound, while something downloads)
+    property int downloadCount: 0
+    property string downloadTitle: ""
+    property string downloadStatus: ""
+    property real downloadProgress: 0
 
     signal cardActivated(string key)
     signal cardCloseRequested(string key)
     signal controlActivated(string key)
     signal closeRequested()
     signal volumeRequested(real volume)
+    signal downloadsRequested()
 
     readonly property real u: height / 1080
     readonly property real side: 120 * u
@@ -264,6 +270,7 @@ FocusScope {
                 if (i >= root.cards.length && tray.visible) {
                     // past the last app: the tray
                     sounds.play(sounds.move);
+                    tray.index = 0;
                     tray.forceActiveFocus();
                     return;
                 }
@@ -330,16 +337,23 @@ FocusScope {
             }
         }
 
-        // ── the tray, at the right: what plays while you're elsewhere ──
-        // Sound for now; a music player joins it here, to its left, later.
+        // ── the tray, at the right: what runs while you're elsewhere ──
+        // Downloads (while something downloads), Sound; a music player joins
+        // them later.
         FocusScope {
             id: tray
-            visible: root.volume >= 0
+            visible: hasSound || hasDownloads
             anchors.right: parent.right
             anchors.rightMargin: root.side
             y: cardRow.y
-            width: soundCard.width
+            width: trayRow.width
             height: cardRow.height
+
+            readonly property bool hasSound: root.volume >= 0
+            readonly property bool hasDownloads: root.downloadCount > 0
+            // 0: Downloads (when shown), 1: Sound
+            property int index: 0
+            readonly property bool onDownloads: hasDownloads && (index === 0 || !hasSound)
 
             // A on the sound card: left and right then change the volume
             property bool adjusting: false
@@ -360,12 +374,24 @@ FocusScope {
             Keys.onLeftPressed: {
                 if (adjusting) {
                     nudge(-1);
+                } else if (!onDownloads && hasDownloads) {
+                    sounds.play(sounds.move);
+                    index = 0;
                 } else {
                     sounds.play(sounds.move);
                     cardRow.forceActiveFocus();
                 }
             }
-            Keys.onRightPressed: adjusting ? nudge(1) : sounds.play(sounds.edge)
+            Keys.onRightPressed: {
+                if (adjusting) {
+                    nudge(1);
+                } else if (onDownloads && hasSound) {
+                    sounds.play(sounds.move);
+                    index = 1;
+                } else {
+                    sounds.play(sounds.edge);
+                }
+            }
             Keys.onUpPressed: sounds.play(sounds.edge)
             Keys.onDownPressed: {
                 if (adjusting) {
@@ -376,8 +402,13 @@ FocusScope {
                 }
             }
             Keys.onReturnPressed: (event) => {
-                if (!event.isAutoRepeat) {
-                    sounds.play(sounds.select);
+                if (event.isAutoRepeat) {
+                    return;
+                }
+                sounds.play(sounds.select);
+                if (onDownloads) {
+                    root.downloadsRequested();
+                } else {
                     adjusting = !adjusting;
                 }
             }
@@ -391,9 +422,100 @@ FocusScope {
                 }
             }
 
+            Row {
+                id: trayRow
+                height: parent.height
+                spacing: 22 * root.u
+
+            // ── Downloads: the first one running, and how far it all is ──
+            Rectangle {
+                id: downloadsCard
+                visible: tray.hasDownloads
+                readonly property bool focused: tray.activeFocus && tray.onDownloads
+                width: 420 * root.u
+                height: parent.height
+                radius: 25 * root.u
+                color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                border.width: focused ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
+                border.color: focused ? PlaypexTheme.white : PlaypexTheme.surface1
+                Behavior on color { ColorAnimation { duration: 160 } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: { tray.index = 0; tray.forceActiveFocus(); root.downloadsRequested(); }
+                }
+
+                Kirigami.Icon {
+                    x: 32 * root.u
+                    y: 30 * root.u
+                    width: 36 * root.u
+                    height: width
+                    isMask: true
+                    color: PlaypexTheme.white
+                    source: Qt.resolvedUrl("../../icons/download.svg")
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 32 * root.u
+                    y: 16 * root.u
+                    text: Math.floor(root.downloadProgress * 100) + "%"
+                    color: PlaypexTheme.white
+                    font.family: ConsoleTheme.displayFont
+                    font.weight: Font.ExtraBold
+                    font.variableAxes: ({ "wght": 800 })
+                    font.pixelSize: Math.round(64 * root.u)
+                    font.letterSpacing: -0.03 * Math.round(64 * root.u)
+                    font.features: { "tnum": 1 }
+                }
+                Column {
+                    x: 32 * root.u
+                    width: parent.width - 64 * root.u
+                    y: parent.height - height - 50 * root.u
+                    spacing: 2 * root.u
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: root.downloadTitle
+                        color: PlaypexTheme.white
+                        font.family: PlaypexTheme.fontBold
+                        font.weight: PlaypexTheme.fontBoldWeight
+                        font.pixelSize: Math.round(22 * root.u)
+                    }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: root.downloadStatus
+                        color: root.dim
+                        font.family: PlaypexTheme.fontBook
+                        font.weight: PlaypexTheme.fontBookWeight
+                        font.pixelSize: Math.round(18 * root.u)
+                        font.features: { "tnum": 1 }
+                    }
+                }
+                Item {
+                    x: 32 * root.u
+                    width: parent.width - 64 * root.u
+                    height: 6 * root.u
+                    y: parent.height - height - 31 * root.u
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.16)
+                    }
+                    Rectangle {
+                        width: Math.max(height, parent.width * root.downloadProgress)
+                        height: parent.height
+                        radius: height / 2
+                        color: PlaypexTheme.amber
+                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+
             Rectangle {
                 id: soundCard
-                readonly property bool focused: tray.activeFocus
+                visible: tray.hasSound
+                readonly property bool focused: tray.activeFocus && !tray.onDownloads
                 readonly property real level: root.muted ? 0 : Math.max(0, Math.min(1, root.volume))
                 width: 420 * root.u
                 height: parent.height
@@ -405,7 +527,7 @@ FocusScope {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: tray.forceActiveFocus()
+                    onClicked: { tray.index = 1; tray.forceActiveFocus(); }
                 }
 
                 Kirigami.Icon {
@@ -475,6 +597,7 @@ FocusScope {
                         Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
                 }
+            }
             }
         }
 

@@ -16,7 +16,7 @@ install -d "$PKG/avatars" "$PKG/brand" "$PKG/icons"
 install -m644 "$TV"/assets/avatars/avatar-*.svg "$PKG/avatars/"
 install -m644 "$TV/assets/icons/logo.svg" "$PKG/brand/mark.svg"
 # the icons Playpex's screens use that the console draws too (profiles, PIN pad)
-for icon in lock plus edit keyboardDelete spacebar check back; do
+for icon in lock plus edit keyboardDelete spacebar tick back download pause play folder film; do
     [ -f "$TV/assets/icons/$icon.svg" ] && install -m644 "$TV/assets/icons/$icon.svg" "$PKG/icons/"
 done
 echo "copied $(ls "$PKG/avatars" | wc -l) avatars, $(ls "$PKG/icons" | wc -l) icons and the mark"

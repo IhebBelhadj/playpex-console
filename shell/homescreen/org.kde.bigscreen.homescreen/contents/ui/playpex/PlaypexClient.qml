@@ -8,6 +8,8 @@
 //   PlaypexClient.profiles, .lastUsedId           "Who's playing?"
 //   PlaypexClient.profile                         the profile on the console (null: nobody)
 //   PlaypexClient.signIn(id, pin), .signOut()     set it (the server checks the PIN)
+//   PlaypexClient.downloads, .downloading         the torrents the server keeps, live
+//   PlaypexClient.pauseDownload(h), …             what the Downloads screen does
 //   PlaypexClient.event(topic, data)              the events WebSocket
 //
 // Offline, it asks again every few seconds; the events socket reconnects
@@ -36,7 +38,29 @@ QtObject {
 
     property bool eventsEnabled: true
 
+    // the torrents the server keeps (GET /downloads), kept live by the events
+    // download.added / updated / removed (updates come at most every 2 s)
+    property var downloads: []
+    // the ones running to the end on their own (intent download), not the
+    // streams Playpex TV holds while it plays: what the chip and the card show
+    readonly property var downloading: downloads.filter(d => d.intent === "download"
+        && (d.state === "downloading" || d.state === "checking" || d.state === "queued"))
+    readonly property real downloadingProgress: {
+        let size = 0, done = 0;
+        for (const d of downloading) {
+            if (d.sizeBytes) {
+                size += d.sizeBytes;
+                done += Math.min(d.doneBytes, d.sizeBytes);
+            }
+        }
+        return size > 0 ? done / size : 0;
+    }
+    readonly property real downloadSpeed: downloading.reduce((sum, d) => sum + (d.downloadSpeed || 0), 0)
+
     signal event(string topic, var data)
+    // a download added (a magnet opened anywhere), one finished
+    signal downloadAdded(var download)
+    signal downloadFinished(var download)
 
     // ── requests ──
 
@@ -93,6 +117,7 @@ QtObject {
             client.server = info;
             client.online = true;
             refreshProfiles();
+            refreshDownloads();
         }).catch(() => {
             client.online = false;
         });
@@ -135,6 +160,78 @@ QtObject {
         });
     }
 
+    // ── downloads ──
+
+    function refreshDownloads() {
+        return get("/downloads").then(list => {
+            client.downloads = list || [];
+            return client.downloads;
+        });
+    }
+
+    // a download's title: the one a player said it is, else the torrent's name
+    function downloadTitle(d) {
+        if (!d) {
+            return "";
+        }
+        if (d.title && d.title.title) {
+            return d.title.title;
+        }
+        return d.name || "Getting the torrent's details…";
+    }
+
+    function addDownload(link) {
+        return post("/downloads", { link: link });
+    }
+    function pauseDownload(infoHash) {
+        return post("/downloads/" + infoHash + "/pause").then(d => { merge(d); return d; });
+    }
+    function startDownload(infoHash) {
+        return post("/downloads/" + infoHash + "/start").then(d => { merge(d); return d; });
+    }
+    // the console removes as the admin (from this machine): its data kept or deleted
+    function removeDownload(infoHash, deleteData) {
+        return del("/console/downloads/" + infoHash + "?data=" + (deleteData ? "delete" : "keep")).then(r => {
+            client.downloads = client.downloads.filter(d => d.infoHash !== infoHash);
+            return r;
+        });
+    }
+
+    function merge(d) {
+        const before = client.downloads.find(x => x.infoHash === d.infoHash);
+        if (!before) {
+            client.downloads = client.downloads.concat([d]);
+            return;
+        }
+        client.downloads = client.downloads.map(x => x.infoHash === d.infoHash ? d : x);
+        if (!before.completedAt && d.completedAt) {
+            client.downloadFinished(d);
+        }
+    }
+
+    // without the events socket (an older server, a stand-in), it asks
+    // instead, while something runs or the Downloads screen shows
+    property bool downloadsWatched: false
+    readonly property Timer downloadsPoll: Timer {
+        interval: 2000
+        repeat: true
+        running: client.online && client.socket.status !== WebSocket.Open
+            && (client.downloadsWatched || client.downloading.length > 0)
+        onTriggered: {
+            const before = client.downloads;
+            client.refreshDownloads().then(list => {
+                for (const d of list) {
+                    const was = before.find(x => x.infoHash === d.infoHash);
+                    if (!was) {
+                        client.downloadAdded(d);
+                    } else if (!was.completedAt && d.completedAt) {
+                        client.downloadFinished(d);
+                    }
+                }
+            }).catch(() => {});
+        }
+    }
+
     onOnlineChanged: {
         if (!online) {
             client.server = null;
@@ -171,6 +268,7 @@ QtObject {
             if (status === WebSocket.Open) {
                 client.attempt = 0;
                 client.refreshProfiles();
+                client.refreshDownloads();
             } else if (status === WebSocket.Closed || status === WebSocket.Error) {
                 client.socket.active = false;
                 if (client.online && client.eventsEnabled) {
@@ -197,6 +295,15 @@ QtObject {
     function handle(topic, data) {
         if (topic === "console.profile.changed") {
             refreshProfiles();
+        } else if (topic === "download.added") {
+            if (!client.downloads.some(d => d.infoHash === data.infoHash)) {
+                client.downloads = client.downloads.concat([data]);
+            }
+            client.downloadAdded(data);
+        } else if (topic === "download.updated") {
+            merge(data);
+        } else if (topic === "download.removed") {
+            client.downloads = client.downloads.filter(d => d.infoHash !== data.infoHash);
         }
     }
 

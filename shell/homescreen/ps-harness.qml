@@ -38,6 +38,8 @@ Window {
             soundsEnabled: false
             profileName: "Sam"
             profileAvatar: "avatar-07"
+            downloadCount: 2
+            downloadProgress: 0.62
             rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").slice(0, 6) })
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)
@@ -46,6 +48,10 @@ Window {
             id: cc
             anchors.fill: parent
             soundsEnabled: false
+            downloadCount: 2
+            downloadProgress: 0.62
+            downloadTitle: "Dune: Part Two"
+            downloadStatus: "and 1 more  ·  8.5 MB/s"
             cards: [{ key: "home", name: "Home", icon: "go-home-symbolic" },
                     { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: w.pkg + "art/playpex-game-rdr2/poster.jpg", backdrop: w.pkg + "art/playpex-game-rdr2/backdrop.jpg" },
                     { key: "task:1", name: "Playpex TV", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },

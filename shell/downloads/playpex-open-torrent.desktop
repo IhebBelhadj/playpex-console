@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Playpex Downloads
+Comment=Download torrents with the Playpex server on this console
+Exec=/usr/local/bin/playpex-open-torrent %u
+Icon=playpex-tv
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;

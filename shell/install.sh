@@ -155,6 +155,17 @@ cp -r "$HERE/homescreen/org.kde.bigscreen.homescreen" "$HOME_PKG"
 chown -R "$TV_USER:$TV_USER" "$HOME_PKG"
 rm -rf "$TV_HOME/.cache/plasmashell/qmlcache"
 
+step "Downloads: the Playpex server opens magnet links and .torrent files (for $TV_USER and $OWNER)"
+install -m755 "$HERE/downloads/playpex-open-torrent" /usr/local/bin/playpex-open-torrent
+install -m644 "$HERE/downloads/playpex-open-torrent.desktop" /usr/share/applications/playpex-open-torrent.desktop
+update-desktop-database -q /usr/share/applications || true
+for who in "$TV_USER" "$OWNER"; do
+    home="$(getent passwd "$who" | cut -d: -f6)"
+    runuser -u "$who" -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+        xdg-mime default playpex-open-torrent.desktop x-scheme-handler/magnet application/x-bittorrent \
+        && echo "  $who: magnets and .torrent files go to the Playpex server"
+done
+
 step "Games (GE-Proton, $TV_USER's own prefixes, launchers)"
 # The owner's games run in Steam through GE-Proton; $TV_USER runs them with the
 # same GE-Proton (copied to /opt) and copies of the owner's prefixes (saves

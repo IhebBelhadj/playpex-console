@@ -1,0 +1,56 @@
+#!/bin/bash
+# playpex-open-torrent <magnet link | .torrent file | file:// URL>
+#
+# The console's torrent handler (the default for x-scheme-handler/magnet and
+# application/x-bittorrent): hands the torrent to the Playpex Media Server on
+# this machine, which downloads it to the end (POST /api/v1/downloads). The
+# console's Home and its overlay show it; this says so in a notification too.
+set -uo pipefail
+
+SERVER="${PLAYPEX_URL:-http://127.0.0.1:28470}/api/v1"
+HEADERS=(-H "X-Playpex-Client: playpex-open-torrent/0.1; api=1" -H "X-Playpex-Device: playpex-console")
+
+say() {
+    echo "playpex-open-torrent: $2" >&2
+    command -v notify-send >/dev/null && notify-send -a "Playpex" -i "${3:-playpex-tv}" "$1" "$2" 2>/dev/null || true
+}
+
+[ $# -ge 1 ] || { echo "usage: playpex-open-torrent <magnet link | .torrent file>" >&2; exit 2; }
+target="$1"
+
+# file:// URLs from browsers and file managers
+if [[ "$target" == file://* ]]; then
+    target="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$target")"
+fi
+
+if [[ "$target" == magnet:* ]]; then
+    name="$(python3 -I -c '
+import sys, urllib.parse
+q = urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query)
+print(q.get("dn", [""])[0])' "$target")"
+    body="$(jq -cn --arg link "$target" '{link: $link}')"
+    answer="$(curl -sS --max-time 20 -w '\n%{http_code}' "${HEADERS[@]}" -H 'Content-Type: application/json' \
+        --data-binary "$body" "$SERVER/downloads" 2>&1)"
+elif [ -f "$target" ]; then
+    name="$(basename "$target" .torrent)"
+    answer="$(curl -sS --max-time 20 -w '\n%{http_code}' "${HEADERS[@]}" \
+        -F "file=@$target;type=application/x-bittorrent" "$SERVER/downloads" 2>&1)"
+else
+    say "Couldn't download" "Not a magnet link or a .torrent file: $1" dialog-error
+    exit 2
+fi
+
+status="${answer##*$'\n'}"
+json="${answer%$'\n'*}"
+if [ "$status" = 200 ]; then
+    title="$(jq -r '(.title.title // .name // empty)' <<<"$json" 2>/dev/null)"
+    say "Downloading" "${title:-${name:-a torrent}}"
+    exit 0
+fi
+if [ "$status" = 000 ] || [ -z "$status" ]; then
+    say "Couldn't download" "The Playpex server isn't answering" dialog-error
+else
+    message="$(jq -r '.error // empty' <<<"$json" 2>/dev/null)"
+    say "Couldn't download" "${message:-The Playpex server said no ($status)}" dialog-error
+fi
+exit 1
