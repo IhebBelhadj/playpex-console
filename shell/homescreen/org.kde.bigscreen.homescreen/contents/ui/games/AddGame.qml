@@ -30,6 +30,9 @@ FocusScope {
     property var translate: function (s) { return s; }
     // the file explorer (HomeScreen's Files)
     property var files: null
+    // the profile on the console (a look is its own), and every profile (Who it's for)
+    property string profileId: ""
+    property var profiles: []
     property alias helperProgram: helper.program
 
     // added or changed (its app id: playpex-custom-<slug>.desktop), removed;
@@ -78,6 +81,10 @@ FocusScope {
     }
     property var matches: []
     property var compats: []
+    // who it's for: [] everyone, else these profiles' ids
+    property var forProfiles: []
+    // started by play-game (the console's first games): no program, layer, options here
+    property var launcher: null
     property string status: ""        // what it's doing, or what went wrong
 
     readonly property string steamArt: "https://cdn.cloudflare.steamstatic.com/steam/apps/"
@@ -98,6 +105,7 @@ FocusScope {
         root.slug = ""; root.name = ""; root.exe = ""; root.options = ""; root.appid = null; root.savedAppid = null;
         root.steamName = ""; root.art = { poster: "", backdrop: "", logo: "" }; root.matches = []; root.status = "";
         root.folder = ""; root.index = 0; root.buttonIndex = 0; root.mode = "add"; root.app = null;
+        root.forProfiles = []; root.launcher = null;
     }
     function loadCompats(then) {
         helper.call(["compat"], v => {
@@ -127,6 +135,7 @@ FocusScope {
             if (g.error) return;
             root.name = g.name; root.exe = g.exe; root.compat = g.compat || "native"; root.options = g.options || "";
             root.appid = g.appid || null; root.savedAppid = root.appid; root.steamName = g.steamName || "";
+            root.forProfiles = g.profiles || []; root.launcher = g.launch || null;
             root.folder = (root.files ? root.files.home : "") + "/.local/share/playpex-console/games/" + gameSlug;
         }));
     }
@@ -209,7 +218,7 @@ FocusScope {
             const spec = {};
             if (root.name !== root.app.name) spec.name = root.name;
             for (const k of ["poster", "backdrop", "logo"]) if (root.art[k]) spec[k] = root.art[k];
-            helper.call(["art-set", root.app.id, helper.b64(spec)], r => {
+            helper.call(["art-set", root.app.id, helper.b64(spec), root.profileId], r => {
                 root.status = "";
                 root.saved(root.app.id);
                 close();
@@ -223,7 +232,7 @@ FocusScope {
         sounds.play(sounds.select);
         root.status = t("Adding it…");
         const spec = { name: root.name, exe: root.exe, compat: root.compat, options: root.options,
-            appid: root.appid, steamName: root.steamName, art: root.art };
+            appid: root.appid, steamName: root.steamName, art: root.art, profiles: root.forProfiles };
         const args = root.slug ? ["update", root.slug, helper.b64(spec)] : ["add", helper.b64(spec)];
         helper.call(args, r => {
             if (r.error) {
@@ -254,6 +263,11 @@ FocusScope {
         if (root.mode === "look") return t("As it is");
         return root.slug && !root.appidChanged ? t("As it is") : root.appid ? t("From Steam") : t("None");
     }
+    function whoLabel() {
+        if (root.forProfiles.length === 0) return t("Everyone on this console");
+        const names = root.forProfiles.map(id => (root.profiles.find(p => p.id === id) || {}).name).filter(Boolean);
+        return t("Only") + " " + (names.join(", ") || t("one profile"));
+    }
     readonly property var rows: root.mode === "look" ? [
         { key: "name", label: t("Name"), value: root.name || t("Not named") },
         { key: "match", label: t("Pictures from"), value: root.appid ? root.steamName + "  (" + t("Steam") + ")" : t("Not found on Steam: choose pictures from Files") },
@@ -263,13 +277,18 @@ FocusScope {
     ] : [
         { key: "name", label: t("Name"), value: root.name || t("Not named yet") },
         { key: "match", label: t("Which game it is"), value: root.appid ? root.steamName + "  (" + t("Steam") + ")" : t("Not matched: no art, no achievements") },
+        { key: "who", label: t("Who it's for"), value: root.whoLabel() }
+    ].concat(root.launcher ? [
+        { key: "launch", label: t("Started by"), value: root.launcher.join(" ") + "  (" + t("its own settings") + ")" }
+    ] : [
         { key: "exe", label: t("Program"), value: root.exe },
         { key: "compat", label: t("Run with"), value: root.compatLabel },
-        { key: "options", label: t("Launch options"), value: root.options || t("None") },
+        { key: "options", label: t("Launch options"), value: root.options || t("None") }
+    ]).concat([
         { key: "poster", label: t("Cover"), value: root.artLabel("poster") },
         { key: "backdrop", label: t("Background"), value: root.artLabel("backdrop") },
         { key: "logo", label: t("Logo"), value: root.artLabel("logo") }
-    ]
+    ])
     readonly property var buttons: root.mode === "look"
         ? [{ key: "save", label: t("Save") }, { key: "original", label: t("Original look") }, { key: "hide", label: t("Remove from the home") }]
         : root.slug
@@ -299,6 +318,14 @@ FocusScope {
         if (r.key === "name") askText("name", t("The game's name"), root.name, 80);
         else if (r.key === "options") askText("options", t("Launch options, as on Steam: VAR=1 %command% -args"), root.options, 400);
         else if (r.key === "exe") chooseProgram(false);
+        else if (r.key === "launch") sounds.play(sounds.edge);
+        else if (r.key === "who") {
+            menu.purpose = "who";
+            const mine = root.profiles.find(p => p.id === root.profileId);
+            menu.open(rowList.itemAt(index) || rowsColumn, [{ key: "", label: t("Everyone on this console"), icon: root.forProfiles.length === 0 ? "check" : "gamepad" }]
+                .concat(root.profiles.map(p => ({ key: p.id, label: t("Only") + " " + p.name, icon: root.forProfiles.length === 1 && root.forProfiles[0] === p.id ? "check" : "gamepad" }))),
+                root.forProfiles[0] || "");
+        }
         else if (r.key === "match") {
             matchView.index = 0;
             matchView.visible = true;
@@ -662,6 +689,8 @@ FocusScope {
         onChosen: (key) => {
             if (purpose === "compat") {
                 root.compat = key;
+            } else if (purpose === "who") {
+                root.forProfiles = key ? [key] : [];
             } else if (purpose === "remove") {
                 if (key === "yes") root.remove();
             } else if (purpose === "hide") {

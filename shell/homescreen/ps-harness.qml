@@ -49,6 +49,7 @@ Window {
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)
             onLookRequested: (app) => console.warn("LOOK", app.id)
+            gamesLoading: w.loadingGames
         }
         Ps.PsControlCenter {
             id: cc
@@ -76,6 +77,9 @@ Window {
             onCloseRequested: { console.warn("CC CLOSE"); cc.close(); }
         }
     }
+    // the games database being read for the first moments
+    property bool loadingGames: true
+    Timer { interval: 300; running: true; onTriggered: w.loadingGames = false }
     TestEvent { id: ev }
     function key(k) { ev.keyClick(k, Qt.NoModifier, -1); }
     function shot(name, next) { stage.grabToImage(r => { r.saveToFile(w.shots + "/" + name + ".png"); next(); }); }

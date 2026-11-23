@@ -1,0 +1,47 @@
+{
+  "_": "The console's first games: imported into the games database (playpex-games import) on install, as if added by hand. `launch`: started by play-game, which knows what each needs (its Steam prefix, Heroic's login, gamescope); `art`: their pictures in contents/art/ to start with.",
+  "games": [
+    {
+      "slug": "god-of-war",
+      "name": "God of War",
+      "comment": "Kratos and Atreus set out across the Norse realms",
+      "exe": "/mnt/data/Games/God of War/GoW.exe",
+      "compat": "proton:/opt/ge-proton/GE-Proton11-12-x86_64",
+      "appid": 1593500,
+      "launch": ["/usr/local/bin/play-game", "god-of-war"],
+      "art": "playpex-game-god-of-war"
+    },
+    {
+      "slug": "rdr2",
+      "name": "Red Dead Redemption 2",
+      "comment": "America, 1899. Arthur Morgan and the Van der Linde gang",
+      "exe": "/mnt/data/Games/Red Dead Redemption 2/Launcher.exe",
+      "compat": "proton:/opt/ge-proton/GE-Proton11-12-x86_64",
+      "options": "gamescope -W 1920 -H 1080 -f --force-grab-cursor -- prime-run %command%",
+      "appid": 1174180,
+      "launch": ["/usr/local/bin/play-game", "rdr2"],
+      "art": "playpex-game-rdr2"
+    },
+    {
+      "slug": "black-ops-2",
+      "name": "Call of Duty: Black Ops II",
+      "comment": "A near-future Cold War, from the 1980s to 2025",
+      "exe": "/mnt/data/Games/Call of Duty - Black Ops 2/t6sp.exe",
+      "compat": "proton:/opt/ge-proton/GE-Proton11-12-x86_64",
+      "options": "prime-run %command%",
+      "appid": 202970,
+      "launch": ["/usr/local/bin/play-game", "black-ops-2"],
+      "art": "playpex-game-black-ops-2"
+    },
+    {
+      "slug": "rocket-league",
+      "name": "Rocket League",
+      "comment": "Soccer meets driving: rocket-powered cars, one giant ball",
+      "exe": "/mnt/data/Games/rocketleague/Binaries/Win64/RocketLeague.exe",
+      "compat": "proton:/opt/ge-proton/GE-Proton11-12-x86_64",
+      "appid": 252950,
+      "launch": ["/usr/local/bin/play-game", "rocket-league"],
+      "art": "playpex-game-rocket-league"
+    }
+  ]
+}

@@ -3,6 +3,13 @@
 game). Does for the home what QML can't: files, the network, processes.
 Every command prints one JSON value.
 
+    playpex-games list                   the games database, the Games row's
+                                         source: [{slug, id, name, comment, appid,
+                                         profiles ([]: everyone), art: {poster,
+                                         card, backdrop, logo}, launch?}]
+    playpex-games import <defaults.json> <art folder>   the console's first
+                                         games, as if added by hand (each once:
+                                         a game already there is left as it is)
     playpex-games compat                 the ways to run a program: native,
                                          the Proton builds found, Wine
     playpex-games guess <program>        the game's name, from its path
@@ -26,12 +33,14 @@ Every command prints one JSON value.
     playpex-games sgdb-key [set <key> | clear]   SteamGridDB's key: {set}; set
                                          checks it first ({ok} or {error})
     playpex-games art-list               the looks set for apps and games:
-                                         {app id: {poster, card, backdrop, logo,
-                                         name, noLogo}} (paths)
-    playpex-games art-set <app id> <b64 json>   sets one's look: {name?, poster?,
-                                         backdrop?, logo? (a URL, a file, or
-                                         "none" for the logo)}
-    playpex-games art-clear <app id>     back to its own look
+                                         {"": {app id: {poster, card, backdrop,
+                                         logo, name, noLogo}}, <profile id>: {…}}
+                                         ("": everyone's; a profile's over it)
+    playpex-games art-set <app id> <b64 json> [profile]   sets one's look:
+                                         {name?, poster?, backdrop?, logo? (a URL,
+                                         a file, or "none" for the logo)}, for a
+                                         profile, else for everyone
+    playpex-games art-clear <app id> [profile]   back to its own look
     playpex-games run <slug>             starts it (play-game --custom)
 
 Each game: ~/.local/share/playpex-console/games/<slug>/ (game.json and the
@@ -51,6 +60,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -264,32 +274,39 @@ def set_sgdb_key(key):
 
 # ── the looks of apps and games (any app id) ─────────────────────────────────
 
-def look_dir(app_id):
-    return os.path.join(LOOKS, re.sub(r"[^A-Za-z0-9._-]", "_", app_id))
+def look_dir(app_id, profile=""):
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", app_id)
+    return os.path.join(LOOKS, "profiles", re.sub(r"[^A-Za-z0-9._-]", "_", profile), name) if profile else os.path.join(LOOKS, name)
 
 
-def art_list():
+def read_looks(root):
     looks = {}
-    if os.path.isdir(LOOKS):
-        for name in os.listdir(LOOKS):
-            folder = os.path.join(LOOKS, name)
-            try:
-                with open(os.path.join(folder, "look.json")) as f:
-                    meta = json.load(f)
-            except (OSError, ValueError):
-                continue
-            entry = {"name": meta.get("name") or "", "noLogo": bool(meta.get("noLogo"))}
-            for kind, file in (("poster", "poster.jpg"), ("card", "card.jpg"), ("backdrop", "backdrop.jpg"), ("logo", "logo.png")):
-                path = os.path.join(folder, file)
-                if os.path.exists(path):
-                    # ?v=: a changed picture is a new URL (QML caches by URL)
-                    entry[kind] = "%s?v=%d" % (path, int(os.path.getmtime(path)))
-            looks[meta.get("id") or name] = entry
+    if not os.path.isdir(root):
+        return looks
+    for name in os.listdir(root):
+        folder = os.path.join(root, name)
+        try:
+            with open(os.path.join(folder, "look.json")) as f:
+                meta = json.load(f)
+        except (OSError, ValueError):
+            continue
+        entry = {"name": meta.get("name") or "", "noLogo": bool(meta.get("noLogo"))}
+        entry.update(art_paths(folder))
+        looks[meta.get("id") or name] = entry
     return looks
 
 
-def art_set(app_id, spec):
-    folder = look_dir(app_id)
+def art_list():
+    out = {"": read_looks(LOOKS)}
+    profiles = os.path.join(LOOKS, "profiles")
+    if os.path.isdir(profiles):
+        for p in os.listdir(profiles):
+            out[p] = read_looks(os.path.join(profiles, p))
+    return out
+
+
+def art_set(app_id, spec, profile=""):
+    folder = look_dir(app_id, profile)
     os.makedirs(folder, exist_ok=True)
     meta_path = os.path.join(folder, "look.json")
     try:
@@ -311,15 +328,11 @@ def art_set(app_id, spec):
         make_art(folder, None, art)
     with open(meta_path, "w") as f:
         json.dump(meta, f, indent=2)
-    # a game added here: its own pictures change too
-    m = re.match(r"playpex-custom-(.+)\.desktop$", app_id)
-    if m and os.path.isdir(os.path.join(DATA, m.group(1))) and art:
-        make_art(os.path.join(DATA, m.group(1)), None, art)
-    return art_list().get(app_id, {})
+    return read_looks(os.path.dirname(folder)).get(app_id, {})
 
 
-def art_clear(app_id):
-    shutil.rmtree(look_dir(app_id), ignore_errors=True)
+def art_clear(app_id, profile=""):
+    shutil.rmtree(look_dir(app_id, profile), ignore_errors=True)
     return {"cleared": app_id}
 
 
@@ -425,7 +438,9 @@ def save(slug, spec, old=None):
     folder = os.path.join(DATA, slug)
     os.makedirs(folder, exist_ok=True)
     game = dict(old or {})
-    for k in ("name", "exe", "compat", "options", "appid", "steamName", "comment"):
+    if old is None:
+        game.setdefault("added", int(time.time()))
+    for k in ("name", "exe", "compat", "options", "appid", "steamName", "comment", "profiles", "launch", "order"):
         if k in spec:
             game[k] = spec[k]
     if not game.get("name") or not game.get("exe"):
@@ -439,6 +454,58 @@ def save(slug, spec, old=None):
         json.dump(game, f, indent=2)
     desktop(slug, game)
     return {"slug": slug, "id": "playpex-custom-%s.desktop" % slug, "folder": folder, "game": game}
+
+
+def art_paths(folder):
+    art = {}
+    for kind, file in (("poster", "poster.jpg"), ("card", "card.jpg"), ("backdrop", "backdrop.jpg"), ("logo", "logo.png")):
+        path = os.path.join(folder, file)
+        if os.path.exists(path):
+            art[kind] = "%s?v=%d" % (path, int(os.path.getmtime(path)))
+    return art
+
+
+def list_games():
+    games = []
+    if os.path.isdir(DATA):
+        for slug in os.listdir(DATA):
+            folder = os.path.join(DATA, slug)
+            try:
+                with open(os.path.join(folder, "game.json")) as f:
+                    g = json.load(f)
+            except (OSError, ValueError):
+                continue
+            games.append({"slug": slug, "id": "playpex-custom-%s.desktop" % slug, "name": g.get("name") or slug,
+                          "comment": g.get("comment") or "", "appid": g.get("appid"), "profiles": g.get("profiles") or [],
+                          "launch": g.get("launch"), "order": g.get("order", 1000), "added": g.get("added", 0),
+                          "art": art_paths(folder)})
+    games.sort(key=lambda g: (g["order"], g["added"], g["name"].lower()))
+    return games
+
+
+def import_defaults(path, art_root):
+    with open(path) as f:
+        defaults = json.load(f)["games"]
+    done = []
+    for order, d in enumerate(defaults):
+        slug = d["slug"]
+        folder = os.path.join(DATA, slug)
+        if os.path.exists(os.path.join(folder, "game.json")):
+            desktop(slug, show(slug))       # its launcher, in case it went
+            continue
+        os.makedirs(folder, exist_ok=True)
+        game = {k: d[k] for k in ("name", "comment", "exe", "compat", "options", "appid", "launch") if k in d}
+        game.update(profiles=[], order=order, added=int(time.time()))
+        src = os.path.join(art_root, d.get("art") or "")
+        for file in ("poster.jpg", "card.jpg", "backdrop.jpg", "logo.png"):
+            if os.path.exists(os.path.join(src, file)):
+                shutil.copy(os.path.join(src, file), os.path.join(folder, file))
+        game["art"] = {k: True for k in art_paths(folder)}
+        with open(os.path.join(folder, "game.json"), "w") as f:
+            json.dump(game, f, indent=2)
+        desktop(slug, game)
+        done.append(slug)
+    return {"imported": done}
 
 
 def show(slug):
@@ -504,6 +571,9 @@ def suppress(on):
 
 def run(slug):
     game = show(slug)
+    # a game play-game knows (the console's first ones): it does the rest
+    if game.get("launch"):
+        os.execv(game["launch"][0], game["launch"])
     cmd, env = command(game, slug)
     log = os.path.join(HOME, ".cache", "play-game-%s.log" % slug)
     os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -549,12 +619,16 @@ def main(argv):
         else:
             saved = os.path.exists(SGDB_KEY)
             out({"set": bool(sgdb_key()), "source": "settings" if saved else "build" if sgdb_key() else None})
+    elif cmd == "list":
+        out(list_games())
+    elif cmd == "import" and len(args) > 1:
+        out(import_defaults(args[0], args[1]))
     elif cmd == "art-list":
         out(art_list())
     elif cmd == "art-set" and len(args) > 1:
-        out(art_set(args[0], decode(args[1])))
+        out(art_set(args[0], decode(args[1]), args[2] if len(args) > 2 else ""))
     elif cmd == "art-clear" and args:
-        out(art_clear(args[0]))
+        out(art_clear(args[0], args[1] if len(args) > 1 else ""))
     elif cmd == "run" and args:
         run(args[0])
     elif cmd == "command" and args:      # what run would start (for checking)

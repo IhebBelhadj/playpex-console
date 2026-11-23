@@ -323,44 +323,23 @@ else
     echo "  rocket-league: skipped (no Heroic login at $LEGENDARY_CFG or no $RL_DIR)"
 fi
 
-# launchers (KDE only: they stay out of Hyprland's menus) with the game's art as icon
-ART="$HERE/homescreen/org.kde.bigscreen.homescreen/contents/art"
-while IFS='|' read -r slug name comment; do
-    id="playpex-game-$slug"
-    install -d /usr/share/icons/hicolor/256x256/apps
-    magick "$ART/$id/poster.jpg" -resize 256x256 "/usr/share/icons/hicolor/256x256/apps/$id.png"
-    cat > "/usr/share/applications/$id.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=$name
-Comment=$comment
-Exec=/usr/local/bin/play-game $slug
-Icon=$id
-Terminal=false
-StartupNotify=true
-Categories=Game;
-OnlyShowIn=KDE;
-DESKTOP
-done <<'GAMES'
-god-of-war|God of War|Kratos and Atreus set out across the Norse realms
-rdr2|Red Dead Redemption 2|America, 1899. Arthur Morgan and the Van der Linde gang
-black-ops-2|Call of Duty: Black Ops II|A near-future Cold War, from the 1980s to 2025
-rocket-league|Rocket League|Soccer meets driving: rocket-powered cars, one giant ball
-GAMES
+# the games database (playpex-games, Games on the home): the first games, as
+# if added by hand on the console (each once: edits, looks and removals on
+# the console stay). play-game still starts them (their `launch`).
+runuser -u "$TV_USER" -- env HOME="$TV_HOME" XDG_DATA_HOME="$TV_HOME/.local/share" \
+    /usr/local/bin/playpex-games import "$HERE/games/defaults.json" "$HOME_PKG/contents/art"
+# the launchers of before (the home lists the database's games now)
+rm -f /usr/share/applications/playpex-game-*.desktop /usr/share/icons/hicolor/256x256/apps/playpex-game-*.png
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 update-desktop-database -q /usr/share/applications || true
 
-step "The games, then Playpex TV and YouTube, first in the favourites"
+step "Playpex TV and YouTube, first in the favourites"
 install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config"
-PINS=(/usr/share/applications/playpex-game-god-of-war.desktop
-    /usr/share/applications/playpex-game-rdr2.desktop
-    /usr/share/applications/playpex-game-black-ops-2.desktop
-    /usr/share/applications/playpex-game-rocket-league.desktop
-    /usr/share/applications/playpex-tv.desktop)
+PINS=(/usr/share/applications/playpex-tv.desktop)
 [ -f /usr/share/applications/vacuumtube.desktop ] && PINS+=(/usr/share/applications/vacuumtube.desktop)
 python3 -I "$HERE/pin-favourite.py" "$TV_HOME/.config/bigscreen-favs" "${PINS[@]}"
 chown "$TV_USER:$TV_USER" "$TV_HOME/.config/bigscreen-favs"
 
 step "Done"
 echo "Log in as '$TV_USER' on tty2 (Ctrl+Alt+F2): the Playpex splash, colours and fonts,"
-echo "The games first on the home row, Media Manager first in Watch."
+echo "Games: the games database (Add a game adds to it), Apps: Media Manager first."

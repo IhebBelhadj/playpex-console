@@ -248,6 +248,7 @@ Item {
     Component.onCompleted: {
         rebuild.start();
         root.loadLooks();
+        root.loadGames();
         boot.start();
     }
 
@@ -325,10 +326,10 @@ Item {
     //
     // Apps: the console's own (Media Manager, Downloads, Files), then YouTube,
     // a terminal and Chrome (the first of each found), then the ones added
-    // by hand (Library › an app › X › Add). Games: the games with art, the
-    // favourites, the ones added here, the recent ones, a few more, then the
-    // ones added by hand. Taken off (Remove from the home): in none of them,
-    // still in the Library.
+    // by hand (Library › an app › X › Add). Games: the games database's
+    // (playpex-games: Add a game adds to it), the ones for this profile, then
+    // the ones added by hand from the Library. Taken off (Remove from the
+    // home): in none of them, still in the Library.
     readonly property var defaultApps: [
         [root.playpexId], ["playpex-downloads"], ["playpex-files"],
         ["vacuumtube.desktop", "com.github.vacuumtube.desktop", "youtube.desktop"],
@@ -354,8 +355,36 @@ Item {
         rebuild.restart();
     }
 
-    // the looks set (playpex-games art-list): {app id: {name, poster, card, backdrop, logo, noLogo}}
+    // the looks set (playpex-games art-list): {"": everyone's, <profile id>: the
+    // profile's} of {app id: {name, poster, card, backdrop, logo, noLogo}}
     property var looks: ({})
+    readonly property string profileId: PlaypexClient.profile ? PlaypexClient.profile.id : ""
+    onProfileIdChanged: rebuild.restart()
+
+    // the games database (playpex-games list): the Games row, the profile's
+    // (a game is everyone's, or some profiles'); placeholders until it's read
+    property var gameDb: []
+    property bool gamesLoading: true
+    function loadGames() {
+        gameHelper.call(["list"], v => {
+            if (Array.isArray(v)) root.gameDb = v;
+            root.gamesLoading = false;
+            rebuild.restart();
+        });
+    }
+    function forProfile(g) {
+        return !g.profiles || g.profiles.length === 0 || g.profiles.indexOf(root.profileId) >= 0;
+    }
+    function dbEntry(g) {
+        const file = p => p ? "file://" + p : "";
+        return root.applyLook({
+            id: g.id, name: g.name, comment: g.comment || "", category: "games",
+            icon: g.art && g.art.poster ? file(g.art.poster) : "applications-games",
+            running: root.taskIndex(g.id) >= 0, favourite: false, db: true, slug: g.slug, profiles: g.profiles || [],
+            poster: file(g.art && g.art.poster), card: file(g.art && g.art.card),
+            backdrop: file(g.art && g.art.backdrop), logo: file(g.art && g.art.logo), tint: ""
+        });
+    }
     GamesUi.GameHelper { id: gameHelper }
     function loadLooks() {
         gameHelper.call(["art-list"], v => {
@@ -364,7 +393,9 @@ Item {
         });
     }
     function applyLook(e) {
-        const l = root.looks[e.id];
+        const mine = (root.looks[root.profileId] || {})[e.id];
+        const everyone = (root.looks[""] || {})[e.id];
+        const l = mine || everyone ? Object.assign({}, everyone || {}, mine || {}) : null;
         if (!l) return e;
         const file = p => p ? "file://" + p : "";
         if (l.name) e.name = l.name;
@@ -390,6 +421,13 @@ Item {
         for (const b of root.builtins.filter(b => !b.category)) {
             everything.push(root.builtinEntry(b));
         }
+        // the database's games as the database has them (others' profiles' left out)
+        for (let i = everything.length - 1; i >= 0; --i) {
+            if (everything[i].id.indexOf("playpex-custom-") === 0) everything.splice(i, 1);
+        }
+        for (const g of root.gameDb) {
+            if (root.forProfile(g)) everything.push(root.dbEntry(g));
+        }
         const entryFor = id => {
             const b = root.builtins.find(x => x.id === id && !x.category);
             return b ? root.builtinEntry(b) : byId[id] ? root.entry(byId[id], false) : null;
@@ -409,33 +447,17 @@ Item {
         for (const candidates of root.defaultApps) {
             add(entryFor(candidates.find(id => id.indexOf("playpex-") === 0 && id.indexOf(".desktop") < 0 || byId[id])), "apps");
         }
-        // Games
-        for (let i = 0; i < favourites.count; ++i) {
-            const o = favourites.objectAt(i);
-            if (o && o.storageId && byId[o.storageId]) add(root.entry(byId[o.storageId], true), "games");
+        // Games: the database's, this profile's, in its order
+        for (const g of root.gameDb) {
+            if (root.forProfile(g)) add(root.dbEntry(g), "games");
         }
-        for (const e of everything) {
-            if (e.id.indexOf("playpex-custom-") === 0) add(e, "games");
-        }
-        for (let i = 0; i < recent.count; ++i) {
-            const o = recent.objectAt(i);
-            const id = o ? o.storageId : "";
-            if (id && byId[id] && !Plasmoid.applicationListModel.isApplicationBlocklisted(id)) add(root.entry(byId[id], false), "games");
-        }
-        for (const e of everything) {
-            if (rows.games.length < 8) add(e, "games");
-        }
-        // the games with art (art/index.js's order) lead
-        const rank = (e) => {
-            const i = Art.ids.indexOf(root.bareId(e.id));
-            return i < 0 ? Art.ids.length : i;
-        };
-        rows.games.sort((a, b) => rank(a) - rank(b));   // stable: the rest keep their order
         // then what was added by hand, in its order, to its own row
         for (const id of root.pinnedApps) add(entryFor(id));
-        // Add a game: the last game
-        for (const b of root.builtins.filter(b => b.category === "games")) {
-            rows.games.push(root.builtinEntry(b));
+        // Add a game: the last game (once the games are read)
+        if (!root.gamesLoading) {
+            for (const b of root.builtins.filter(b => b.category === "games")) {
+                rows.games.push(root.builtinEntry(b));
+            }
         }
 
         root.libraryApps = everything.sort((a, b) => a.name.localeCompare(b.name));
@@ -488,6 +510,7 @@ Item {
         onHideRequested: (id) => root.hideApp(id)
         onPinRequested: (id) => root.pinApp(id)
         hiddenApps: root.hiddenApps
+        gamesLoading: root.gamesLoading
         onCloseRequested: (id) => root.close(id)
         onSearchRequested: Plasmoid.openSearch()
         onSettingsRequested: settingsScreen.open()
@@ -540,16 +563,20 @@ Item {
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
         files: files
+        profileId: root.profileId
+        profiles: PlaypexClient.profiles
         onDone: Qt.callLater(() => { if (!files.active) home.forceActiveFocus(); })
         // the new game's .desktop, a new look: the lists read them again
         onSaved: (id) => {
             root.removedIds = root.removedIds.filter(x => x !== id);
+            root.loadGames();
             if (root.hiddenApps.indexOf(id) >= 0) Plasmoid.configuration.hiddenApps = root.hiddenApps.filter(x => x !== id);
             root.loadLooks();
         }
         // gone from the home at once (its .desktop goes after)
         onRemoved: (id) => {
             root.removedIds = root.removedIds.concat([id]);
+            root.loadGames();
             Plasmoid.configuration.pinnedApps = root.pinnedApps.filter(x => x !== id);
             root.loadLooks();
         }

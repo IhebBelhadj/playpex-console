@@ -74,6 +74,9 @@ FocusScope {
     signal hideRequested(string id)
     signal pinRequested(string id)
     property var hiddenApps: []
+    // the games database is being read: placeholders where the games go
+    property bool gamesLoading: false
+    readonly property bool loadingRow: gamesLoading && category === "games"
 
     // the More menu of an app (the focused tile's, or the Library's)
     function moreFor(app, inLibrary) {
@@ -839,7 +842,7 @@ FocusScope {
             id: row
             focus: true
             visible: !root.watching
-            opacity: library.open ? 0 : 1
+            opacity: library.open || root.loadingRow ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: 0
             y: 180 * root.u
@@ -956,7 +959,7 @@ FocusScope {
         Item {
             id: hero
             visible: !root.watching
-            opacity: library.open ? 0 : 1
+            opacity: library.open || root.loadingRow ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: root.leftMargin
             y: row.y + row.height + 150 * root.u
@@ -1121,6 +1124,49 @@ FocusScope {
                             Keys.onRightPressed: sounds.play(sounds.edge)
                             onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
                         }
+                    }
+                }
+            }
+        }
+
+        // ── loading: where the games go, a wave of light across the tiles and
+        // the title lines until the games database is read ──
+        Item {
+            id: placeholders
+            anchors.fill: parent
+            visible: opacity > 0
+            opacity: root.loadingRow && !root.watching && !library.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 300 } }
+            readonly property var shapes: [
+                // x, y, w, h, radius (the big tile, five small ones, the title, a line)
+                [0, 0, row.bigW, row.bigH, 26],
+                [row.bigW + 60, (row.bigH - row.smallH) / 2, row.smallW, row.smallH, 20],
+                [row.bigW + 60 + (row.smallW + row.gap), (row.bigH - row.smallH) / 2, row.smallW, row.smallH, 20],
+                [row.bigW + 60 + 2 * (row.smallW + row.gap), (row.bigH - row.smallH) / 2, row.smallW, row.smallH, 20],
+                [row.bigW + 60 + 3 * (row.smallW + row.gap), (row.bigH - row.smallH) / 2, row.smallW, row.smallH, 20],
+                [row.bigW + 60 + 4 * (row.smallW + row.gap), (row.bigH - row.smallH) / 2, row.smallW, row.smallH, 20],
+                [0, row.bigH + 150 * root.u, 560 * root.u, 84 * root.u, 18],
+                [0, row.bigH + 260 * root.u, 400 * root.u, 26 * root.u, 13]
+            ]
+            Repeater {
+                model: placeholders.shapes
+                Rectangle {
+                    required property var modelData
+                    required property int index
+                    x: root.leftMargin + modelData[0]
+                    y: row.y + modelData[1]
+                    width: modelData[2]
+                    height: modelData[3]
+                    radius: modelData[4] * root.u
+                    color: Qt.rgba(1, 1, 1, 0.07)
+                    // the wave: each a beat after the one before
+                    SequentialAnimation on opacity {
+                        running: placeholders.visible && !PlaypexTheme.reduceMotion
+                        loops: Animation.Infinite
+                        PauseAnimation { duration: index * 90 }
+                        NumberAnimation { from: 0.45; to: 1; duration: 520; easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 1; to: 0.45; duration: 520; easing.type: Easing.InOutSine }
+                        PauseAnimation { duration: (8 - index) * 90 }
                     }
                 }
             }

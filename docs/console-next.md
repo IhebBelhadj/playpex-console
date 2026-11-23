@@ -98,12 +98,12 @@ committed.
 
 - [x] The build's SteamGridDB key reached the session's environment only on
   a fresh user manager: install.sh also writes it as a file (tv only).
-- [ ] No home before "Choose a profile": the home shows only once a profile
+- [x] No home before "Choose a profile": the home shows only once a profile
   is chosen (it flashed between the boot and the picker).
-- [ ] The games come from one games database (playpex-games: game.json per
+- [x] The games come from one games database (playpex-games: game.json per
   game), the four first games included (shell/games/defaults.json, imported
   on install; play-game still starts the ones that need its care). Nothing
   special about them in the home: edit, look, remove like any other.
-- [ ] A game is everyone's or one profile's (Add a game: Who it's for); the
+- [x] A game is everyone's or one profile's (Add a game: Who it's for); the
   Games row is the profile's; a look set by a profile is that profile's.
-- [ ] Loading: the Games row shows placeholders while the database is read.
+- [x] Loading: the Games row shows placeholders while the database is read.
