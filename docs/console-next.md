@@ -86,5 +86,10 @@ committed.
   ~/.local/share/playpex-console/art/<app id>/.
 
 ## 7. Tabs: the depth of field, redesigned
-- [ ] A better look and motion for the shelf stepping back when the tabs
-  have the focus (/frontend-design).
+- [x] A better look and motion for the shelf stepping back when the tabs
+  have the focus (/frontend-design): a rack focus. The shelf sinks a little
+  and shrinks towards the tabs, its blur following the move as a lens racks;
+  ink rises from the bottom (further from the tabs, darker); a warm light
+  comes up behind the tabs, which come forward with a small overshoot.
+  Stepping back slow and deep (560 ms), coming forward quick (300 ms);
+  none with reduced motion.

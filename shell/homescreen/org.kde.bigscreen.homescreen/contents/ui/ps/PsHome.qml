@@ -443,8 +443,48 @@ FocusScope {
         opacity: library.open ? 0 : front ? 1 : 0.78
         scale: front ? 1 : 0.8
         transformOrigin: Item.Left
-        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: root.motion(260); easing.type: Easing.OutCubic } }
+        // forward with a small overshoot, as if lifted towards you; back plainly
+        Behavior on scale {
+            NumberAnimation {
+                duration: root.motion(brandBar.front ? 460 : 300)
+                easing.type: brandBar.front ? Easing.OutBack : Easing.OutCubic
+                easing.overshoot: 1.6
+            }
+        }
+
+        // the light where the focus went: a soft warm glow behind the tabs (a
+        // round gradient, squashed to a wide ellipse)
+        Shape {
+            id: glow
+            readonly property real d: Math.max(tabs.width * 1.6, 400 * root.u)
+            z: -1
+            x: tabs.x + tabs.width / 2 - d / 2
+            y: tabs.height / 2 - d / 2
+            width: d
+            height: d
+            transform: Scale { origin.x: glow.d / 2; origin.y: glow.d / 2; yScale: 0.3 }
+            preferredRendererType: Shape.CurveRenderer
+            opacity: depth.recede
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: glow.d / 2
+                    centerY: glow.d / 2
+                    centerRadius: glow.d / 2
+                    focalX: glow.d / 2
+                    focalY: glow.d / 2
+                    GradientStop { position: 0; color: Qt.rgba(1, 0.93, 0.78, 0.24) }
+                    GradientStop { position: 0.5; color: Qt.rgba(1, 0.93, 0.78, 0.08) }
+                    GradientStop { position: 1; color: Qt.rgba(1, 0.93, 0.78, 0) }
+                }
+                startX: 0; startY: 0
+                PathLine { x: glow.d; y: 0 }
+                PathLine { x: glow.d; y: glow.d }
+                PathLine { x: 0; y: glow.d }
+                PathLine { x: 0; y: 0 }
+            }
+        }
 
         Image {
             id: brandMark
@@ -736,27 +776,55 @@ FocusScope {
         }
     }
 
-    // ── depth of field: on the top bar (the tabs, Search, Settings…) the
-    // shelf, its details and Watch step back, out of focus: blurred, a little
-    // dimmed and a touch smaller, so what you are choosing stands in front.
-    // The blur's layer is only on while there is blur ──
+    // ── depth of field: a rack focus, as a camera pulls focus from the
+    // shelf to the top bar (the tabs, Search, Settings…). The shelf, its
+    // details and Watch recede: they sink a little and shrink towards the
+    // tabs, and only then go soft (the blur follows the move, as a lens
+    // racks); a veil of ink rises from the bottom, so the further from the
+    // tabs, the darker; a light comes up behind the tabs. Stepping back is
+    // slow and deep, coming forward quick and sharp. `recede` drives the
+    // move, `defocus` the blur (its layer only while there is blur) ──
+    function motion(ms) { return PlaypexTheme.reduceMotion ? 0 : ms; }
     Item {
         id: depth
         readonly property bool back: tabs.activeFocus || utilities.activeFocus
-        property real blurLevel: back ? 0.5 : 0
+        property real recede: 0
+        property real defocus: 0
         width: root.width
         height: root.height
-        opacity: back ? 0.62 : 1
-        scale: back ? 0.985 : 1
-        transformOrigin: Item.Bottom
-        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        Behavior on blurLevel { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        layer.enabled: blurLevel > 0.01
+        opacity: 1 - 0.16 * recede
+        scale: 1 - 0.035 * recede
+        transformOrigin: Item.Top
+        transform: Translate { y: 26 * root.u * depth.recede }
+        states: State {
+            name: "back"
+            when: depth.back
+            PropertyChanges { target: depth; recede: 1; defocus: 1 }
+        }
+        transitions: [
+            Transition {
+                to: "back"
+                ParallelAnimation {
+                    NumberAnimation { target: depth; property: "recede"; duration: root.motion(560); easing.type: Easing.OutQuint }
+                    SequentialAnimation {
+                        PauseAnimation { duration: root.motion(90) }
+                        NumberAnimation { target: depth; property: "defocus"; duration: root.motion(460); easing.type: Easing.InOutSine }
+                    }
+                }
+            },
+            Transition {
+                from: "back"
+                ParallelAnimation {
+                    NumberAnimation { target: depth; property: "defocus"; duration: root.motion(170); easing.type: Easing.OutCubic }
+                    NumberAnimation { target: depth; property: "recede"; duration: root.motion(300); easing.type: Easing.OutCubic }
+                }
+            }
+        ]
+        layer.enabled: defocus > 0.01
         layer.effect: MultiEffect {
             blurEnabled: true
-            blur: depth.blurLevel
-            blurMax: 40
+            blur: 0.62 * depth.defocus
+            blurMax: 48
             autoPaddingEnabled: false
         }
 
@@ -1073,6 +1141,21 @@ FocusScope {
                 NumberAnimation { target: watch; property: "x"; from: rowSlide.from; to: 0; duration: 380; easing.type: Easing.OutQuint }
                 NumberAnimation { target: watch; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
             }
+        }
+    }
+
+    // the veil of the rack focus: ink rising from the bottom while the shelf
+    // is out of focus, so the further from the tabs, the darker
+    Rectangle {
+        y: brandBar.y + brandBar.height + 40 * root.u
+        width: root.width
+        height: root.height - y
+        opacity: depth.recede
+        visible: opacity > 0.01
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.alpha(PlaypexTheme.ink, 0) }
+            GradientStop { position: 0.55; color: Qt.alpha(PlaypexTheme.ink, 0.35) }
+            GradientStop { position: 1; color: Qt.alpha(PlaypexTheme.ink, 0.72) }
         }
     }
 
