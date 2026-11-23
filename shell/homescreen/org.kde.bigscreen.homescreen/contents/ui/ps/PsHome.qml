@@ -68,6 +68,33 @@ FocusScope {
     signal searchRequested()
     // a game added on the console (playpex-custom-<slug>.desktop): its form
     signal editGameRequested(string id)
+    // More (beside Open), the Library's X: how an app looks, off the home,
+    // added to its row
+    signal lookRequested(var app)
+    signal hideRequested(string id)
+    signal pinRequested(string id)
+    property var hiddenApps: []
+
+    // the More menu of an app (the focused tile's, or the Library's)
+    function moreFor(app, inLibrary) {
+        if (!app || app.id === "playpex-add-game" || app.id === root.libraryId) return [];
+        const o = [{ key: "look", label: root.translate("Edit how it looks"), icon: "image" }];
+        if (String(app.id).indexOf("playpex-custom-") === 0) o.push({ key: "game", label: root.translate("Edit the game"), icon: "edit" });
+        if (inLibrary) {
+            const onHome = (root.rows[app.category] || []).some(a => a.id === app.id);
+            if (!onHome) o.unshift({ key: "pin", label: root.hiddenApps.indexOf(app.id) >= 0 ? root.translate("Show on the home again")
+                : app.category === "games" ? root.translate("Add to Games") : app.category === "watch" ? root.translate("Add to Watch") : root.translate("Add to Apps"), icon: "plus" });
+        } else {
+            o.push({ key: "hide", label: root.translate("Remove from the home"), icon: "trash" });
+        }
+        return o;
+    }
+    function openMore(app, anchor, inLibrary) {
+        const items = moreFor(app, inLibrary);
+        if (items.length === 0) { sounds.play(sounds.edge); return; }
+        moreMenu.app = app;
+        moreMenu.open(anchor, items);
+    }
     signal settingsRequested()
     // the profile on the console (its picture top right): A opens "Choose a profile"
     property string profileName: ""
@@ -155,6 +182,7 @@ FocusScope {
     // what the controller's buttons do now (HomeScreen's HintBar)
     readonly property var hints: {
         if (launchScreen.open) return [];
+        if (moreMenu.shown) return moreMenu.hints;
         let a = "";
         if (library.open) a = translate("Open");
         else if (tabs.activeFocus) a = "";
@@ -163,12 +191,13 @@ FocusScope {
             const c = watch.current;
             a = watch.onShortcut ? (watch.mediaManager && watch.mediaManager.running ? translate("Switch to") : translate("Open"))
                 : !c ? "" : c.kind === "title" ? translate("Details") : translate("Open");
-        } else if (actions.activeFocus) a = closeButton.activeFocus ? translate("Close") : openButton.text;
+        } else if (actions.activeFocus) a = closeButton.activeFocus ? translate("Close") : editButton.activeFocus ? translate("More") : openButton.text;
         else a = isLibraryTile ? translate("Open") : current && current.running ? translate("Switch to") : translate("Open");
         const h = [];
         if (a) h.push({ button: "A", label: a });
         if (canGoBack) h.push({ button: "B", label: translate("Back") });
         if (!library.open) h.push({ button: "X", label: translate("Search") });
+        else h.push({ button: "X", label: translate("Options") });
         if (!library.open) h.push({ button: "LB RB", label: translate("Switch tab") });
         return h;
     }
@@ -1000,15 +1029,15 @@ FocusScope {
                             onVisibleChanged: if (!visible && activeFocus) openButton.forceActiveFocus()
                         }
 
-                        // a game added on the console: its name, program, art, options
+                        // More: how it looks, off the home, a game added here's form
                         PsButton {
                             id: editButton
                             u: root.u
-                            visible: !!root.current && String(root.current.id).indexOf("playpex-custom-") === 0
-                            text: root.translate("Edit")
+                            visible: root.moreFor(root.current, false).length > 0
+                            text: root.translate("More")
                             onClicked: {
                                 sounds.play(sounds.select);
-                                root.editGameRequested(root.current.id);
+                                root.openMore(root.current, editButton, false);
                             }
                             Keys.onLeftPressed: {
                                 sounds.play(sounds.move);
@@ -1057,6 +1086,7 @@ FocusScope {
         translate: root.translate
         displayFont: root.displayFont
         apps: root.library
+        onOptionsRequested: (app, item) => root.openMore(app, item, true)
         onLaunchRequested: (id) => {
             const app = root.library.find(a => a.id === id) || { id: id, name: "", icon: "" };
             const rect = library.currentRect(root);
@@ -1074,5 +1104,23 @@ FocusScope {
         u: root.u
         translate: root.translate
         displayFont: root.displayFont
+    }
+
+    // More: how an app looks, off the home, added to its row
+    PsContextMenu {
+        id: moreMenu
+        property var app: null
+        z: 20
+        u: root.u
+        sounds: sounds
+        translate: root.translate
+        onChosen: (key) => {
+            const app = moreMenu.app;
+            if (!app) return;
+            if (key === "look") root.lookRequested(app);
+            else if (key === "game") root.editGameRequested(app.id);
+            else if (key === "hide") { root.hideRequested(app.id); root.focusMain(); }
+            else if (key === "pin") root.pinRequested(app.id);
+        }
     }
 }

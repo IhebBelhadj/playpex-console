@@ -2,6 +2,12 @@
 //
 //   start()        the file explorer first (the game's program), then the form
 //   edit(slug)     a game added before: its form, Save and Remove
+//   look(app)      any app or game of the home (its entry): how it looks, its
+//                  name, cover, background and logo; Save, Original look,
+//                  Remove from the home
+//
+// Each picture opens a gallery (ArtGallery): the Steam match's covers,
+// backgrounds and logos (playpex-games options), a picture from Files, none.
 //
 // The form: its name (found from the program's path, then matched on the
 // Steam store: the match brings the art, and the Steam app id for
@@ -26,9 +32,11 @@ FocusScope {
     property var files: null
     property alias helperProgram: helper.program
 
-    // added or changed (its app id: playpex-custom-<slug>.desktop), removed
+    // added or changed (its app id: playpex-custom-<slug>.desktop), removed;
+    // an app to take off the home (look(): Remove from the home)
     signal saved(string appId)
     signal removed(string appId)
+    signal hideRequested(string appId)
     signal done()
 
     readonly property real u: height / 1080
@@ -50,14 +58,30 @@ FocusScope {
     property string options: ""
     property var appid: null
     property string steamName: ""
-    property var art: ({ poster: "", backdrop: "", logo: "" })      // files chosen; "": Steam's
+    // chosen: a URL, a file, "none" (the logo); "": Steam's, or as it is
+    property var art: ({ poster: "", backdrop: "", logo: "" })
+    // "add", "edit" (a game added here), "look" (any app: `app`, its entry)
+    property string mode: "add"
+    property var app: null
+    // the pictures to choose from (playpex-games options, for the match)
+    property var gallery: ({ poster: [], backdrop: [], logo: [] })
+    onAppidChanged: {
+        root.gallery = { poster: [], backdrop: [], logo: [] };
+        if (root.appid) {
+            const want = root.appid;
+            helper.call(["options", String(want)], r => { if (root.appid === want && !r.error) root.gallery = r; });
+        }
+    }
     property var matches: []
     property var compats: []
     property string status: ""        // what it's doing, or what went wrong
 
     readonly property string steamArt: "https://cdn.cloudflare.steamstatic.com/steam/apps/"
     function picture(kind) {
-        if (art[kind]) return "file://" + art[kind];
+        const a = art[kind];
+        if (a === "none") return "";
+        if (a) return /^https?:/.test(a) ? a : "file://" + a;
+        if (mode === "look") return app && app[kind] && !(kind === "logo" && app.noLogo) ? String(app[kind]) : "";
         if (slug && !appidChanged) return !root.folder ? "" : "file://" + root.folder + "/" + (kind === "poster" ? "poster.jpg" : kind === "backdrop" ? "backdrop.jpg" : "logo.png");
         if (!appid) return "";
         return steamArt + appid + "/" + (kind === "poster" ? "library_600x900_2x.jpg" : kind === "backdrop" ? "library_hero.jpg" : "logo.png");
@@ -69,7 +93,7 @@ FocusScope {
     function reset() {
         root.slug = ""; root.name = ""; root.exe = ""; root.options = ""; root.appid = null; root.savedAppid = null;
         root.steamName = ""; root.art = { poster: "", backdrop: "", logo: "" }; root.matches = []; root.status = "";
-        root.folder = ""; root.index = 0;
+        root.folder = ""; root.index = 0; root.buttonIndex = 0; root.mode = "add"; root.app = null;
     }
     function loadCompats(then) {
         helper.call(["compat"], v => {
@@ -80,6 +104,7 @@ FocusScope {
 
     function start() {
         reset();
+        root.mode = "add";
         root.active = true;
         main.forceActiveFocus();
         loadCompats();
@@ -87,6 +112,7 @@ FocusScope {
     }
     function edit(gameSlug) {
         reset();
+        root.mode = "edit";
         root.slug = gameSlug;
         root.folder = (root.files ? root.files.home : "") + "/.local/share/playpex-console/games/" + gameSlug;
         root.active = true;
@@ -99,6 +125,17 @@ FocusScope {
             root.appid = g.appid || null; root.savedAppid = root.appid; root.steamName = g.steamName || "";
             root.folder = (root.files ? root.files.home : "") + "/.local/share/playpex-console/games/" + gameSlug;
         }));
+    }
+    // how an app or a game looks (its entry of the home); its pictures from
+    // the Steam store when it's there
+    function look(entry) {
+        reset();
+        root.mode = "look";
+        root.app = entry;
+        root.name = entry.name || "";
+        root.active = true;
+        main.forceActiveFocus();
+        search(entry.steamName || entry.name || "", true, true);
     }
     function close() {
         root.active = false;
@@ -131,7 +168,8 @@ FocusScope {
     }
 
     // the Steam store's matches for some words; `pick`: take the right one
-    function search(words, pick) {
+    // (`strict`: only one named so, else none)
+    function search(words, pick, strict) {
         root.status = t("Looking on the Steam store…");
         helper.call(["search", words], r => {
             root.matches = r.items || [];
@@ -141,7 +179,7 @@ FocusScope {
             const want = norm(words);
             const m = root.matches.find(x => norm(x.name) === want)
                 || root.matches.find(x => norm(x.name).indexOf(want) === 0 || want.indexOf(norm(x.name)) === 0)
-                || root.matches[0];
+                || (strict ? null : root.matches[0]);
             root.match(m);
         });
     }
@@ -153,10 +191,23 @@ FocusScope {
         }
         root.appid = m.appid;
         root.steamName = m.name;
-        root.name = m.name;
+        if (root.mode !== "look") root.name = m.name;
     }
 
     function save() {
+        if (root.mode === "look") {
+            sounds.play(sounds.select);
+            root.status = t("Saving…");
+            const spec = {};
+            if (root.name !== root.app.name) spec.name = root.name;
+            for (const k of ["poster", "backdrop", "logo"]) if (root.art[k]) spec[k] = root.art[k];
+            helper.call(["art-set", root.app.id, helper.b64(spec)], r => {
+                root.status = "";
+                root.saved(root.app.id);
+                close();
+            });
+            return;
+        }
         if (!root.name || !root.exe) {
             root.status = t("A game needs a name and a program");
             return;
@@ -185,17 +236,35 @@ FocusScope {
 
     // ── the rows ──
     readonly property string compatLabel: (compats.find(c => c.id === compat) || { label: compat || t("Linux") }).label
-    readonly property var rows: [
+    function artLabel(kind) {
+        const a = root.art[kind];
+        if (a === "none") return t("None: its name instead");
+        if (a) {
+            const o = (root.gallery[kind] || []).find(x => x.url === a);
+            return o ? o.label : a.split("/").pop();
+        }
+        if (root.mode === "look") return t("As it is");
+        return root.slug && !root.appidChanged ? t("As it is") : root.appid ? t("From Steam") : t("None");
+    }
+    readonly property var rows: root.mode === "look" ? [
+        { key: "name", label: t("Name"), value: root.name || t("Not named") },
+        { key: "match", label: t("Pictures from"), value: root.appid ? root.steamName + "  (" + t("Steam") + ")" : t("Not found on Steam: choose pictures from Files") },
+        { key: "poster", label: t("Cover"), value: root.artLabel("poster") },
+        { key: "backdrop", label: t("Background"), value: root.artLabel("backdrop") },
+        { key: "logo", label: t("Logo"), value: root.artLabel("logo") }
+    ] : [
         { key: "name", label: t("Name"), value: root.name || t("Not named yet") },
         { key: "match", label: t("Which game it is"), value: root.appid ? root.steamName + "  (" + t("Steam") + ")" : t("Not matched: no art, no achievements") },
         { key: "exe", label: t("Program"), value: root.exe },
         { key: "compat", label: t("Run with"), value: root.compatLabel },
         { key: "options", label: t("Launch options"), value: root.options || t("None") },
-        { key: "poster", label: t("Cover"), value: root.art.poster ? root.art.poster.split("/").pop() : root.appid ? t("From Steam") : t("None") },
-        { key: "backdrop", label: t("Background"), value: root.art.backdrop ? root.art.backdrop.split("/").pop() : root.appid ? t("From Steam") : t("None") },
-        { key: "logo", label: t("Logo"), value: root.art.logo ? root.art.logo.split("/").pop() : root.appid ? t("From Steam") : t("None") }
+        { key: "poster", label: t("Cover"), value: root.artLabel("poster") },
+        { key: "backdrop", label: t("Background"), value: root.artLabel("backdrop") },
+        { key: "logo", label: t("Logo"), value: root.artLabel("logo") }
     ]
-    readonly property var buttons: root.slug
+    readonly property var buttons: root.mode === "look"
+        ? [{ key: "save", label: t("Save") }, { key: "original", label: t("Original look") }, { key: "hide", label: t("Remove from the home") }]
+        : root.slug
         ? [{ key: "save", label: t("Save") }, { key: "remove", label: t("Remove from Games") }]
         : [{ key: "save", label: t("Add to Games") }]
     // the focus: a row (0 … rows.length - 1), then the buttons
@@ -207,7 +276,14 @@ FocusScope {
         if (atButtons) {
             const b = buttons[buttonIndex];
             if (b.key === "save") save();
-            else { menu.purpose = "remove"; menu.open(buttonRow, [{ key: "yes", label: t("Remove it (its files stay)"), icon: "trash" }, { key: "no", label: t("Keep it"), icon: "check" }]); }
+            else if (b.key === "original") {
+                sounds.play(sounds.select);
+                helper.call(["art-clear", root.app.id], () => { root.saved(root.app.id); close(); });
+            } else {
+                menu.purpose = b.key;
+                menu.open(buttonRow, [{ key: "yes", label: b.key === "hide" ? t("Remove it from the home") : t("Remove it (its files stay)"), icon: "trash" },
+                    { key: "no", label: t("Keep it"), icon: "check" }]);
+            }
             return;
         }
         const r = rows[index];
@@ -223,11 +299,21 @@ FocusScope {
             menu.purpose = "compat";
             menu.open(rowList.itemAt(index) || rowsColumn, compats.map(c => ({ key: c.id, label: c.label, icon: c.id === root.compat ? "check" : "gamepad" })), root.compat);
         } else {
-            menu.purpose = r.key;
-            menu.open(rowList.itemAt(index) || rowsColumn, [
-                { key: "file", label: t("Choose a picture…"), icon: "image" },
-                { key: "steam", label: root.appid ? t("Use Steam's") : t("None"), icon: "restart" }
-            ]);
+            // a picture: the gallery
+            const kind = r.key;
+            artGallery.open(kind, root.gallery[kind] || [], root.art[kind], choice => {
+                main.forceActiveFocus();
+                if (!choice) return;
+                const set = v => { const a = Object.assign({}, root.art); a[kind] = v; root.art = a; };
+                if (choice.url) set(choice.url);
+                else if (choice.none) set("none");
+                else if (choice.file && root.files) {
+                    root.files.pickFile({ title: t("Choose a picture"), filters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG"] }, path => {
+                        main.forceActiveFocus();
+                        if (path) set(path);
+                    });
+                }
+            });
         }
     }
     function askText(key, title, value, max) {
@@ -242,6 +328,7 @@ FocusScope {
 
     readonly property var hints: menu.shown ? menu.hints
         : keyboard.visible ? []
+        : artGallery.visible ? artGallery.hints
         : matchView.visible ? [{ button: "A", label: t("Choose") }, { button: "B", label: t("Back") }]
         : [{ button: "A", label: atButtons ? buttons[buttonIndex].label : t("Change") }, { button: "B", label: t("Cancel") }]
 
@@ -316,7 +403,7 @@ FocusScope {
         id: heading
         x: root.side
         y: 52 * root.u
-        text: root.slug ? t("Edit the game") : t("Add a game")
+        text: root.mode === "look" ? t("Edit how it looks") : root.slug ? t("Edit the game") : t("Add a game")
         color: PlaypexTheme.white
         font.family: ConsoleTheme.displayFont
         font.weight: Font.ExtraBold
@@ -434,7 +521,7 @@ FocusScope {
                     u: root.u
                     large: index === 0
                     text: modelData.label
-                    icon: modelData.key === "save" ? "check" : "trash"
+                    icon: modelData.key === "save" ? "check" : modelData.key === "original" ? "restart" : "trash"
                     focused: root.atButtons && root.buttonIndex === index && main.activeFocus
                     onClicked: { main.forceActiveFocus(); root.index = root.rows.length; root.buttonIndex = index; root.activate(); }
                 }
@@ -568,23 +655,17 @@ FocusScope {
                 root.compat = key;
             } else if (purpose === "remove") {
                 if (key === "yes") root.remove();
-            } else {
-                const kind = purpose;
-                if (key === "steam") {
-                    const a = Object.assign({}, root.art);
-                    a[kind] = "";
-                    root.art = a;
-                } else if (root.files) {
-                    root.files.pickFile({ title: t("Choose a picture"), filters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG"] }, path => {
-                        main.forceActiveFocus();
-                        if (!path) return;
-                        const a = Object.assign({}, root.art);
-                        a[kind] = path;
-                        root.art = a;
-                    });
-                }
+            } else if (purpose === "hide") {
+                if (key === "yes") { root.hideRequested(root.app.id); close(); }
             }
         }
+    }
+
+    ArtGallery {
+        id: artGallery
+        u: root.u
+        sounds: sounds
+        translate: root.translate
     }
 
     // the name, the launch options, a search

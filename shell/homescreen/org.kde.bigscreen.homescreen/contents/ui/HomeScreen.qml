@@ -247,6 +247,7 @@ Item {
     // the boot sequence first (ksplash is gone by now), then "Choose a profile"
     Component.onCompleted: {
         rebuild.start();
+        root.loadLooks();
         boot.start();
     }
 
@@ -269,12 +270,12 @@ Item {
     ]
     function builtinEntry(b) {
         const dir = Qt.resolvedUrl("../art/" + b.id + "/");
-        return {
+        return root.applyLook({
             id: b.id, name: b.name, icon: b.icon, comment: b.comment, category: b.category || "apps",
             running: false, favourite: false, builtin: true,
             poster: dir + "poster.jpg", card: dir + "card.jpg", backdrop: dir + "backdrop.jpg", logo: dir + "logo.png",
             tint: Art.tints[b.id] || ""
-        };
+        });
     }
     function openBuiltin(id) {
         if (id === "playpex-downloads") downloads.open();
@@ -283,6 +284,9 @@ Item {
     }
 
     function entry(o, favourite) {
+        return root.applyLook(root.baseEntry(o, favourite));
+    }
+    function baseEntry(o, favourite) {
         const e = {
             id: o.storageId,
             name: o.storageId === root.playpexId ? i18n("Media Manager") : o.name,
@@ -316,6 +320,63 @@ Item {
         return e;
     }
 
+    // ── what the home shows: Apps' defaults, what was added or taken off,
+    // the looks set (Edit how it looks) ──
+    //
+    // Apps: the console's own (Media Manager, Downloads, Files), then YouTube,
+    // a terminal and Chrome (the first of each found), then the ones added
+    // by hand (Library › an app › X › Add). Games: the games with art, the
+    // favourites, the ones added here, the recent ones, a few more, then the
+    // ones added by hand. Taken off (Remove from the home): in none of them,
+    // still in the Library.
+    readonly property var defaultApps: [
+        [root.playpexId], ["playpex-downloads"], ["playpex-files"],
+        ["vacuumtube.desktop", "com.github.vacuumtube.desktop", "youtube.desktop"],
+        ["org.kde.konsole.desktop", "kitty.desktop", "Alacritty.desktop", "org.wezfurlong.wezterm.desktop", "foot.desktop", "org.gnome.Console.desktop"],
+        ["google-chrome.desktop", "com.google.Chrome.desktop", "chromium.desktop", "org.chromium.Chromium.desktop"]
+    ]
+    readonly property var pinnedApps: Plasmoid.configuration.pinnedApps || []
+    readonly property var hiddenApps: Plasmoid.configuration.hiddenApps || []
+    // removed just now (its .desktop goes after: the lists catch up then)
+    property var removedIds: []
+    onPinnedAppsChanged: rebuild.restart()
+    onHiddenAppsChanged: rebuild.restart()
+
+    function hideApp(id) {
+        Plasmoid.configuration.pinnedApps = root.pinnedApps.filter(x => x !== id);
+        if (root.hiddenApps.indexOf(id) < 0) Plasmoid.configuration.hiddenApps = root.hiddenApps.concat([id]);
+        rebuild.restart();
+    }
+    function pinApp(id) {
+        Plasmoid.configuration.hiddenApps = root.hiddenApps.filter(x => x !== id);
+        const isDefault = root.defaultApps.some(c => c.indexOf(id) >= 0);
+        if (!isDefault && root.pinnedApps.indexOf(id) < 0) Plasmoid.configuration.pinnedApps = root.pinnedApps.concat([id]);
+        rebuild.restart();
+    }
+
+    // the looks set (playpex-games art-list): {app id: {name, poster, card, backdrop, logo, noLogo}}
+    property var looks: ({})
+    GamesUi.GameHelper { id: gameHelper }
+    function loadLooks() {
+        gameHelper.call(["art-list"], v => {
+            if (v && !v.error) root.looks = v;
+            rebuild.restart();
+        });
+    }
+    function applyLook(e) {
+        const l = root.looks[e.id];
+        if (!l) return e;
+        const file = p => p ? "file://" + p : "";
+        if (l.name) e.name = l.name;
+        if (l.poster) e.poster = file(l.poster);
+        if (l.card) e.card = file(l.card);
+        if (l.backdrop) e.backdrop = file(l.backdrop);
+        if (l.logo) e.logo = file(l.logo);
+        if (l.noLogo) { e.logo = ""; e.noLogo = true; }
+        e.tint = l.poster || l.backdrop ? "" : e.tint;
+        return e;
+    }
+
     function rebuildLists() {
         const byId = {};
         const everything = [];
@@ -326,49 +387,52 @@ Item {
                 everything.push(root.entry(o, false));
             }
         }
-        everything.sort((a, b) => a.name.localeCompare(b.name));
+        for (const b of root.builtins.filter(b => !b.category)) {
+            everything.push(root.builtinEntry(b));
+        }
+        const entryFor = id => {
+            const b = root.builtins.find(x => x.id === id && !x.category);
+            return b ? root.builtinEntry(b) : byId[id] ? root.entry(byId[id], false) : null;
+        };
 
+        const off = {};
+        for (const id of root.hiddenApps.concat(root.removedIds)) off[id] = true;
         const seen = {};
         const rows = { games: [], watch: [], apps: [] };
-        const add = (e) => { seen[e.id] = true; rows[e.category].push(e); };
-        // Media Manager always, first of Apps, then the console's own apps
-        if (byId[root.playpexId]) {
-            add(root.entry(byId[root.playpexId], false));
+        const add = (e, only) => {
+            if (!e || seen[e.id] || off[e.id] || (only && e.category !== only)) return;
+            seen[e.id] = true;
+            rows[e.category].push(e);
+        };
+
+        // Apps: the defaults
+        for (const candidates of root.defaultApps) {
+            add(entryFor(candidates.find(id => id.indexOf("playpex-") === 0 && id.indexOf(".desktop") < 0 || byId[id])), "apps");
         }
-        for (const b of root.builtins.filter(b => !b.category)) {
-            const e = root.builtinEntry(b);
-            add(e);
-            everything.push(e);
-        }
+        // Games
         for (let i = 0; i < favourites.count; ++i) {
             const o = favourites.objectAt(i);
-            if (o && o.storageId && !seen[o.storageId] && byId[o.storageId]) {
-                add(root.entry(byId[o.storageId], true));
-            }
+            if (o && o.storageId && byId[o.storageId]) add(root.entry(byId[o.storageId], true), "games");
+        }
+        for (const e of everything) {
+            if (e.id.indexOf("playpex-custom-") === 0) add(e, "games");
         }
         for (let i = 0; i < recent.count; ++i) {
             const o = recent.objectAt(i);
             const id = o ? o.storageId : "";
-            if (!id || seen[id] || !byId[id] || Plasmoid.applicationListModel.isApplicationBlocklisted(id)) {
-                continue;
-            }
-            add(root.entry(byId[id], false));
+            if (id && byId[id] && !Plasmoid.applicationListModel.isApplicationBlocklisted(id)) add(root.entry(byId[id], false), "games");
         }
         for (const e of everything) {
-            if (!seen[e.id] && rows[e.category].length < 8) {
-                add(e);
-            }
+            if (rows.games.length < 8) add(e, "games");
         }
-
-        // the apps with art (the games, Media Manager) lead, in art/index.js's order
+        // the games with art (art/index.js's order) lead
         const rank = (e) => {
             const i = Art.ids.indexOf(root.bareId(e.id));
             return i < 0 ? Art.ids.length : i;
         };
-        for (const key in rows) {
-            rows[key].sort((a, b) => rank(a) - rank(b));   // stable: the rest keep their order
-        }
-        rows.apps.sort((a, b) => (b.id === root.playpexId) - (a.id === root.playpexId));
+        rows.games.sort((a, b) => rank(a) - rank(b));   // stable: the rest keep their order
+        // then what was added by hand, in its order, to its own row
+        for (const id of root.pinnedApps) add(entryFor(id));
         // Add a game: the last game
         for (const b of root.builtins.filter(b => b.category === "games")) {
             rows.games.push(root.builtinEntry(b));
@@ -414,6 +478,10 @@ Item {
 
         onLaunchRequested: (id) => root.launch(id)
         onEditGameRequested: (id) => addGame.edit(id.replace(/^playpex-custom-/, "").replace(/\.desktop$/, ""))
+        onLookRequested: (app) => addGame.look(app)
+        onHideRequested: (id) => root.hideApp(id)
+        onPinRequested: (id) => root.pinApp(id)
+        hiddenApps: root.hiddenApps
         onCloseRequested: (id) => root.close(id)
         onSearchRequested: Plasmoid.openSearch()
         onSettingsRequested: settingsScreen.open()
@@ -467,9 +535,19 @@ Item {
         translate: (s) => i18n(s)
         files: files
         onDone: Qt.callLater(() => { if (!files.active) home.forceActiveFocus(); })
-        // the new game's .desktop: the app list reads it again
-        onSaved: (id) => rebuild.start()
-        onRemoved: (id) => rebuild.start()
+        // the new game's .desktop, a new look: the lists read them again
+        onSaved: (id) => {
+            root.removedIds = root.removedIds.filter(x => x !== id);
+            if (root.hiddenApps.indexOf(id) >= 0) Plasmoid.configuration.hiddenApps = root.hiddenApps.filter(x => x !== id);
+            root.loadLooks();
+        }
+        // gone from the home at once (its .desktop goes after)
+        onRemoved: (id) => {
+            root.removedIds = root.removedIds.concat([id]);
+            Plasmoid.configuration.pinnedApps = root.pinnedApps.filter(x => x !== id);
+            root.loadLooks();
+        }
+        onHideRequested: (id) => root.hideApp(id)
     }
 
     // ── Files: the file explorer, an app of Apps and the picker of every

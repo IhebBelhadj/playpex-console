@@ -26,5 +26,13 @@
     <entry name="showGames" type="Bool">
         <default>true</default>
     </entry>
+    <!-- Playpex Console: apps added to their row by hand (Library › X › Add),
+         after the row's own; and the apps and games taken off the home -->
+    <entry name="pinnedApps" type="StringList">
+        <default></default>
+    </entry>
+    <entry name="hiddenApps" type="StringList">
+        <default></default>
+    </entry>
 </group>
 </kcfg>

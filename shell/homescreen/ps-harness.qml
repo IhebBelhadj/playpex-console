@@ -48,6 +48,7 @@ Window {
             rows: ({ games: w.everything.filter(a => a.category === "games"), watch: w.everything.filter(a => a.category === "watch"), apps: w.everything.filter(a => a.category === "apps").sort((a, b) => (b.id === "playpex-tv.desktop") - (a.id === "playpex-tv.desktop") || (b.id === "playpex-downloads") - (a.id === "playpex-downloads") || (b.id === "vacuumtube.desktop") - (a.id === "vacuumtube.desktop")).slice(0, 6) })
             library: w.everything.slice().sort((a, b) => a.name.localeCompare(b.name))
             onLaunchRequested: (id) => console.warn("LAUNCH", id)
+            onLookRequested: (app) => console.warn("LOOK", app.id)
         }
         Ps.PsControlCenter {
             id: cc
@@ -81,6 +82,9 @@ Window {
     property var steps: [
         () => home.forceActiveFocus(),
         () => shot("1-games", go),
+        () => { key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Return); },
+        () => shot("1b-more", go),
+        () => { key(Qt.Key_Escape); key(Qt.Key_Up); },
         () => { ev.mouseMove(stage, 300, 300, -1, Qt.NoButton, Qt.NoModifier); ev.mouseMove(stage, 500, 420, -1, Qt.NoButton, Qt.NoModifier); console.warn("after mouse move:", InputMode.current); },
         () => { key(Qt.Key_Right); console.warn("after a key:", InputMode.current); },
         () => key(Qt.Key_Left),
@@ -100,6 +104,9 @@ Window {
         () => key(Qt.Key_Right),
         () => shot("5-utilities", go),
         () => { key(Qt.Key_Down); for (let i = 0; i < 9; i++) key(Qt.Key_Right); key(Qt.Key_Return); },
+        () => { key(Qt.Key_Right); key(Qt.Key_Menu); },
+        () => shot("5b-library-options", go),
+        () => key(Qt.Key_Escape),
         () => { console.warn("library open", home.libraryOpen, "canGoBack", home.canGoBack); key(Qt.Key_Cancel); key(Qt.Key_Escape); },
         () => console.warn("after B (Cancel+Escape): library open", home.libraryOpen),
         () => { cc.open(); cc.forceActiveFocus(); },

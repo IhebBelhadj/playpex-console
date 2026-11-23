@@ -16,6 +16,7 @@ FocusScope {
 
     property real u: 1
     property var sounds: null
+    property var translate: function (s) { return s; }
     property var items: []
     property int index: 0
     readonly property bool shown: state === "open"
@@ -92,8 +93,8 @@ FocusScope {
 
     // what the buttons do while it's open (a screen's HintBar shows these)
     readonly property var hints: [
-        { button: "A", label: qsTr("Select") },
-        { button: "B", label: qsTr("Close") }
+        { button: "A", label: root.translate("Select") },
+        { button: "B", label: root.translate("Close") }
     ]
 
     // the screen behind, a little darker

@@ -29,6 +29,8 @@ FocusScope {
     readonly property var shown: filter === "all" ? apps : apps.filter(a => a.category === filter)
 
     signal launchRequested(string id)
+    // X on an app: its More (the home's menu: add it to its row, its look)
+    signal optionsRequested(var app, Item item)
 
     function show(category) {
         root.filter = category || "all";
@@ -241,6 +243,12 @@ FocusScope {
             Keys.onDownPressed: step(0, 1)
             Keys.onReturnPressed: (event) => launchCurrent(event)
             Keys.onEnterPressed: (event) => launchCurrent(event)
+            Keys.onPressed: (event) => {
+                if (InputMode.isX(event.key) && currentItem) {
+                    root.optionsRequested(currentItem.modelData, currentItem);
+                    event.accepted = true;
+                }
+            }
 
             delegate: Item {
                 id: cell

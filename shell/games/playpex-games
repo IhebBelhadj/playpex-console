@@ -15,6 +15,19 @@ Every command prints one JSON value.
     playpex-games update <slug> <b64 json>   the same, for one already added
     playpex-games show <slug>            its game.json
     playpex-games remove <slug>          forgets it (the game's files stay)
+    playpex-games options <appid>        pictures to choose from: {poster, backdrop,
+                                         logo: [{url, thumb, label}]}: Steam's
+                                         (covers, hero, store background,
+                                         screenshots, logo), and SteamGridDB's
+                                         with a key in ~/.config/playpex-console/
+                                         steamgriddb-key
+    playpex-games art-list               the looks set for apps and games:
+                                         {app id: {poster, card, backdrop, logo,
+                                         name, noLogo}} (paths)
+    playpex-games art-set <app id> <b64 json>   sets one's look: {name?, poster?,
+                                         backdrop?, logo? (a URL, a file, or
+                                         "none" for the logo)}
+    playpex-games art-clear <app id>     back to its own look
     playpex-games run <slug>             starts it (play-game --custom)
 
 Each game: ~/.local/share/playpex-console/games/<slug>/ (game.json and the
@@ -42,6 +55,8 @@ DATA = os.path.join(HOME, ".local/share/playpex-console/games")
 APPS = os.path.join(HOME, ".local/share/applications")
 PREFIXES = os.path.join(HOME, ".local/share/proton-prefixes")
 WINE_PREFIXES = os.path.join(HOME, ".local/share/wine-prefixes")
+LOOKS = os.path.join(HOME, ".local/share/playpex-console/art")
+SGDB_KEY = os.path.join(HOME, ".config/playpex-console/steamgriddb-key")
 STEAM_CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps/%s/%s"
 UA = {"User-Agent": "playpex-console"}
 
@@ -141,6 +156,111 @@ def search(words):
                       for i in items if i.get("type") == "app"]}
 
 
+def get_json(url, headers=None):
+    req = urllib.request.Request(url, headers=dict(UA, **(headers or {})))
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.load(r)
+
+
+def options(appid):
+    """the pictures a game can have, Steam's first"""
+    poster, backdrop, logo = [], [], []
+    a = lambda f: STEAM_CDN % (appid, f)
+    poster += [{"url": a("library_600x900_2x.jpg"), "thumb": a("library_600x900.jpg"), "label": "Steam cover"},
+               {"url": a("header.jpg"), "thumb": a("header.jpg"), "label": "Steam header"},
+               {"url": a("capsule_616x353.jpg"), "thumb": a("capsule_616x353.jpg"), "label": "Steam capsule"}]
+    backdrop += [{"url": a("library_hero.jpg"), "thumb": a("library_hero.jpg"), "label": "Steam hero"},
+                 {"url": a("page_bg_generated_v6b.jpg"), "thumb": a("page_bg_generated_v6b.jpg"), "label": "Store page"}]
+    logo += [{"url": a("logo.png"), "thumb": a("logo.png"), "label": "Steam logo"}]
+    try:
+        d = get_json("https://store.steampowered.com/api/appdetails?" + urllib.parse.urlencode(
+            {"appids": appid, "filters": "screenshots,background_raw"}))[str(appid)]["data"]
+        if d.get("background_raw"):
+            backdrop.append({"url": d["background_raw"], "thumb": d["background_raw"], "label": "Store background"})
+        for i, sh in enumerate(d.get("screenshots", [])[:10]):
+            backdrop.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
+            if i < 4:
+                poster.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
+    except Exception:
+        pass
+    # SteamGridDB: many covers, heroes and logos, with a key (free, steamgriddb.com)
+    try:
+        key = open(SGDB_KEY).read().strip()
+    except OSError:
+        key = ""
+    if key:
+        auth = {"Authorization": "Bearer " + key}
+        base = "https://www.steamgriddb.com/api/v2/%s/steam/%s"
+        for kind, target, query in (("grids", poster, "?dimensions=600x900,512x512,1024x1024"), ("heroes", backdrop, ""), ("logos", logo, "")):
+            try:
+                for g in get_json(base % (kind, appid) + query, auth).get("data", [])[:12]:
+                    target.append({"url": g["url"], "thumb": g.get("thumb") or g["url"], "label": "SteamGridDB"})
+            except Exception:
+                pass
+    return {"appid": appid, "poster": poster, "backdrop": backdrop, "logo": logo}
+
+
+# ── the looks of apps and games (any app id) ─────────────────────────────────
+
+def look_dir(app_id):
+    return os.path.join(LOOKS, re.sub(r"[^A-Za-z0-9._-]", "_", app_id))
+
+
+def art_list():
+    looks = {}
+    if os.path.isdir(LOOKS):
+        for name in os.listdir(LOOKS):
+            folder = os.path.join(LOOKS, name)
+            try:
+                with open(os.path.join(folder, "look.json")) as f:
+                    meta = json.load(f)
+            except (OSError, ValueError):
+                continue
+            entry = {"name": meta.get("name") or "", "noLogo": bool(meta.get("noLogo"))}
+            for kind, file in (("poster", "poster.jpg"), ("card", "card.jpg"), ("backdrop", "backdrop.jpg"), ("logo", "logo.png")):
+                path = os.path.join(folder, file)
+                if os.path.exists(path):
+                    # ?v=: a changed picture is a new URL (QML caches by URL)
+                    entry[kind] = "%s?v=%d" % (path, int(os.path.getmtime(path)))
+            looks[meta.get("id") or name] = entry
+    return looks
+
+
+def art_set(app_id, spec):
+    folder = look_dir(app_id)
+    os.makedirs(folder, exist_ok=True)
+    meta_path = os.path.join(folder, "look.json")
+    try:
+        with open(meta_path) as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        meta = {}
+    meta["id"] = app_id
+    if "name" in spec:
+        meta["name"] = spec["name"] or ""
+    art = {k: spec.get(k) for k in ("poster", "backdrop", "logo") if spec.get(k) and spec.get(k) != "none"}
+    if spec.get("logo") == "none":
+        meta["noLogo"] = True
+        if os.path.exists(os.path.join(folder, "logo.png")):
+            os.remove(os.path.join(folder, "logo.png"))
+    elif spec.get("logo"):
+        meta["noLogo"] = False
+    if art:
+        make_art(folder, None, art)
+    with open(meta_path, "w") as f:
+        json.dump(meta, f, indent=2)
+    # a game added here: its own pictures change too
+    m = re.match(r"playpex-custom-(.+)\.desktop$", app_id)
+    if m and os.path.isdir(os.path.join(DATA, m.group(1))) and art:
+        make_art(os.path.join(DATA, m.group(1)), None, art)
+    return art_list().get(app_id, {})
+
+
+def art_clear(app_id):
+    shutil.rmtree(look_dir(app_id), ignore_errors=True)
+    return {"cleared": app_id}
+
+
 def fetch(source):
     """the bytes of a URL or a file, or None"""
     if not source:
@@ -196,6 +316,11 @@ def make_art(folder, appid, art):
     if card:
         cover(image(card), 960, 540).save(os.path.join(folder, "card.jpg"), quality=92)
         made["card"] = True
+    if art.get("logo") == "none":
+        # no logo: the home writes the name
+        if os.path.exists(os.path.join(folder, "logo.png")):
+            os.remove(os.path.join(folder, "logo.png"))
+        return made
     logo = fetch(art.get("logo")) or fetch(steam("logo.png"))
     if logo:
         im = image(logo).convert("RGBA")
@@ -350,6 +475,14 @@ def main(argv):
         out(show(args[0]))
     elif cmd == "remove" and args:
         out(remove(args[0]))
+    elif cmd == "options" and args:
+        out(options(args[0]))
+    elif cmd == "art-list":
+        out(art_list())
+    elif cmd == "art-set" and len(args) > 1:
+        out(art_set(args[0], decode(args[1])))
+    elif cmd == "art-clear" and args:
+        out(art_clear(args[0]))
     elif cmd == "run" and args:
         run(args[0])
     elif cmd == "command" and args:      # what run would start (for checking)

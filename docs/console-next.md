@@ -68,18 +68,18 @@ committed.
 # Round 2 (2026-11-23)
 
 ## 5. Pictures to choose from
-- [ ] Cover, background and logo each open a gallery of options: the Steam
+- [x] Cover, background and logo each open a gallery of options: the Steam
   match's own (library cover, header, capsule; hero, store background,
   screenshots; logo), SteamGridDB's when a key is set
   (~/.config/playpex-console/steamgriddb-key), a picture from Files, none.
 
 ## 6. Removing, the Apps row, editing any app or game
-- [ ] A removed game leaves the Games row at once (hidden right away, its
+- [x] A removed game leaves the Games row at once (hidden right away, its
   .desktop gone after).
-- [ ] Apps: Media Manager, Downloads, Files, then YouTube, a terminal and
+- [x] Apps: Media Manager, Downloads, Files, then YouTube, a terminal and
   Chrome by default, and only these; the others are added by hand (Library ›
   an app › Add to Apps), in that order after the defaults.
-- [ ] Every app and game: a More (⋯) menu beside Open: Edit how it looks
+- [x] Every app and game: a More (⋯) menu beside Open: Edit how it looks
   (name, cover, background, logo, from the gallery), Remove from the home;
   a game added here: Edit the game (its program, layer, options) too.
   Pictures and names set this way live in
