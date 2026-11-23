@@ -19,6 +19,7 @@ import "../theme"
 import "../playpex"
 import "../profiles" as Profiles
 import "../ps" as Ps
+import "../games" as GamesUi
 
 FocusScope {
     id: root
@@ -46,6 +47,7 @@ FocusScope {
         { key: "plugins", name: translate("Plugins") },
         { key: "downloads", name: translate("Downloads") },
         { key: "profiles", name: translate("Profiles") },
+        { key: "games", name: translate("Games") },
         { key: "device", name: translate("Display and sound") },
         { key: "system", name: translate("System") }
     ]
@@ -78,8 +80,21 @@ FocusScope {
         root.done();
     }
 
+    // Games: SteamGridDB's key (playpex-games), the games' TMDB
+    GamesUi.GameHelper { id: gameHelper }
+    property bool sgdbSet: false
+    function setSgdbKey(key) {
+        root.message = root.translate("Checking the key with SteamGridDB…");
+        gameHelper.call(["sgdb-key", "set", key], r => {
+            root.message = r.error ? root.translate(r.error) : root.translate("Saved: games get SteamGridDB's covers, banners and logos");
+            if (r.ok) root.sgdbSet = true;
+        });
+    }
+    TextEdit { id: clipboard; visible: false }
+
     function load() {
         root.message = "";
+        gameHelper.call(["sgdb-key"], r => root.sgdbSet = !!r.set);
         PlaypexClient.get("/admin/plugins").then(r => {
             root.allowed = true;
             root.plugins = (r.plugins || []).filter(p => p.origin !== "dev" || p.enabled);
@@ -136,6 +151,14 @@ FocusScope {
                   description: root.translate("Choose a folder: the server uses it after its next restart."),
                   value: root.serverValue("storage.downloadDir") || root.translate("The server's own folder") }
             ];
+        }
+        if (root.section === "games") {
+            return [
+                { kind: "sgdb", label: root.translate("Game pictures from SteamGridDB"),
+                  description: root.translate("Covers, banners and logos for every game, as TMDB is for films and shows. A free key: steamgriddb.com, Preferences, API."),
+                  value: root.sgdbSet ? root.translate("Key saved") : root.translate("Type the key") },
+                { kind: "sgdbPaste", label: root.translate("Paste the key"), description: root.translate("Copied on this console, or shared from a phone (KDE Connect)") }
+            ].concat(root.sgdbSet ? [{ kind: "sgdbClear", label: root.translate("Remove the key"), description: root.translate("Steam's pictures only") }] : []);
         }
         if (root.section === "profiles") {
             const list = PlaypexClient.profiles.map(p => ({ kind: "profile", profile: p, label: p.name,
@@ -240,6 +263,7 @@ FocusScope {
                     .then(res => root.message = (res && res.message) || root.translate("Done"))
                     .catch(() => root.message = root.translate("That didn't work"));
             } else if (def.type === "text" || def.type === "url" || def.type === "secret") {
+                keyboard.purpose = "";
                 keyboard.def = def;
                 keyboard.title = def.label;
                 keyboard.value = def.type === "secret" ? "" : String(root.pluginSettings.server[def.key] || "");
@@ -256,6 +280,22 @@ FocusScope {
                 root.setServer(path, chosen);
                 root.message = root.translate("Saved: the server uses it after its next restart");
             });
+        } else if (r.kind === "sgdb") {
+            keyboard.def = null;
+            keyboard.purpose = "sgdb";
+            keyboard.title = r.label;
+            keyboard.value = "";
+            keyboard.maxLength = 32;
+            keyboard.capitalizeWords = false;
+            keyboard.visible = true;
+            keyboard.forceActiveFocus();
+        } else if (r.kind === "sgdbPaste") {
+            clipboard.text = "";
+            clipboard.paste();
+            if (clipboard.text.trim()) root.setSgdbKey(clipboard.text.trim());
+            else root.message = root.translate("The clipboard is empty: copy the key first");
+        } else if (r.kind === "sgdbClear") {
+            gameHelper.call(["sgdb-key", "clear"], () => { root.sgdbSet = false; root.message = root.translate("Removed"); });
         } else if (r.kind === "profile" || r.kind === "profiles") {
             root.profilesRequested();
         } else if (r.kind === "system") {
@@ -278,6 +318,9 @@ FocusScope {
         else if (r && r.kind === "option") a = root.translate("Change");
         else if (r && (r.kind === "profile" || r.kind === "profiles" || r.kind === "system")) a = root.translate("Open");
         else if (r && r.kind === "folder") a = root.translate("Choose a folder");
+        else if (r && r.kind === "sgdb") a = root.translate("Type it");
+        else if (r && r.kind === "sgdbPaste") a = root.translate("Paste");
+        else if (r && r.kind === "sgdbClear") a = root.translate("Remove");
         const h = [];
         if (a) h.push({ button: "A", label: a });
         h.push({ button: "B", label: root.translate("Back") });
@@ -552,6 +595,7 @@ FocusScope {
     Profiles.TextKeyboard {
         id: keyboard
         property var def: null
+        property string purpose: ""
         anchors.fill: parent
         visible: false
         z: 10
@@ -560,7 +604,8 @@ FocusScope {
         onDone: (value) => {
             visible = false;
             main.forceActiveFocus();
-            if (def) root.setOption(def, value);
+            if (purpose === "sgdb") { purpose = ""; root.setSgdbKey(value); }
+            else if (def) root.setOption(def, value);
         }
         onCancelled: {
             visible = false;

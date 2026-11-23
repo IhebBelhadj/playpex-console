@@ -65,12 +65,16 @@ FocusScope {
     property var app: null
     // the pictures to choose from (playpex-games options, for the match)
     property var gallery: ({ poster: [], backdrop: [], logo: [] })
-    onAppidChanged: {
+    onAppidChanged: loadGallery()
+    // the pictures for the match (by its Steam id), else for the name
+    // (SteamGridDB finds games that aren't on Steam)
+    function loadGallery() {
         root.gallery = { poster: [], backdrop: [], logo: [] };
-        if (root.appid) {
-            const want = root.appid;
-            helper.call(["options", String(want)], r => { if (root.appid === want && !r.error) root.gallery = r; });
-        }
+        const want = root.appid, name = root.name;
+        if (!want && !name) return;
+        helper.call(["options", want ? String(want) : "-", name], r => {
+            if (root.appid === want && !r.error) root.gallery = r;
+        });
     }
     property var matches: []
     property var compats: []
@@ -174,13 +178,17 @@ FocusScope {
         helper.call(["search", words], r => {
             root.matches = r.items || [];
             root.status = r.error ? t("The Steam store didn't answer: the game can be added without its art") : "";
-            if (!pick || root.matches.length === 0) return;
+            if (!pick || root.matches.length === 0) {
+                if (!root.appid) loadGallery();
+                return;
+            }
             const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "");
             const want = norm(words);
             const m = root.matches.find(x => norm(x.name) === want)
                 || root.matches.find(x => norm(x.name).indexOf(want) === 0 || want.indexOf(norm(x.name)) === 0)
                 || (strict ? null : root.matches[0]);
             root.match(m);
+            if (!m) loadGallery();
         });
     }
     function match(m) {
@@ -301,6 +309,7 @@ FocusScope {
         } else {
             // a picture: the gallery
             const kind = r.key;
+            artGallery.withKey = !!root.gallery.sgdb;
             artGallery.open(kind, root.gallery[kind] || [], root.art[kind], choice => {
                 main.forceActiveFocus();
                 if (!choice) return;

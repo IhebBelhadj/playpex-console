@@ -205,7 +205,7 @@ FocusScope {
     // Back steps back inside the home before Bigscreen's own Back (its overlay)
     readonly property bool libraryOpen: library.open
     readonly property bool launchOpen: launchScreen.open
-    readonly property bool canGoBack: launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus
+    readonly property bool canGoBack: moreMenu.shown || launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus
         || (watching ? watch.canGoBack : currentIndex > 0)
 
     // one press can reach back() twice (the shell's Back handler and the keys)
@@ -224,6 +224,12 @@ FocusScope {
     }
 
     function stepBack() {
+        // the More menu first (Bigscreen's Back handler reaches it here)
+        if (moreMenu.shown) {
+            sounds.play(sounds.back);
+            moreMenu.close();
+            return true;
+        }
         if (launchScreen.open) {
             sounds.play(sounds.back);
             root.closeLaunch();
@@ -1102,7 +1108,8 @@ FocusScope {
                             id: editButton
                             u: root.u
                             visible: root.moreFor(root.current, false).length > 0
-                            text: root.translate("More")
+                            icon: "more"
+                            Accessible.name: root.translate("More")
                             onClicked: {
                                 sounds.play(sounds.select);
                                 root.openMore(root.current, editButton, false);

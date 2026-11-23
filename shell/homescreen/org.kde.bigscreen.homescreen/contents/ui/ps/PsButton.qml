@@ -1,5 +1,6 @@
 // Playpex home: a pill button. Focused: a white pill with ink text
-// (Playpex's focus); otherwise a quiet glass pill.
+// (Playpex's focus); otherwise a quiet glass pill. With an `icon` (a name of
+// icons/ui/) and no text: a round icon button (More: "more", the ⋯).
 
 import QtQuick
 import "../theme"
@@ -8,10 +9,11 @@ FocusScope {
     id: root
 
     property string text
+    property string icon: ""
     property real u: 1
     signal clicked
 
-    implicitWidth: Math.max(label.implicitWidth + 64 * u, 200 * u)
+    implicitWidth: !text && icon ? implicitHeight : Math.max(label.implicitWidth + 64 * u, 200 * u)
     implicitHeight: Math.round(60 * u)
 
     Rectangle {
@@ -22,6 +24,15 @@ FocusScope {
         Behavior on color { ColorAnimation { duration: 160 } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
+        Image {
+            anchors.centerIn: parent
+            visible: !root.text && root.icon.length > 0
+            width: 28 * root.u
+            height: width
+            sourceSize.width: 64
+            sourceSize.height: 64
+            source: root.icon ? Qt.resolvedUrl("../../icons/ui/" + root.icon + (root.activeFocus ? "-ink" : "") + ".svg") : ""
+        }
         Text {
             id: label
             anchors.centerIn: parent

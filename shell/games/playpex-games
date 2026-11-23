@@ -15,12 +15,16 @@ Every command prints one JSON value.
     playpex-games update <slug> <b64 json>   the same, for one already added
     playpex-games show <slug>            its game.json
     playpex-games remove <slug>          forgets it (the game's files stay)
-    playpex-games options <appid>        pictures to choose from: {poster, backdrop,
-                                         logo: [{url, thumb, label}]}: Steam's
-                                         (covers, hero, store background,
-                                         screenshots, logo), and SteamGridDB's
-                                         with a key in ~/.config/playpex-console/
-                                         steamgriddb-key
+    playpex-games options <appid|-> [name]   pictures to choose from: {poster,
+                                         backdrop, logo: [{url, thumb, label}]}:
+                                         SteamGridDB's first (the games' TMDB:
+                                         covers, heroes, logos, found by Steam
+                                         id or by name; with a key in
+                                         ~/.config/playpex-console/steamgriddb-key),
+                                         then Steam's (covers, hero, store
+                                         background, screenshots, logo)
+    playpex-games sgdb-key [set <key> | clear]   SteamGridDB's key: {set}; set
+                                         checks it first ({ok} or {error})
     playpex-games art-list               the looks set for apps and games:
                                          {app id: {poster, card, backdrop, logo,
                                          name, noLogo}} (paths)
@@ -47,6 +51,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -162,42 +167,87 @@ def get_json(url, headers=None):
         return json.load(r)
 
 
-def options(appid):
-    """the pictures a game can have, Steam's first"""
-    poster, backdrop, logo = [], [], []
-    a = lambda f: STEAM_CDN % (appid, f)
-    poster += [{"url": a("library_600x900_2x.jpg"), "thumb": a("library_600x900.jpg"), "label": "Steam cover"},
-               {"url": a("header.jpg"), "thumb": a("header.jpg"), "label": "Steam header"},
-               {"url": a("capsule_616x353.jpg"), "thumb": a("capsule_616x353.jpg"), "label": "Steam capsule"}]
-    backdrop += [{"url": a("library_hero.jpg"), "thumb": a("library_hero.jpg"), "label": "Steam hero"},
-                 {"url": a("page_bg_generated_v6b.jpg"), "thumb": a("page_bg_generated_v6b.jpg"), "label": "Store page"}]
-    logo += [{"url": a("logo.png"), "thumb": a("logo.png"), "label": "Steam logo"}]
+SGDB = "https://www.steamgriddb.com/api/v2"
+
+
+def sgdb_key():
     try:
-        d = get_json("https://store.steampowered.com/api/appdetails?" + urllib.parse.urlencode(
-            {"appids": appid, "filters": "screenshots,background_raw"}))[str(appid)]["data"]
-        if d.get("background_raw"):
-            backdrop.append({"url": d["background_raw"], "thumb": d["background_raw"], "label": "Store background"})
-        for i, sh in enumerate(d.get("screenshots", [])[:10]):
-            backdrop.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
-            if i < 4:
-                poster.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
-    except Exception:
-        pass
-    # SteamGridDB: many covers, heroes and logos, with a key (free, steamgriddb.com)
-    try:
-        key = open(SGDB_KEY).read().strip()
+        return open(SGDB_KEY).read().strip()
     except OSError:
-        key = ""
-    if key:
-        auth = {"Authorization": "Bearer " + key}
-        base = "https://www.steamgriddb.com/api/v2/%s/steam/%s"
-        for kind, target, query in (("grids", poster, "?dimensions=600x900,512x512,1024x1024"), ("heroes", backdrop, ""), ("logos", logo, "")):
-            try:
-                for g in get_json(base % (kind, appid) + query, auth).get("data", [])[:12]:
-                    target.append({"url": g["url"], "thumb": g.get("thumb") or g["url"], "label": "SteamGridDB"})
-            except Exception:
-                pass
-    return {"appid": appid, "poster": poster, "backdrop": backdrop, "logo": logo}
+        return ""
+
+
+def sgdb(path, key):
+    return get_json(SGDB + path, {"Authorization": "Bearer " + key})
+
+
+def sgdb_options(key, appid, name):
+    """SteamGridDB's covers, heroes and logos: by Steam id, else the best match of the name"""
+    poster, backdrop, logo = [], [], []
+    target = None
+    if appid:
+        target = "steam/%s" % appid
+    elif name:
+        try:
+            found = sgdb("/search/autocomplete/" + urllib.parse.quote(name), key).get("data", [])
+            if found:
+                target = "game/%s" % found[0]["id"]
+        except Exception:
+            pass
+    if not target:
+        return poster, backdrop, logo
+    for kind, into, query, label in (("grids", poster, "?dimensions=600x900,512x512,1024x1024,342x482,660x930", "SteamGridDB cover"),
+                                     ("heroes", backdrop, "", "SteamGridDB banner"),
+                                     ("logos", logo, "", "SteamGridDB logo")):
+        try:
+            for i, g in enumerate(sgdb("/%s/%s%s" % (kind, target, query), key).get("data", [])[:16]):
+                into.append({"url": g["url"], "thumb": g.get("thumb") or g["url"], "label": "%s %d" % (label, i + 1)})
+        except Exception:
+            pass
+    return poster, backdrop, logo
+
+
+def options(appid, name=""):
+    """the pictures a game can have: SteamGridDB's (with a key), then Steam's"""
+    key = sgdb_key()
+    poster, backdrop, logo = sgdb_options(key, appid, name) if key else ([], [], [])
+    if appid:
+        a = lambda f: STEAM_CDN % (appid, f)
+        poster += [{"url": a("library_600x900_2x.jpg"), "thumb": a("library_600x900.jpg"), "label": "Steam cover"},
+                   {"url": a("header.jpg"), "thumb": a("header.jpg"), "label": "Steam header"},
+                   {"url": a("capsule_616x353.jpg"), "thumb": a("capsule_616x353.jpg"), "label": "Steam capsule"}]
+        backdrop += [{"url": a("library_hero.jpg"), "thumb": a("library_hero.jpg"), "label": "Steam hero"},
+                     {"url": a("page_bg_generated_v6b.jpg"), "thumb": a("page_bg_generated_v6b.jpg"), "label": "Store page"}]
+        logo += [{"url": a("logo.png"), "thumb": a("logo.png"), "label": "Steam logo"}]
+        try:
+            d = get_json("https://store.steampowered.com/api/appdetails?" + urllib.parse.urlencode(
+                {"appids": appid, "filters": "screenshots,background_raw"}))[str(appid)]["data"]
+            if d.get("background_raw"):
+                backdrop.append({"url": d["background_raw"], "thumb": d["background_raw"], "label": "Store background"})
+            for i, sh in enumerate(d.get("screenshots", [])[:10]):
+                backdrop.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
+                if i < 4:
+                    poster.append({"url": sh["path_full"], "thumb": sh["path_thumbnail"], "label": "Screenshot %d" % (i + 1)})
+        except Exception:
+            pass
+    return {"appid": appid, "sgdb": bool(key), "poster": poster, "backdrop": backdrop, "logo": logo}
+
+
+def set_sgdb_key(key):
+    key = key.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", key):
+        return {"error": "A SteamGridDB key is 32 letters and digits (0-9, a-f)"}
+    try:
+        sgdb("/search/autocomplete/portal", key)
+    except urllib.error.HTTPError as e:
+        return {"error": "SteamGridDB refused that key" if e.code in (401, 403) else "SteamGridDB answered %d" % e.code}
+    except Exception:
+        return {"error": "SteamGridDB didn't answer"}
+    os.makedirs(os.path.dirname(SGDB_KEY), exist_ok=True)
+    with open(SGDB_KEY, "w") as f:
+        f.write(key + "\n")
+    os.chmod(SGDB_KEY, 0o600)
+    return {"ok": True, "set": True}
 
 
 # ── the looks of apps and games (any app id) ─────────────────────────────────
@@ -476,7 +526,16 @@ def main(argv):
     elif cmd == "remove" and args:
         out(remove(args[0]))
     elif cmd == "options" and args:
-        out(options(args[0]))
+        out(options(None if args[0] in ("-", "", "null") else args[0], " ".join(args[1:])))
+    elif cmd == "sgdb-key":
+        if args[:1] == ["set"] and len(args) > 1:
+            out(set_sgdb_key(args[1]))
+        elif args[:1] == ["clear"]:
+            if os.path.exists(SGDB_KEY):
+                os.remove(SGDB_KEY)
+            out({"set": False})
+        else:
+            out({"set": bool(sgdb_key())})
     elif cmd == "art-list":
         out(art_list())
     elif cmd == "art-set" and len(args) > 1:

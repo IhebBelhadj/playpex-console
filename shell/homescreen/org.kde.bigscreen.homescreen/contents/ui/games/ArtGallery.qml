@@ -20,6 +20,8 @@ FocusScope {
     property string kind: "poster"
     property var options: []
     property string current: ""
+    // SteamGridDB's key is set (else a word on where to set it)
+    property bool withKey: true
     property var callback: null
     property int index: 0
 
@@ -103,8 +105,9 @@ FocusScope {
     Text {
         x: 120 * root.u
         y: 130 * root.u
-        visible: root.options.length === 0
-        text: t("No pictures found for it: choose one from this console's files.")
+        visible: root.options.length === 0 || !root.withKey
+        text: root.options.length === 0 && root.withKey ? t("No pictures found for it: choose one from this console's files.")
+            : t("Many more covers, banners and logos with a SteamGridDB key: Settings › Games.")
         color: PlaypexTheme.colorTextSecondary
         font.family: PlaypexTheme.fontBook
         font.pixelSize: Math.round(24 * root.u)
