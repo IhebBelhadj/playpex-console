@@ -70,3 +70,6 @@ apps/tv/.perf/
 __pycache__/
 *.pyc
 shots/
+
+# this machine's own values (keys): shell/install.sh reads them
+shell/local.env

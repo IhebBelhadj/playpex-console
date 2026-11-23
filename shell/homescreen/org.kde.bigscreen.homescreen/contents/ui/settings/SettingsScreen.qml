@@ -83,18 +83,20 @@ FocusScope {
     // Games: SteamGridDB's key (playpex-games), the games' TMDB
     GamesUi.GameHelper { id: gameHelper }
     property bool sgdbSet: false
+    // "settings" (typed or pasted here), "build" (this build's, PLAYPEX_STEAMGRIDDB_KEY)
+    property string sgdbSource: ""
     function setSgdbKey(key) {
         root.message = root.translate("Checking the key with SteamGridDB…");
         gameHelper.call(["sgdb-key", "set", key], r => {
             root.message = r.error ? root.translate(r.error) : root.translate("Saved: games get SteamGridDB's covers, banners and logos");
-            if (r.ok) root.sgdbSet = true;
+            if (r.ok) { root.sgdbSet = true; root.sgdbSource = "settings"; }
         });
     }
     TextEdit { id: clipboard; visible: false }
 
     function load() {
         root.message = "";
-        gameHelper.call(["sgdb-key"], r => root.sgdbSet = !!r.set);
+        gameHelper.call(["sgdb-key"], r => { root.sgdbSet = !!r.set; root.sgdbSource = r.source || ""; });
         PlaypexClient.get("/admin/plugins").then(r => {
             root.allowed = true;
             root.plugins = (r.plugins || []).filter(p => p.origin !== "dev" || p.enabled);
@@ -156,9 +158,9 @@ FocusScope {
             return [
                 { kind: "sgdb", label: root.translate("Game pictures from SteamGridDB"),
                   description: root.translate("Covers, banners and logos for every game, as TMDB is for films and shows. A free key: steamgriddb.com, Preferences, API."),
-                  value: root.sgdbSet ? root.translate("Key saved") : root.translate("Type the key") },
+                  value: root.sgdbSource === "build" ? root.translate("This build's key") : root.sgdbSet ? root.translate("Key saved") : root.translate("Type the key") },
                 { kind: "sgdbPaste", label: root.translate("Paste the key"), description: root.translate("Copied on this console, or shared from a phone (KDE Connect)") }
-            ].concat(root.sgdbSet ? [{ kind: "sgdbClear", label: root.translate("Remove the key"), description: root.translate("Steam's pictures only") }] : []);
+            ].concat(root.sgdbSource === "settings" ? [{ kind: "sgdbClear", label: root.translate("Remove the key"), description: root.translate("Steam's pictures only") }] : []);
         }
         if (root.section === "profiles") {
             const list = PlaypexClient.profiles.map(p => ({ kind: "profile", profile: p, label: p.name,
@@ -295,7 +297,7 @@ FocusScope {
             if (clipboard.text.trim()) root.setSgdbKey(clipboard.text.trim());
             else root.message = root.translate("The clipboard is empty: copy the key first");
         } else if (r.kind === "sgdbClear") {
-            gameHelper.call(["sgdb-key", "clear"], () => { root.sgdbSet = false; root.message = root.translate("Removed"); });
+            gameHelper.call(["sgdb-key", "clear"], () => { root.message = root.translate("Removed"); root.load(); });
         } else if (r.kind === "profile" || r.kind === "profiles") {
             root.profilesRequested();
         } else if (r.kind === "system") {

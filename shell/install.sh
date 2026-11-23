@@ -238,6 +238,16 @@ fi
 install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
 # the games added on the console (Games › Add a game): their files, their art
 install -m755 "$HERE/games/playpex-games" /usr/local/bin/playpex-games
+# SteamGridDB's key (game covers, banners, logos) for this build only: from
+# shell/local.env (git ignores it) or the caller's environment, into the TV
+# user's session environment; never in the repository
+[ -f "$HERE/local.env" ] && . "$HERE/local.env"
+if [ -n "${PLAYPEX_STEAMGRIDDB_KEY:-}" ]; then
+    install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config/environment.d"
+    printf 'PLAYPEX_STEAMGRIDDB_KEY=%s\n' "$PLAYPEX_STEAMGRIDDB_KEY" > "$TV_HOME/.config/environment.d/60-playpex.conf"
+    chown "$TV_USER:$TV_USER" "$TV_HOME/.config/environment.d/60-playpex.conf"
+    chmod 600 "$TV_HOME/.config/environment.d/60-playpex.conf"
+fi
 
 PREFIXES="$TV_HOME/.local/share/proton-prefixes"
 install -d -o "$TV_USER" -g "$TV_USER" "$PREFIXES"

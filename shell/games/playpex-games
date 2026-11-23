@@ -171,10 +171,12 @@ SGDB = "https://www.steamgriddb.com/api/v2"
 
 
 def sgdb_key():
+    """the key saved in Settings › Games, else the build's (PLAYPEX_STEAMGRIDDB_KEY,
+    set for the TV user by shell/install.sh from shell/local.env, never in git)"""
     try:
         return open(SGDB_KEY).read().strip()
     except OSError:
-        return ""
+        return os.environ.get("PLAYPEX_STEAMGRIDDB_KEY", "").strip()
 
 
 def sgdb(path, key):
@@ -535,7 +537,8 @@ def main(argv):
                 os.remove(SGDB_KEY)
             out({"set": False})
         else:
-            out({"set": bool(sgdb_key())})
+            saved = os.path.exists(SGDB_KEY)
+            out({"set": bool(sgdb_key()), "source": "settings" if saved else "build" if sgdb_key() else None})
     elif cmd == "art-list":
         out(art_list())
     elif cmd == "art-set" and len(args) > 1:
