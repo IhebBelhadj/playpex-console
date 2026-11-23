@@ -105,7 +105,7 @@ FocusScope {
         root.slug = ""; root.name = ""; root.exe = ""; root.options = ""; root.appid = null; root.savedAppid = null;
         root.steamName = ""; root.art = { poster: "", backdrop: "", logo: "" }; root.matches = []; root.status = "";
         root.folder = ""; root.index = 0; root.buttonIndex = 0; root.mode = "add"; root.app = null;
-        root.forProfiles = []; root.launcher = null;
+        root.forProfiles = []; root.launcher = null; root.saving = false;
     }
     function loadCompats(then) {
         helper.call(["compat"], v => {
@@ -211,14 +211,20 @@ FocusScope {
         if (root.mode !== "look") root.name = m.name;
     }
 
+    // one save at a time: a second press while it saves (the art downloading)
+    // would add the game twice
+    property bool saving: false
     function save() {
+        if (root.saving) return;
         if (root.mode === "look") {
             sounds.play(sounds.select);
             root.status = t("Saving…");
             const spec = {};
             if (root.name !== root.app.name) spec.name = root.name;
             for (const k of ["poster", "backdrop", "logo"]) if (root.art[k]) spec[k] = root.art[k];
+            root.saving = true;
             helper.call(["art-set", root.app.id, helper.b64(spec), root.profileId], r => {
+                root.saving = false;
                 root.status = "";
                 root.saved(root.app.id);
                 close();
@@ -234,7 +240,9 @@ FocusScope {
         const spec = { name: root.name, exe: root.exe, compat: root.compat, options: root.options,
             appid: root.appid, steamName: root.steamName, art: root.art, profiles: root.forProfiles };
         const args = root.slug ? ["update", root.slug, helper.b64(spec)] : ["add", helper.b64(spec)];
+        root.saving = true;
         helper.call(args, r => {
+            root.saving = false;
             if (r.error) {
                 root.status = r.error;
                 return;

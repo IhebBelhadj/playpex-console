@@ -9,7 +9,9 @@ Every command prints one JSON value.
                                          card, backdrop, logo}, launch?}]
     playpex-games import <defaults.json> <art folder>   the console's first
                                          games, as if added by hand (each once:
-                                         a game already there is left as it is)
+                                         a game already there is left as it is);
+                                         a game added twice (one program) once
+    playpex-games dedupe                 the same, alone
     playpex-games compat                 the ways to run a program: native,
                                          the Proton builds found, Wine
     playpex-games guess <program>        the game's name, from its path
@@ -483,6 +485,19 @@ def list_games():
     return games
 
 
+def dedupe():
+    """one game per program: the oldest kept, the others (a double add) removed"""
+    kept, gone = {}, []
+    for g in sorted(list_games(), key=lambda g: g["added"]):
+        exe = show(g["slug"]).get("exe")
+        if exe and exe in kept:
+            remove(g["slug"])
+            gone.append(g["slug"])
+        elif exe:
+            kept[exe] = g["slug"]
+    return gone
+
+
 def import_defaults(path, art_root):
     with open(path) as f:
         defaults = json.load(f)["games"]
@@ -505,7 +520,7 @@ def import_defaults(path, art_root):
             json.dump(game, f, indent=2)
         desktop(slug, game)
         done.append(slug)
-    return {"imported": done}
+    return {"imported": done, "duplicates removed": dedupe()}
 
 
 def show(slug):
@@ -600,7 +615,12 @@ def main(argv):
         out(search(" ".join(args)))
     elif cmd == "add" and args:
         spec = decode(args[0])
-        out(save(slug_of(spec.get("name") or "game"), spec))
+        # a program already in the database: that game, changed (never a second one)
+        same = next((g for g in list_games() if spec.get("exe") and show(g["slug"]).get("exe") == spec["exe"]), None)
+        if same:
+            out(save(same["slug"], spec, show(same["slug"])))
+        else:
+            out(save(slug_of(spec.get("name") or "game"), spec))
     elif cmd == "update" and len(args) > 1:
         out(save(args[0], decode(args[1]), show(args[0])))
     elif cmd == "show" and args:
@@ -621,6 +641,8 @@ def main(argv):
             out({"set": bool(sgdb_key()), "source": "settings" if saved else "build" if sgdb_key() else None})
     elif cmd == "list":
         out(list_games())
+    elif cmd == "dedupe":
+        out({"removed": dedupe()})
     elif cmd == "import" and len(args) > 1:
         out(import_defaults(args[0], args[1]))
     elif cmd == "art-list":
