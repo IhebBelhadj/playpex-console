@@ -464,9 +464,15 @@ Item {
     }
 
     // ── on screen ──
+    // the home shows once a profile is chosen: never between the boot sequence
+    // and "Choose a profile" (the boot fades out before the picker fades in)
+    property bool started: false
+
     Ps.PsHome {
         id: home
         anchors.fill: parent
+        opacity: root.started ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
         focus: true
         rows: root.rows
         library: root.libraryApps
@@ -610,7 +616,12 @@ Item {
         id: picker
         anchors.fill: parent
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
-        onDone: (profile) => settingsScreen.active ? settingsScreen.forceActiveFocus() : home.forceActiveFocus()
+        // however it closes (a profile chosen, Back, no server), the home then shows
+        onActiveChanged: if (!active && !boot.running) root.started = true
+        onDone: (profile) => {
+            root.started = true;
+            settingsScreen.active ? settingsScreen.forceActiveFocus() : home.forceActiveFocus();
+        }
         // Back is the picker's own while it shows, by its keys (the shell's
         // and the home's Back handlers stand aside: canGoBack above): it goes
         // back to the home only when a profile is already signed in
