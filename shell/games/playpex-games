@@ -62,6 +62,9 @@ PREFIXES = os.path.join(HOME, ".local/share/proton-prefixes")
 WINE_PREFIXES = os.path.join(HOME, ".local/share/wine-prefixes")
 LOOKS = os.path.join(HOME, ".local/share/playpex-console/art")
 SGDB_KEY = os.path.join(HOME, ".config/playpex-console/steamgriddb-key")
+# this build's key, written by shell/install.sh (from shell/local.env): a file,
+# as the session's environment may predate the install
+SGDB_BUILD_KEY = os.path.join(HOME, ".config/playpex-console/build-steamgriddb-key")
 STEAM_CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps/%s/%s"
 UA = {"User-Agent": "playpex-console"}
 
@@ -173,10 +176,17 @@ SGDB = "https://www.steamgriddb.com/api/v2"
 def sgdb_key():
     """the key saved in Settings › Games, else the build's (PLAYPEX_STEAMGRIDDB_KEY,
     set for the TV user by shell/install.sh from shell/local.env, never in git)"""
+    for path in (SGDB_KEY,):
+        try:
+            return open(path).read().strip()
+        except OSError:
+            pass
+    if os.environ.get("PLAYPEX_STEAMGRIDDB_KEY", "").strip():
+        return os.environ["PLAYPEX_STEAMGRIDDB_KEY"].strip()
     try:
-        return open(SGDB_KEY).read().strip()
+        return open(SGDB_BUILD_KEY).read().strip()
     except OSError:
-        return os.environ.get("PLAYPEX_STEAMGRIDDB_KEY", "").strip()
+        return ""
 
 
 def sgdb(path, key):

@@ -247,6 +247,11 @@ if [ -n "${PLAYPEX_STEAMGRIDDB_KEY:-}" ]; then
     printf 'PLAYPEX_STEAMGRIDDB_KEY=%s\n' "$PLAYPEX_STEAMGRIDDB_KEY" > "$TV_HOME/.config/environment.d/60-playpex.conf"
     chown "$TV_USER:$TV_USER" "$TV_HOME/.config/environment.d/60-playpex.conf"
     chmod 600 "$TV_HOME/.config/environment.d/60-playpex.conf"
+    # and as a file playpex-games reads (the session's environment may be older)
+    install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.config/playpex-console"
+    printf '%s\n' "$PLAYPEX_STEAMGRIDDB_KEY" > "$TV_HOME/.config/playpex-console/build-steamgriddb-key"
+    chown "$TV_USER:$TV_USER" "$TV_HOME/.config/playpex-console/build-steamgriddb-key"
+    chmod 600 "$TV_HOME/.config/playpex-console/build-steamgriddb-key"
 fi
 
 PREFIXES="$TV_HOME/.local/share/proton-prefixes"
