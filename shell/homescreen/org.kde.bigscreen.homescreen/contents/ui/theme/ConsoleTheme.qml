@@ -19,8 +19,8 @@ QtObject {
     readonly property url mark: Qt.resolvedUrl("../../brand/mark.svg")
     // the same in ink, for white grounds (the hint bar's Home button)
     readonly property url markInk: Qt.resolvedUrl("../../brand/mark-ink.svg")
-    // Media Manager's own mark (a gold clapperboard), where it is meant
-    readonly property url mediaManagerMark: Qt.resolvedUrl("../../brand/media-manager.svg")
+    // Media Manager's own mark (its white clapperboard, icons/ui/sys-media)
+    readonly property url mediaManagerMark: Qt.resolvedUrl("../../icons/ui/sys-media.svg")
 
     // a profile's picture: Playpex's avatar ids (avatar-01 … avatar-12)
     function avatar(id) {

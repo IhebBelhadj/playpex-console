@@ -30,6 +30,10 @@ Item {
     property bool mono: false
     // a console app: its icon (sys-<glyph>), on frosted glass
     property string glyph: ""
+    // its name, on it (a console app's tile, when `labelled`: the focused one;
+    // the small ones are the icon alone, centred)
+    property string label: ""
+    property bool labelled: false
     readonly property bool system: glyph !== ""
     // the glass: the home's shared copy of its backdrop, what it shows, and a
     // number that changes as the tile moves (to find its part again)
@@ -50,7 +54,7 @@ Item {
         radius: Math.min(width, height) * 0.14
         shadow.size: root.current ? 36 * root.u : 8 * root.u
         shadow.yOffset: root.current ? 14 * root.u : 4 * root.u
-        shadow.color: root.current ? Qt.rgba(root.tint.r * 0.4, root.tint.g * 0.4, root.tint.b * 0.4, 0.6) : Qt.rgba(0, 0, 0, 0.35)
+        shadow.color: root.current && !root.system ? Qt.rgba(root.tint.r * 0.4, root.tint.g * 0.4, root.tint.b * 0.4, 0.6) : Qt.rgba(0, 0, 0, 0.35)
         // dark glass, tinted by the icon: stronger when focused (a console
         // app: clear over its frosted pane, white when focused)
         readonly property real k: root.current ? 0.42 : 0.16
@@ -74,15 +78,35 @@ Item {
             behind: root.glassBehind
             remap: root.glassRemap + root.width + root.height + shake.x
         }
-        Image {
-            anchors.centerIn: parent
+        // as a quick settings tile: the icon top left, the name below
+        Item {
+            id: glyphFace
+            anchors.fill: parent
             visible: root.system
-            width: Math.round(Math.min(parent.width, parent.height) * 0.38)
-            height: width
-            sourceSize.width: 128
-            sourceSize.height: 128
-            source: root.system ? Qt.resolvedUrl("../../icons/ui/sys-" + root.glyph + (root.current ? "-ink" : "") + ".svg") : ""
-            opacity: root.current ? 1 : 0.92
+            readonly property real pad: Math.round(Math.min(width, height) * 0.13)
+            Image {
+                x: root.labelled ? glyphFace.pad : (parent.width - width) / 2
+                y: root.labelled ? glyphFace.pad : (parent.height - height) / 2
+                width: Math.round(Math.min(parent.width, parent.height) * (root.labelled ? 0.26 : 0.36))
+                height: width
+                sourceSize.width: 128
+                sourceSize.height: 128
+                source: root.system ? Qt.resolvedUrl("../../icons/ui/sys-" + root.glyph + (root.current ? "-ink" : "") + ".svg") : ""
+            }
+            Text {
+                visible: root.labelled
+                x: glyphFace.pad
+                width: parent.width - glyphFace.pad * 2
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: glyphFace.pad * 0.85
+                text: root.label
+                elide: Text.ElideRight
+                color: root.current ? PlaypexTheme.ink : PlaypexTheme.white
+                font.family: ConsoleTheme.displayFont
+                font.weight: Font.DemiBold
+                font.variableAxes: ({ "wght": 600 })
+                font.pixelSize: Math.max(Math.round(15 * root.u), Math.round(Math.min(parent.width, parent.height) * 0.12))
+            }
         }
 
         // the poster, its corners rounded like the tile's

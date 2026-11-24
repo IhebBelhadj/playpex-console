@@ -1,16 +1,25 @@
-// Frosted glass: what's behind it, blurred (shaders/glass.frag), in a rounded
-// rectangle with a faint white tint and a thin light edge. `source` is the
-// home's shared copy of its backdrop (PsHome.glassSource) and `behind` the
-// item that copy shows; the pane finds its part of it from where it is.
-// Without a source it's a plain smoked pane.
+// Frosted glass, the console's surface for tiles and buttons: what's behind
+// it, blurred (shaders/glass.frag), in a rounded rectangle with a faint white
+// tint and a thin light edge. `source` is the home's shared copy of its
+// backdrop and `behind` the item that copy shows (by default GlassContext's,
+// inside the home); the pane finds its part of it from where it is. Without a
+// source (a screen over the home) it's smoked glass: a faint white, the edge.
 
 import QtQuick
+import "../theme"
 
 Item {
     id: root
 
-    property var source: null           // a ShaderEffectSource (texture provider)
-    property Item behind: null          // what `source` shows (for the mapping)
+    property var source: inHome ? GlassContext.source : null   // a texture provider
+    property Item behind: inHome ? GlassContext.behind : null  // what `source` shows
+    // inside the home (GlassContext.scope): the home's glass; found once
+    property bool inHome: false
+    Component.onCompleted: {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p === GlassContext.scope) { root.inHome = true; break; }
+        }
+    }
     property real radius: 0
     property real tint: 0.04
     property real edge: 0.16
@@ -42,7 +51,7 @@ Item {
         anchors.fill: parent
         visible: !root.source
         radius: root.radius
-        color: Qt.rgba(0.078, 0.078, 0.078, 0.55)
+        color: Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, root.edge)
     }

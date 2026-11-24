@@ -24,6 +24,9 @@ FocusScope {
     property Item glassBehind: null
     // 0 hidden … 1 shown (PsHome animates it)
     property real reveal: 0
+    // 0 … 1: their lower edge just showing at the top of the screen (the
+    // tabs have the focus: Up opens them)
+    property real peek: 0
 
     // the values: -1 when there's none to change
     property real volume: -1
@@ -148,10 +151,10 @@ FocusScope {
     Row {
         id: row
         x: 120 * root.u
-        y: 88 * root.u
+        // hidden above; peeking (their last 34 px); shown at 88
+        y: (root.reveal > 0.001 ? -150 + 238 * root.reveal : -220 + 70 * root.peek) * root.u
         spacing: 30 * root.u
-        opacity: root.reveal
-        transform: Translate { y: (1 - root.reveal) * -160 * root.u }
+        opacity: Math.max(root.reveal, 0.6 * root.peek)
 
         Repeater {
             id: tileRepeater
@@ -174,7 +177,7 @@ FocusScope {
                     radius: 26 * root.u
                     source: root.glassSource
                     behind: root.glassBehind
-                    remap: root.reveal + tile.x
+                    remap: root.reveal + root.peek + tile.x
                     opacity: tile.focused ? 0 : 1
                 }
                 Rectangle {

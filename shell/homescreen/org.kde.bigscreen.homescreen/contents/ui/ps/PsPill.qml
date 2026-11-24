@@ -1,7 +1,7 @@
 // The console's pill button, as Games' Open / Close (PsButton) but driven
 // from outside (`focused`), for screens that keep their own focus (the title
-// page, Downloads, Files). Unfocused: quiet glass, white label; focused:
-// white, ink label, a ring and a small lift.
+// page, Downloads, Files). Unfocused: frosted glass (GlassPane), white
+// label; focused: white, ink label, a small lift.
 //
 //   icon      a name of icons/ui/ (white, or -ink on the white pill)
 //   text      the label; none: a round icon button
@@ -29,25 +29,22 @@ Item {
     implicitWidth: round ? h : row.implicitWidth + (large ? 64 : 52) * u
     opacity: available ? 1 : 0.4
 
-    Rectangle {
+    Item {
         id: body
         anchors.fill: parent
-        radius: height / 2
-        color: root.focused ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.13)
-        border.width: root.focused ? 0 : Math.max(1, Math.round(root.u))
-        border.color: Qt.rgba(1, 1, 1, 0.16)
         scale: root.focused ? 1.04 : 1
-        Behavior on color { ColorAnimation { duration: 150 } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-        // the ring: a gap of ground, then white
+        GlassPane {
+            anchors.fill: parent
+            radius: height / 2
+            tint: 0.06
+            opacity: root.focused ? 0 : 1
+        }
         Rectangle {
             anchors.fill: parent
-            anchors.margins: -7 * root.u
             radius: height / 2
-            color: "transparent"
-            border.width: Math.max(2, Math.round(3 * root.u))
-            border.color: PlaypexTheme.white
+            color: PlaypexTheme.white
             opacity: root.focused ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 150 } }
         }

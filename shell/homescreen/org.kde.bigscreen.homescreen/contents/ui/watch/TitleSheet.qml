@@ -190,7 +190,7 @@ FocusScope {
         { key: "list", label: root.inList ? root.translate("Remove from my list") : root.translate("Add to my list"),
           icon: root.inList ? "check" : "plus" }
     ].concat(root.next && root.next.resume ? [{ key: "start", label: root.translate("Start over"), icon: "restart" }] : [])
-     .concat([{ key: "playpex", label: root.translate("Open in Media Manager"), icon: String(ConsoleTheme.mediaManagerMark) }])
+     .concat([{ key: "playpex", label: root.translate("Open in Media Manager"), icon: "sys-media" }])
     readonly property int zones: root.isShow && root.seasons.length > 0 ? 3 : 1
 
     function press(key) {

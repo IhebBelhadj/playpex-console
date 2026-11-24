@@ -115,7 +115,9 @@ FocusScope {
 
     // the home pulled down under quick settings
     property bool quickOpen: false
-    property real quickDrop: quickOpen ? 300 * u : 0
+    // with the tabs focused, quick settings peek in at the top (Up opens them)
+    readonly property bool quickPeek: tabs.activeFocus && !quickOpen
+    property real quickDrop: quickOpen ? 300 * u : quickPeek ? 44 * u : 0
     Behavior on quickDrop {
         NumberAnimation { duration: root.motion(root.quickOpen ? 560 : 380); easing.type: Easing.OutQuint }
     }
@@ -187,6 +189,8 @@ FocusScope {
     }
     onCurrentChanged: colourRest.restart()
     readonly property color currentTint: watching ? watch.tint
+        // the console's own apps: no colour (their glass is neutral)
+        : glyphOf(root.current) ? "transparent"
         : root.current && root.current.tint ? root.current.tint
         : currentColours.dominant.a > 0 && currentColours.source === (root.current ? root.current.icon : "")
             ? currentColours.dominant : Qt.rgba(1, 1, 1, 0.2)
@@ -245,8 +249,7 @@ FocusScope {
         else if (utilities.activeFocus) a = utilities.items[utilities.index] ? utilities.items[utilities.index].name : "";
         else if (watching) {
             const c = watch.current;
-            a = watch.onShortcut ? (watch.mediaManager && watch.mediaManager.running ? translate("Switch to") : translate("Open"))
-                : !c ? "" : c.kind === "title" ? translate("Details") : translate("Open");
+            a = !c ? "" : c.kind === "title" ? translate("Details") : translate("Open");
         } else if (actions.activeFocus) a = closeButton.activeFocus ? translate("Close") : editButton.activeFocus ? translate("More") : openButton.text;
         else a = isLibraryTile ? translate("Open") : current && current.running ? translate("Switch to") : translate("Open");
         const h = [];
@@ -498,6 +501,11 @@ FocusScope {
     // the glass's view of the backdrop: one small copy (1/6 size, so already
     // soft) that every frosted pane reads its own part of (GlassPane). Made
     // again only while the backdrop changes (its zoom, a fade).
+    Component.onCompleted: {
+        GlassContext.source = glassSource;
+        GlassContext.behind = backdrop;
+        GlassContext.scope = root;
+    }
     ShaderEffectSource {
         id: glassSource
         sourceItem: backdrop
@@ -509,9 +517,8 @@ FocusScope {
     }
 
     // ── the categories, top left: one dark capsule of tabs, the chosen one a
-    // pill. With the focus on them it is white with a ring (as the hint
-    // bar's buttons); otherwise a quiet light pill. The words never change
-    // size, so nothing jumps as you switch; the pill glides to its tab. ──
+    // white pill, its word in ink (no ring). The words never change size, so
+    // nothing jumps as you switch; the pill stretches to its tab. ──
     //
     // Playpex's mark leads it. The two are one group with its own depth of
     // field, the shelf's opposite: full size while you choose a tab, smaller
@@ -534,39 +541,6 @@ FocusScope {
                 duration: root.motion(brandBar.front ? 460 : 300)
                 easing.type: brandBar.front ? Easing.OutBack : Easing.OutCubic
                 easing.overshoot: 1.6
-            }
-        }
-
-        // the light where the focus went: a soft warm glow behind the tabs (a
-        // round gradient, squashed to a wide ellipse)
-        Shape {
-            id: glow
-            readonly property real d: Math.max(tabs.width * 1.6, 400 * root.u)
-            z: -1
-            x: tabs.x + tabs.width / 2 - d / 2
-            y: tabs.height / 2 - d / 2
-            width: d
-            height: d
-            transform: Scale { origin.x: glow.d / 2; origin.y: glow.d / 2; yScale: 0.3 }
-            preferredRendererType: Shape.CurveRenderer
-            opacity: depth.recede
-            ShapePath {
-                strokeColor: "transparent"
-                fillGradient: RadialGradient {
-                    centerX: glow.d / 2
-                    centerY: glow.d / 2
-                    centerRadius: glow.d / 2
-                    focalX: glow.d / 2
-                    focalY: glow.d / 2
-                    GradientStop { position: 0; color: Qt.rgba(1, 0.93, 0.78, 0.24) }
-                    GradientStop { position: 0.5; color: Qt.rgba(1, 0.93, 0.78, 0.08) }
-                    GradientStop { position: 1; color: Qt.rgba(1, 0.93, 0.78, 0) }
-                }
-                startX: 0; startY: 0
-                PathLine { x: glow.d; y: 0 }
-                PathLine { x: glow.d; y: glow.d }
-                PathLine { x: 0; y: glow.d }
-                PathLine { x: 0; y: 0 }
             }
         }
 
@@ -634,20 +608,8 @@ FocusScope {
                     width: Math.max(height, rightEdge - leftEdge)
                     height: 62 * root.u
                     radius: height / 2
-                    color: tabs.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.16)
-                    Behavior on color { ColorAnimation { duration: 160 } }
-
-                    // the focus ring, a gap of ink then white
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -8 * root.u
-                        radius: height / 2
-                        color: "transparent"
-                        border.width: Math.max(2, Math.round(4 * root.u))
-                        border.color: PlaypexTheme.white
-                        opacity: tabs.activeFocus ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 160 } }
-                    }
+                    // always white (the tabs having the focus shows in their size)
+                    color: PlaypexTheme.white
                 }
 
                 Row {
@@ -666,7 +628,8 @@ FocusScope {
                             required property var modelData
                             required property int index
                             readonly property bool selected: index === root.categoryIndex
-                            readonly property bool lit: selected && tabs.activeFocus
+                            // on the white pill: ink
+                            readonly property bool lit: selected
                             width: tabContent.width + 56 * root.u
                             height: tabRow.height
 
@@ -938,7 +901,7 @@ FocusScope {
             readonly property real smallH: Math.round(root.shape.smallH * root.u)
             readonly property real gap: Math.round(26 * root.u)
             readonly property real labelGap: Math.round(30 * root.u)
-            readonly property real labelWidth: Math.min(nameLabel.implicitWidth, 420 * root.u)
+            readonly property real labelWidth: nameLabel.visible ? Math.min(nameLabel.implicitWidth, 420 * root.u) : -labelGap
             // where the tiles after the current one start
             readonly property real afterX: root.leftMargin + bigW + labelGap + labelWidth + labelGap * 1.6
             Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -988,6 +951,8 @@ FocusScope {
                     u: root.u
                     iconSource: modelData.icon
                     glyph: root.glyphOf(modelData)
+                    label: modelData.name || ""
+                    labelled: offset === 0
                     poster: glyph ? "" : (modelData[root.shape.art] || modelData.poster || "")
                     glassSource: glassSource
                     glassBehind: backdrop
@@ -1056,6 +1021,8 @@ FocusScope {
                 text: root.current ? root.current.name : ""
                 elide: Text.ElideRight
                 color: PlaypexTheme.white
+                // a console app's name is on its tile
+                visible: !root.glyphOf(root.current)
                 opacity: row.activeFocus ? 1 : 0.6
                 font.family: PlaypexTheme.fontBook
                 font.weight: Font.Medium
@@ -1317,10 +1284,8 @@ FocusScope {
             leftMargin: root.leftMargin
             sounds: sounds
             translate: root.translate
-            mediaManager: (root.rows.apps || []).find(a => a.id === "playpex-tv.desktop") || null
             onExitUp: tabs.forceActiveFocus()
             onTitleRequested: (t) => root.titleRequested(t)
-            onAppRequested: (app, rect) => root.launch(app, rect)
 
             ParallelAnimation {
                 id: watchSwap
@@ -1349,9 +1314,11 @@ FocusScope {
     PsQuickSettings {
         id: quick
         anchors.fill: parent
-        visible: reveal > 0.001
+        visible: reveal > 0.001 || peek > 0.001
         reveal: root.quickOpen ? 1 : 0
         Behavior on reveal { NumberAnimation { duration: root.motion(root.quickOpen ? 520 : 300); easing.type: Easing.OutQuint } }
+        peek: root.quickPeek ? 1 : 0
+        Behavior on peek { NumberAnimation { duration: root.motion(root.quickPeek ? 460 : 240); easing.type: Easing.OutQuint } }
         u: root.u
         sounds: sounds
         translate: root.translate

@@ -1,5 +1,5 @@
 // Playpex home: a pill button. Focused: a white pill with ink text
-// (Playpex's focus); otherwise a quiet glass pill. With an `icon` (a name of
+// (Playpex's focus); otherwise frosted glass (GlassPane), as every surface. With an `icon` (a name of
 // icons/ui/) and no text: a round icon button (More: "more", the ⋯).
 
 import QtQuick
@@ -16,13 +16,24 @@ FocusScope {
     implicitWidth: !text && icon ? implicitHeight : Math.max(label.implicitWidth + 64 * u, 200 * u)
     implicitHeight: Math.round(60 * u)
 
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: height / 2
-        color: root.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.12)
         scale: root.activeFocus ? 1.04 : 1
-        Behavior on color { ColorAnimation { duration: 160 } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+        GlassPane {
+            anchors.fill: parent
+            radius: height / 2
+            tint: 0.06
+            opacity: root.activeFocus ? 0 : 1
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: PlaypexTheme.white
+            opacity: root.activeFocus ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+        }
 
         Image {
             anchors.centerIn: parent

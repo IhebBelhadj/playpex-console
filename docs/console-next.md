@@ -133,3 +133,14 @@ committed.
   Brightness (screens that have one: a panel, or DDC/CI), Wi-Fi, Power
   (Sleep, Restart, Turn off), on the same glass; the home comes down under
   them. quick-harness.qml tries them with made-up values.
+- [x] Quick settings peek in at the top while the tabs have the focus (Up
+  opens them; the hint bar says so too).
+- [x] Tabs as the tab-motion sheet: the chosen tab always a white pill, its
+  word in ink; no ring, no glow behind.
+- [x] The console's apps as the quick settings' tiles: glass, the white icon
+  top left and the name under it on the focused one (the small ones: the
+  icon alone); no colour of their own anywhere (no tint, no glow, neutral
+  art: tools/make-app-art.py); GlassPane is the surface of PsButton and
+  PsPill too (frosting the home's backdrop inside the home, smoked glass
+  elsewhere), white when focused, no ring.
+- [x] Watch: no Media Manager button (it's in Apps).

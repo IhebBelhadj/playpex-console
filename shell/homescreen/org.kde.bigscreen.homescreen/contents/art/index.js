@@ -5,16 +5,17 @@
 .pragma library
 var ids = ["playpex-game-god-of-war", "playpex-game-rdr2", "playpex-game-black-ops-2", "playpex-game-rocket-league", "playpex-tv",
     "playpex-downloads", "playpex-files", "playpex-add-game", "vacuumtube"];
-// each one's colour, for its tile's glass and the home's ambience (fixed here:
+// each one's colour, for its tile's glass and the home's ambience (the console's own apps:
+// a neutral grey, never a colour of their own; fixed here:
 // reading posters with Kirigami's ImageColors while the row changes crashed the shell)
 var tints = {
     "playpex-game-god-of-war": "#2a6fac",
     "playpex-game-rdr2": "#c6070f",
     "playpex-game-black-ops-2": "#e8671c",
     "playpex-game-rocket-league": "#3a86d0",
-    "playpex-tv": "#ffc107",
-    "playpex-downloads": "#ffc107",
-    "playpex-files": "#ffc107",
-    "playpex-add-game": "#ffc107",
+    "playpex-tv": "#6b7079",
+    "playpex-downloads": "#6b7079",
+    "playpex-files": "#6b7079",
+    "playpex-add-game": "#6b7079",
     "vacuumtube": "#ff0033"
 };

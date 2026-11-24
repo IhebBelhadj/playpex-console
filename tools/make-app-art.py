@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """The art of the console's own apps for the home (contents/art/<id>/):
-Media Manager (playpex-tv), Downloads, Files and Add a game, each with its gold mark,
-and YouTube (VacuumTube) with YouTube's
-(brand/<mark>.svg). Below, Media Manager's; the others' are the same with
-their mark and name.
+Media Manager (playpex-tv), Downloads, Files and Add a game, and YouTube
+(VacuumTube), for where the home shows a picture of them (the Library, the
+Home overlay's cards; the row itself draws its glass tiles live).
 
-Playpex TV is "Media Manager" on Playpex Console: its tiles (poster.jpg,
-card.jpg) carry the Playpex mark alone (the home writes the name beside or on
-them), on Playpex's ink with a warm glow from the top left; logo.png (shown
-instead of the name above the row) is the mark and "Media Manager" in Jost
-800. The mark is Media Manager's own (brand/media-manager.svg, a gold
-clapperboard), not Playpex's; backdrop.jpg the ink and its glow alone (in Watch, Media Manager shows
-what's next to watch behind it instead; this is for when there's nothing).
+As the quick settings' tiles: dark, neutral glass (Playpex's ink, a faint
+cool light from the top left, a thin light edge; no colour of its own), the
+app's white line icon top left (icons/ui/sys-<icon>.svg; YouTube its own
+mark) and its name below in Jost 600. logo.png: the icon and the name in
+white, side by side. backdrop.jpg: the ground alone.
 
     tools/make-app-art.py      (needs rsvg-convert and Pillow)
 """
@@ -23,50 +20,66 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENTS = ROOT / "shell/homescreen/org.kde.bigscreen.homescreen/contents"
-APPS = [  # (art folder, mark, name)
-    ("playpex-tv", "media-manager", "Media Manager"),
-    ("playpex-downloads", "downloads", "Downloads"),
-    ("playpex-files", "files", "Files"),
-    ("playpex-add-game", "add-game", "Add a game"),
+APPS = [  # (art folder, icon: icons/ui/sys-<icon>.svg or brand/<mark>.svg, name)
+    ("playpex-tv", "sys-media", "Media Manager"),
+    ("playpex-downloads", "sys-downloads", "Downloads"),
+    ("playpex-files", "sys-files", "Files"),
+    ("playpex-add-game", "sys-add-game", "Add a game"),
     ("vacuumtube", "youtube", "YouTube"),  # VacuumTube, named YouTube
 ]
 JOST = CONTENTS / "fonts/Jost.woff2"
-INK = (13, 13, 13)
-GLOW = (58, 44, 24)
+INK = (20, 20, 20)
+LIGHT = (44, 46, 50)       # the glass's faint light: neutral, a touch cool
 
 
 def mark(height, name):
-    png = subprocess.run(["rsvg-convert", "-h", str(height), str(CONTENTS / "brand" / (name + ".svg"))], check=True, capture_output=True).stdout
+    svg = CONTENTS / "icons/ui" / (name + ".svg") if name.startswith("sys-") else CONTENTS / "brand" / (name + ".svg")
+    png = subprocess.run(["rsvg-convert", "-h", str(height), str(svg)], check=True, capture_output=True).stdout
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 
-def ground(w, h):
-    """Playpex's ink, a warm glow from the top left (as the old art)."""
+def ground(w, h, edge=True):
+    """dark neutral glass: ink, a faint light from the top left, a thin edge"""
     im = Image.new("RGB", (w, h), INK)
-    glow = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(glow).ellipse((-w * 0.45, -h * 0.9, w * 0.55, h * 0.55), fill=255)
-    glow = glow.filter(ImageFilter.GaussianBlur(min(w, h) * 0.3))
-    return Image.composite(Image.new("RGB", (w, h), GLOW), im, glow)
+    light = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(light).ellipse((-w * 0.5, -h * 0.9, w * 0.6, h * 0.6), fill=255)
+    light = light.filter(ImageFilter.GaussianBlur(min(w, h) * 0.3))
+    im = Image.composite(Image.new("RGB", (w, h), LIGHT), im, light)
+    if edge:
+        d = ImageDraw.Draw(im, "RGBA")
+        t = max(2, round(min(w, h) / 200))
+        d.rectangle((0, 0, w - 1, h - 1), outline=(255, 255, 255, 40), width=t)
+    return im
 
 
-def tile(w, h, mark_h, name, dy=0):
+def font(size, weight):
+    f = ImageFont.truetype(str(JOST), size)
+    f.set_variation_by_axes([weight])
+    return f
+
+
+def tile(w, h, name, text):
+    """as a quick settings tile: the icon top left, the name under it"""
     im = ground(w, h)
-    m = mark(mark_h, name)
-    im.paste(m, ((w - m.width) // 2, (h - m.height) // 2 + dy), m)
+    pad = round(min(w, h) * 0.12)
+    m = mark(round(h * 0.22), name)
+    im.paste(m, (pad, pad), m)
+    f = font(round(h * 0.11), 600)
+    box = f.getbbox(text)
+    ImageDraw.Draw(im).text((pad - box[0], h - pad - box[3]), text, font=f, fill=(255, 255, 255))
     return im
 
 
 def logo(name, text):
-    font = ImageFont.truetype(str(JOST), 150)
-    font.set_variation_by_axes([800])
-    box = font.getbbox(text)
+    f = font(150, 800)
+    box = f.getbbox(text)
     m = mark(150, name)
     gap = 44
     w = m.width + gap + (box[2] - box[0])
     h = 210
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     im.paste(m, (0, (h - m.height) // 2), m)
-    ImageDraw.Draw(im).text((m.width + gap - box[0], (h - (box[3] - box[1])) // 2 - box[1]), text, font=font, fill=(255, 255, 255, 255))
+    ImageDraw.Draw(im).text((m.width + gap - box[0], (h - (box[3] - box[1])) // 2 - box[1]), text, font=f, fill=(255, 255, 255, 255))
     return im
 
 
@@ -74,8 +87,8 @@ if __name__ == "__main__":
     for folder, name, text in APPS:
         out = CONTENTS / "art" / folder
         out.mkdir(parents=True, exist_ok=True)
-        tile(512, 512, 210, name).save(out / "poster.jpg", quality=92)
-        tile(960, 540, 190, name, dy=-40).save(out / "card.jpg", quality=92)
+        tile(512, 512, name, text).save(out / "poster.jpg", quality=92)
+        tile(960, 540, name, text).save(out / "card.jpg", quality=92)
         logo(name, text).save(out / "logo.png")
-        ground(1920, 620).save(out / "backdrop.jpg", quality=90)
+        ground(1920, 620, edge=False).save(out / "backdrop.jpg", quality=90)
         print("wrote", folder)
