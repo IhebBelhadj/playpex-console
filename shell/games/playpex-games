@@ -45,6 +45,9 @@ Every command prints one JSON value.
     playpex-games art-clear <app id> [profile]   back to its own look
     playpex-games run <slug>             starts it (play-game --custom)
 
+New or changed art (add, update, import, art-set) has its depth map made in
+the background (playpex-depth --all: the backdrops' parallax).
+
 Each game: ~/.local/share/playpex-console/games/<slug>/ (game.json and the
 art: poster.jpg square, card.jpg 16:9, backdrop.jpg 1920x620, logo.png), and
 ~/.local/share/applications/playpex-custom-<slug>.desktop (Categories=Game,
@@ -83,6 +86,17 @@ UA = {"User-Agent": "playpex-console"}
 
 def out(value):
     print(json.dumps(value))
+
+
+def warm_depth():
+    """new art: its depth map, made in the background (playpex-depth, if here)"""
+    tool = shutil.which("playpex-depth") or "/usr/local/bin/playpex-depth"
+    if os.access(tool, os.X_OK):
+        try:
+            subprocess.Popen([tool, "--all"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
 
 
 def fail(message):
@@ -621,8 +635,10 @@ def main(argv):
             out(save(same["slug"], spec, show(same["slug"])))
         else:
             out(save(slug_of(spec.get("name") or "game"), spec))
+        warm_depth()
     elif cmd == "update" and len(args) > 1:
         out(save(args[0], decode(args[1]), show(args[0])))
+        warm_depth()
     elif cmd == "show" and args:
         out(show(args[0]))
     elif cmd == "remove" and args:
@@ -645,10 +661,12 @@ def main(argv):
         out({"removed": dedupe()})
     elif cmd == "import" and len(args) > 1:
         out(import_defaults(args[0], args[1]))
+        warm_depth()
     elif cmd == "art-list":
         out(art_list())
     elif cmd == "art-set" and len(args) > 1:
         out(art_set(args[0], decode(args[1]), args[2] if len(args) > 2 else ""))
+        warm_depth()
     elif cmd == "art-clear" and args:
         out(art_clear(args[0], args[1] if len(args) > 1 else ""))
     elif cmd == "run" and args:

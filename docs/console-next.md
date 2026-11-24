@@ -107,3 +107,16 @@ committed.
 - [x] A game is everyone's or one profile's (Add a game: Who it's for); the
   Games row is the profile's; a look set by a profile is that profile's.
 - [x] Loading: the Games row shows placeholders while the database is read.
+
+# Round 4
+
+- [x] Backdrops in depth: each backdrop gets a depth map (playpex-depth:
+  Depth Anything V2 Small, int8 ONNX on the CPU, ~1 s a picture, once, in
+  the background: on install, on new art, or after a picture has been shown
+  1.5 s without one). The home's slow zoom becomes a camera pushing into
+  the picture (near parts grow a little more than far ones, a slight drift),
+  and a new backdrop arrives from the side the focus moved to. One small
+  shader pass (shaders/depth.frag), on the zoom it replaces: nothing more
+  is drawn than before, and nothing moves once the 20 s zoom ends. Any
+  picture works (the user's own too); without a map it's shown flat, as
+  before. Needs python-onnxruntime-cpu; the model is downloaded on install.

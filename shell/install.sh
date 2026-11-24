@@ -238,6 +238,27 @@ fi
 install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
 # the games added on the console (Games › Add a game): their files, their art
 install -m755 "$HERE/games/playpex-games" /usr/local/bin/playpex-games
+# backdrops in depth: playpex-depth makes a depth map per picture (once, in the
+# background, as art is added or first shown) with Depth Anything V2 Small
+# (Apache-2.0, int8 ONNX) on ONNX Runtime. Without them the home shows its
+# pictures flat; nothing else changes.
+install -m755 "$HERE/depth/playpex-depth" /usr/local/bin/playpex-depth
+DEPTH_MODEL=/usr/local/share/playpex-console/depth-anything-v2-small-int8.onnx
+DEPTH_SHA=fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d
+if ! echo "$DEPTH_SHA  $DEPTH_MODEL" | sha256sum -c --status 2>/dev/null; then
+    install -d /usr/local/share/playpex-console
+    if curl -fsSL -o "$DEPTH_MODEL.part" \
+            "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_quantized.onnx" \
+        && echo "$DEPTH_SHA  $DEPTH_MODEL.part" | sha256sum -c --status; then
+        mv "$DEPTH_MODEL.part" "$DEPTH_MODEL"
+        chmod 644 "$DEPTH_MODEL"
+    else
+        rm -f "$DEPTH_MODEL.part"
+        echo "  depth model: not downloaded (backdrops stay flat until the next install)"
+    fi
+fi
+pacman -Q python-onnxruntime-cpu >/dev/null 2>&1 || pacman -Q python-onnxruntime >/dev/null 2>&1 \
+    || echo "  backdrops in depth need ONNX Runtime: sudo pacman -S python-onnxruntime-cpu (then install again)"
 # SteamGridDB's key (game covers, banners, logos) for this build only: from
 # shell/local.env (git ignores it) or the caller's environment, into the TV
 # user's session environment; never in the repository

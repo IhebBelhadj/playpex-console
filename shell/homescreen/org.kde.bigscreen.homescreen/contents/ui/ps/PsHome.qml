@@ -869,6 +869,7 @@ FocusScope {
                     return;
                 }
                 sounds.play(sounds.move);
+                art.travel = step;      // the next backdrop arrives from that side
                 root.currentIndex = i;
             }
 

@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""playpex-depth: depth maps for the home's backdrops, so a picture moves in
+depth (the near parts more than the far ones) as the camera drifts over it.
+
+    playpex-depth <url>          the depth map of one picture (a file, a
+                                 file:// or http(s) URL), made once:
+                                 {"depth": path} (or {"error"})
+    playpex-depth --all          every backdrop the home knows (the games
+                                 database, the looks, the home's own art):
+                                 {"made": n, "had": n, "failed": n}
+    playpex-depth --where <url>  where its depth map goes: {"depth", "exists"}
+
+A depth map is a small grey PNG (512 wide, the picture's shape; white = near)
+in ~/.cache/playpex-console/depth/<md5 of the URL>.png: the home finds it from
+the URL alone (Qt.md5), and a changed picture (a new ?v=) gets a new one.
+
+Depth Anything V2 Small (Apache-2.0), int8 ONNX, on the CPU through ONNX
+Runtime (python-onnxruntime-cpu): about a second a picture, two threads,
+niced, one at a time (a lock). Without it, or without the model, nothing
+breaks: the home shows its pictures flat.
+"""
+import fcntl
+import glob
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+HOME = os.path.expanduser("~")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "playpex-console/depth")
+MODEL = os.environ.get("PLAYPEX_DEPTH_MODEL") or "/usr/local/share/playpex-console/depth-anything-v2-small-int8.onnx"
+HOME_ART = os.path.join(HOME, ".local/share/plasma/plasmoids/org.kde.bigscreen.homescreen/contents/art")
+GAMES = os.environ.get("PLAYPEX_GAMES") or "/usr/local/bin/playpex-games"
+WIDTH = 512
+KEEP_DAYS = 90
+UA = {"User-Agent": "playpex-console"}
+
+
+def out(value):
+    print(json.dumps(value))
+
+
+def where(url):
+    return os.path.join(CACHE, hashlib.md5(url.encode("utf-8")).hexdigest() + ".png")
+
+
+def read(url):
+    """the picture's bytes"""
+    if url.startswith(("http://", "https://")):
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+            return r.read()
+    path = url[7:] if url.startswith("file://") else url
+    path = urllib.request.url2pathname(path.split("?", 1)[0])
+    with open(path, "rb") as f:
+        return f.read()
+
+
+_session = None
+
+
+def session():
+    global _session
+    if _session is None:
+        import onnxruntime as ort
+        if not os.path.exists(MODEL):
+            raise RuntimeError("no depth model at " + MODEL)
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = 2
+        so.inter_op_num_threads = 1
+        _session = ort.InferenceSession(MODEL, so, providers=["CPUExecutionProvider"])
+    return _session
+
+
+def depth(data):
+    """a grey PIL image: the picture's depth, white near, stretched to 0–255"""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    W, H = im.size
+    # sides in multiples of 14 (the model's patches), ~336–434 tall
+    h = 336 if W / H > 2 else 434
+    w = max(14, int(round(h * W / H / 14)) * 14)
+    x = np.asarray(im.resize((w, h), Image.BICUBIC), np.float32) / 255
+    x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
+    x = x.transpose(2, 0, 1)[None].astype(np.float32)
+    s = session()
+    d = s.run(None, {s.get_inputs()[0].name: x})[0][0]
+    lo, hi = np.percentile(d, 2), np.percentile(d, 98)
+    d = np.clip((d - lo) / max(float(hi - lo), 1e-6), 0, 1)
+    g = Image.fromarray((d * 255).astype(np.uint8))
+    # soft edges: the shader moves pixels by it, and a hard step tears
+    return g.resize((WIDTH, max(1, round(WIDTH * H / W))), Image.BICUBIC).filter(ImageFilter.GaussianBlur(2.5))
+
+
+def make(url):
+    path = where(url)
+    if os.path.exists(path):
+        return {"depth": path, "had": True}
+    os.makedirs(CACHE, exist_ok=True)
+    with open(os.path.join(CACHE, ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)       # one at a time, whoever asks
+        if os.path.exists(path):               # made while we waited
+            return {"depth": path, "had": True}
+        g = depth(read(url))
+        tmp = path + ".part"
+        g.save(tmp, "PNG")
+        os.replace(tmp, path)
+    return {"depth": path}
+
+
+def tidy():
+    """forget depth maps nobody has shown for a long while"""
+    cut = time.time() - KEEP_DAYS * 86400
+    for f in glob.glob(os.path.join(CACHE, "*.png")):
+        try:
+            if os.path.getatime(f) < cut and os.path.getmtime(f) < cut:
+                os.remove(f)
+        except OSError:
+            pass
+
+
+def known():
+    """the backdrop URLs the home builds (the same strings, so the same names)"""
+    urls = []
+
+    def games(*args):
+        try:
+            return json.loads(subprocess.run([GAMES, *args], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()[-1])
+        except Exception:
+            return None
+
+    for g in games("list") or []:
+        b = (g.get("art") or {}).get("backdrop")
+        if b:
+            urls.append("file://" + b)
+    looks = games("art-list") or {}
+    if isinstance(looks, dict):
+        for per in looks.values():
+            for look in (per or {}).values():
+                if isinstance(look, dict) and look.get("backdrop"):
+                    urls.append("file://" + look["backdrop"])
+    # the home's own art (Qt.resolvedUrl("../art/<id>/") + "backdrop.jpg")
+    for f in sorted(glob.glob(os.path.join(HOME_ART, "*", "backdrop.jpg"))):
+        urls.append("file://" + f)
+    return list(dict.fromkeys(urls))
+
+
+def main(argv):
+    try:
+        os.nice(10)
+    except OSError:
+        pass
+    args = argv[1:]
+    if not args:
+        print(__doc__)
+        sys.exit(2)
+    if args[0] == "--where" and len(args) > 1:
+        out({"depth": where(args[1]), "exists": os.path.exists(where(args[1]))})
+    elif args[0] == "--all":
+        made = had = failed = 0
+        for url in known():
+            try:
+                r = make(url)
+                had += 1 if r.get("had") else 0
+                made += 0 if r.get("had") else 1
+            except Exception:
+                failed += 1
+        tidy()
+        out({"made": made, "had": had, "failed": failed})
+    else:
+        try:
+            out(make(args[0]))
+        except Exception as e:
+            out({"error": str(e) or e.__class__.__name__})
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv)
