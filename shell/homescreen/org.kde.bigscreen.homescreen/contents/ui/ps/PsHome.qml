@@ -99,6 +99,35 @@ FocusScope {
         moreMenu.open(anchor, items);
     }
     signal settingsRequested()
+
+    // quick settings (Up from the tabs): the values (-1: none) and what's asked
+    property real volume: -1
+    property bool muted: false
+    property var outputs: []
+    property real brightness: -1
+    property string network: ""
+    signal volumeRequested(real value)
+    signal muteRequested(bool muted)
+    signal outputRequested(string id)
+    signal brightnessRequested(real value)
+    signal networkRequested()
+    signal powerRequested(string action)
+
+    // the home pulled down under quick settings
+    property bool quickOpen: false
+    property real quickDrop: quickOpen ? 300 * u : 0
+    Behavior on quickDrop {
+        NumberAnimation { duration: root.motion(root.quickOpen ? 560 : 380); easing.type: Easing.OutQuint }
+    }
+    function openQuick() {
+        sounds.play(sounds.open);
+        root.quickOpen = true;
+        quick.open();
+    }
+    function closeQuick() {
+        root.quickOpen = false;
+        tabs.forceActiveFocus();
+    }
     // the profile on the console (its picture top right): A opens "Choose a profile"
     property string profileName: ""
     property string profileAvatar: ""
@@ -116,6 +145,16 @@ FocusScope {
         apps: { bigW: 150, bigH: 150, smallW: 104, smallH: 104, art: "poster" }
     })
     readonly property var shape: shapes[category] || shapes.games
+
+    // the console's own apps: frosted glass and a white line icon on the row
+    // (PsTile.glyph; a look set on one, its own picture, wins)
+    readonly property var glyphs: ({
+        "playpex-tv.desktop": "media", "playpex-downloads": "downloads", "playpex-files": "files",
+        "playpex-add-game": "add-game", "__library__": "library"
+    })
+    function glyphOf(app) {
+        return app && !app.customLook ? (root.glyphs[app.id] || "") : "";
+    }
 
     readonly property real u: height / 1080
     readonly property real leftMargin: 120 * u
@@ -169,7 +208,16 @@ FocusScope {
             return;
         }
         sounds.play(sounds.row);
-        rowSlide.from = (i > categoryIndex ? 1 : -1) * 90 * u;
+        const dir = i > categoryIndex ? 1 : -1;
+        pill.dir = dir;
+        // the new tab's page arrives from that side: the row a tile at a
+        // time, the hero after it, the backdrop gliding in (PsTile's enter,
+        // heroAnim, PlaypexBackdrop.travel)
+        root.arriving = dir;
+        root.heroFrom = dir * 80 * u;
+        art.travel = dir;
+        Qt.callLater(() => { root.arriving = 0; });
+        rowSlide.from = dir * 36 * u;
         positions[category] = currentIndex;
         currentId = "";
         category = categories[i].key;
@@ -178,6 +226,10 @@ FocusScope {
         rowSwap.restart();
         if (watching) watchSwap.restart();
     }
+    // a tab switch under way: the way it went (1 right, -1 left), for the
+    // arriving row and hero; 0 otherwise
+    property int arriving: 0
+    property real heroFrom: 0
     property int currentIndex: 0
     readonly property var current: tiles[Math.min(currentIndex, tiles.length - 1)]
     readonly property bool isLibraryTile: current && current.id === libraryId
@@ -186,6 +238,7 @@ FocusScope {
     readonly property var hints: {
         if (launchScreen.open) return [];
         if (moreMenu.shown) return moreMenu.hints;
+        if (quick.activeFocus) return quick.hints;
         let a = "";
         if (library.open) a = translate("Open");
         else if (tabs.activeFocus) a = "";
@@ -202,13 +255,14 @@ FocusScope {
         if (!library.open) h.push({ button: "X", label: translate("Search") });
         else h.push({ button: "X", label: translate("Options") });
         if (!library.open) h.push({ button: "LB RB", label: translate("Switch tab") });
+        if (tabs.activeFocus) h.push({ button: "↑", label: translate("Quick settings") });
         return h;
     }
 
     // Back steps back inside the home before Bigscreen's own Back (its overlay)
     readonly property bool libraryOpen: library.open
     readonly property bool launchOpen: launchScreen.open
-    readonly property bool canGoBack: moreMenu.shown || launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus
+    readonly property bool canGoBack: quickOpen || moreMenu.shown || launchScreen.open || library.open || tabs.activeFocus || utilities.activeFocus || actions.activeFocus
         || (watching ? watch.canGoBack : currentIndex > 0)
 
     // one press can reach back() twice (the shell's Back handler and the keys)
@@ -227,6 +281,13 @@ FocusScope {
     }
 
     function stepBack() {
+        // quick settings first: their menu, then them (the keys see Back too)
+        if (quickOpen) {
+            if (quick.menuShown) quick.closeMenu();
+            else if (quick.activeFocus) quick.back();
+            else closeQuick();
+            return true;
+        }
         // the More menu first (Bigscreen's Back handler reaches it here)
         if (moreMenu.shown) {
             sounds.play(sounds.back);
@@ -434,6 +495,19 @@ FocusScope {
 
     }
 
+    // the glass's view of the backdrop: one small copy (1/6 size, so already
+    // soft) that every frosted pane reads its own part of (GlassPane). Made
+    // again only while the backdrop changes (its zoom, a fade).
+    ShaderEffectSource {
+        id: glassSource
+        sourceItem: backdrop
+        hideSource: false
+        live: true
+        visible: false
+        smooth: true
+        textureSize: Qt.size(Math.max(1, Math.round(backdrop.width / 6)), Math.max(1, Math.round(backdrop.height / 6)))
+    }
+
     // ── the categories, top left: one dark capsule of tabs, the chosen one a
     // pill. With the focus on them it is white with a ring (as the hint
     // bar's buttons); otherwise a quiet light pill. The words never change
@@ -452,6 +526,7 @@ FocusScope {
         opacity: library.open ? 0 : front ? 1 : 0.78
         scale: front ? 1 : 0.8
         transformOrigin: Item.Left
+        transform: Translate { y: root.quickDrop }
         Behavior on opacity { NumberAnimation { duration: root.motion(260); easing.type: Easing.OutCubic } }
         // forward with a small overshoot, as if lifted towards you; back plainly
         Behavior on scale {
@@ -524,7 +599,7 @@ FocusScope {
                 sounds.play(sounds.row);
                 root.focusMain();
             }
-            Keys.onUpPressed: sounds.play(sounds.edge)
+            Keys.onUpPressed: root.openQuick()
             Keys.onReturnPressed: {
                 sounds.play(sounds.row);
                 root.focusMain();
@@ -545,14 +620,21 @@ FocusScope {
                 Rectangle {
                     id: pill
                     readonly property Item at: tabRepeater.count > 0 ? tabRepeater.itemAt(Math.max(0, root.categoryIndex)) : null
-                    x: track.pad + (at ? at.x : 0)
+                    // it stretches to the next tab: the edge in front races there,
+                    // the one behind follows (`dir`: the way it goes)
+                    property int dir: 1
+                    readonly property real toLeft: track.pad + (at ? at.x : 0)
+                    readonly property real toRight: toLeft + (at ? at.width : 0)
+                    property real leftEdge: toLeft
+                    property real rightEdge: toRight
+                    Behavior on leftEdge { NumberAnimation { duration: root.motion(pill.dir > 0 ? 440 : 230); easing.type: Easing.OutQuint } }
+                    Behavior on rightEdge { NumberAnimation { duration: root.motion(pill.dir > 0 ? 230 : 440); easing.type: Easing.OutQuint } }
+                    x: leftEdge
                     y: track.pad
-                    width: at ? at.width : 0
+                    width: Math.max(height, rightEdge - leftEdge)
                     height: 62 * root.u
                     radius: height / 2
                     color: tabs.activeFocus ? PlaypexTheme.white : Qt.rgba(1, 1, 1, 0.16)
-                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 160 } }
 
                     // the focus ring, a gap of ink then white
@@ -629,6 +711,7 @@ FocusScope {
     // ── top right: Search, Settings, the profile, the time ──
     FocusScope {
         id: utilities
+        transform: Translate { y: root.quickDrop }
         anchors.right: parent.right
         anchors.rightMargin: root.leftMargin
         y: 58 * root.u
@@ -796,7 +879,7 @@ FocusScope {
     function motion(ms) { return PlaypexTheme.reduceMotion ? 0 : ms; }
     Item {
         id: depth
-        readonly property bool back: tabs.activeFocus || utilities.activeFocus
+        readonly property bool back: tabs.activeFocus || utilities.activeFocus || root.quickOpen
         property real recede: 0
         property real defocus: 0
         width: root.width
@@ -804,7 +887,7 @@ FocusScope {
         opacity: 1 - 0.16 * recede
         scale: 1 - 0.035 * recede
         transformOrigin: Item.Top
-        transform: Translate { y: 26 * root.u * depth.recede }
+        transform: Translate { y: 26 * root.u * depth.recede + root.quickDrop }
         states: State {
             name: "back"
             when: depth.back
@@ -904,7 +987,11 @@ FocusScope {
                     readonly property int offset: index - root.currentIndex
                     u: root.u
                     iconSource: modelData.icon
-                    poster: modelData[root.shape.art] || modelData.poster || ""
+                    glyph: root.glyphOf(modelData)
+                    poster: glyph ? "" : (modelData[root.shape.art] || modelData.poster || "")
+                    glassSource: glassSource
+                    glassBehind: backdrop
+                    glassRemap: x + y + row.x + row.y + root.quickDrop + depth.recede
                     running: !!modelData.running
                     current: offset === 0 && row.activeFocus
                     tint: offset === 0 ? root.currentTint : Qt.rgba(1, 1, 1, 0.2)
@@ -916,8 +1003,29 @@ FocusScope {
                        : offset > 0 ? row.afterX + (offset - 1) * (row.smallW + row.gap)
                        : root.leftMargin + offset * (row.smallW + row.gap) - row.gap
                     // the one before the current peeks in at the left edge: more that way
-                    opacity: offset < -1 ? 0 : offset === -1 ? 0.42 : (offset === 0 || row.activeFocus ? 1 : 0.55)
+                    opacity: enterFade * (offset < -1 ? 0 : offset === -1 ? 0.42 : (offset === 0 || row.activeFocus ? 1 : 0.55))
                     z: offset === 0 ? 2 : 1
+
+                    // arriving with a tab switch: from that side, the further
+                    // ones a little later and from further
+                    property real enterFade: 1
+                    transform: Translate { id: enter }
+                    Component.onCompleted: {
+                        if (root.arriving === 0 || PlaypexTheme.reduceMotion) return;
+                        const k = Math.max(0, tile.offset);
+                        enter.x = root.arriving * (64 + k * 26) * root.u;
+                        tile.enterFade = 0;
+                        enterPause.duration = 40 + k * 32;
+                        enterAnim.restart();
+                    }
+                    SequentialAnimation {
+                        id: enterAnim
+                        PauseAnimation { id: enterPause }
+                        ParallelAnimation {
+                            NumberAnimation { target: enter; property: "x"; to: 0; duration: 520; easing.type: Easing.OutQuint }
+                            NumberAnimation { target: tile; property: "enterFade"; to: 1; duration: 300; easing.type: Easing.OutCubic }
+                        }
+                    }
 
                     Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -969,11 +1077,22 @@ FocusScope {
 
             // a short fade and rise each time the focused app changes
             property string shownId: root.currentId
-            onShownIdChanged: heroAnim.restart()
+            onShownIdChanged: {
+                if (shownId === "") return;      // between two tabs
+                // a tab switch: from that side (taken once)
+                const side = root.heroFrom;
+                root.heroFrom = 0;
+                heroFade.duration = side !== 0 ? 420 : 360;
+                heroRise.from = side !== 0 ? 0 : 18 * root.u;
+                heroSlide.from = side;
+                heroAnim.restart();
+            }
+            // (with a tab switch: from that side instead, after the row)
             ParallelAnimation {
                 id: heroAnim
-                NumberAnimation { target: heroContent; property: "opacity"; from: 0; to: 1; duration: 360; easing.type: Easing.OutCubic }
-                NumberAnimation { target: heroContent; property: "y"; from: 18 * root.u; to: 0; duration: 420; easing.type: Easing.OutCubic }
+                NumberAnimation { id: heroFade; target: heroContent; property: "opacity"; from: 0; to: 1; duration: 360; easing.type: Easing.OutCubic }
+                NumberAnimation { id: heroRise; target: heroContent; property: "y"; from: 18 * root.u; to: 0; duration: 420; easing.type: Easing.OutCubic }
+                NumberAnimation { id: heroSlide; target: heroContent; property: "x"; from: 0; to: 0; duration: root.motion(560); easing.type: Easing.OutQuint }
             }
 
             Column {
@@ -988,7 +1107,7 @@ FocusScope {
                     // the app's logo, when it has one, instead of its name
                     Image {
                         id: logo
-                        source: root.current && root.current.logo ? root.current.logo : ""
+                        source: root.current && root.current.logo && !root.glyphOf(root.current) ? root.current.logo : ""
                         visible: status === Image.Ready
                         asynchronous: true
                         fillMode: Image.PreserveAspectFit
@@ -996,10 +1115,23 @@ FocusScope {
                         width: Math.min(560 * root.u, parent.width)
                         height: Math.round(150 * root.u)
                     }
+                    // a console app: its white icon before its name
+                    Image {
+                        id: heroGlyph
+                        readonly property string glyph: root.glyphOf(root.current)
+                        visible: !logo.visible && glyph !== ""
+                        anchors.verticalCenter: title.verticalCenter
+                        width: Math.round(84 * root.u)
+                        height: width
+                        sourceSize.width: 168
+                        sourceSize.height: 168
+                        source: glyph ? Qt.resolvedUrl("../../icons/ui/sys-" + glyph + ".svg") : ""
+                    }
                     Text {
                         id: title
                         visible: !logo.visible
-                        width: parent.width
+                        x: heroGlyph.visible ? heroGlyph.width + 30 * root.u : 0
+                        width: parent.width - x
                         text: root.current ? root.current.name : ""
                         color: PlaypexTheme.white
                         elide: Text.ElideRight
@@ -1211,6 +1343,32 @@ FocusScope {
             GradientStop { position: 0.55; color: Qt.alpha(PlaypexTheme.ink, 0.35) }
             GradientStop { position: 1; color: Qt.alpha(PlaypexTheme.ink, 0.72) }
         }
+    }
+
+    // ── quick settings, above the tabs (Up from them) ──
+    PsQuickSettings {
+        id: quick
+        anchors.fill: parent
+        visible: reveal > 0.001
+        reveal: root.quickOpen ? 1 : 0
+        Behavior on reveal { NumberAnimation { duration: root.motion(root.quickOpen ? 520 : 300); easing.type: Easing.OutQuint } }
+        u: root.u
+        sounds: sounds
+        translate: root.translate
+        glassSource: glassSource
+        glassBehind: backdrop
+        volume: root.volume
+        muted: root.muted
+        outputs: root.outputs
+        brightness: root.brightness
+        network: root.network
+        onVolumeRequested: (v) => root.volumeRequested(v)
+        onMuteRequested: (m) => root.muteRequested(m)
+        onOutputRequested: (id) => root.outputRequested(id)
+        onBrightnessRequested: (v) => root.brightnessRequested(v)
+        onNetworkRequested: root.networkRequested()
+        onPowerRequested: (a) => root.powerRequested(a)
+        onClosed: root.closeQuick()
     }
 
     // ── the library, over everything ──

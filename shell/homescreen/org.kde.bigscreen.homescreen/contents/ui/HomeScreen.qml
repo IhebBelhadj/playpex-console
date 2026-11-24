@@ -21,6 +21,10 @@ import org.kde.bigscreen.controllerhandler as ControllerHandler
 import org.kde.private.biglauncher
 import org.kde.plasma.private.kicker 0.1 as Kicker
 import org.kde.taskmanager as TaskManager
+import org.kde.plasma.private.volume as Volume
+import org.kde.plasma.private.brightnesscontrolplugin as Brightness
+import org.kde.plasma.private.sessions as Sessions
+import org.kde.plasma.plasma5support as P5Support
 
 import "ps" as Ps
 import "theme"
@@ -399,7 +403,7 @@ Item {
         if (!l) return e;
         const file = p => p ? "file://" + p : "";
         if (l.name) e.name = l.name;
-        if (l.poster) e.poster = file(l.poster);
+        if (l.poster) { e.poster = file(l.poster); e.customLook = true; }
         if (l.card) e.card = file(l.card);
         if (l.backdrop) e.backdrop = file(l.backdrop);
         if (l.logo) e.logo = file(l.logo);
@@ -490,6 +494,87 @@ Item {
     // and "Choose a profile" (the boot fades out before the picker fades in)
     property bool started: false
 
+    // ── what quick settings show and change: the sound (plasma-pa), the
+    // screen's brightness (PowerDevil's, where the screen has one: a laptop
+    // panel, or DDC/CI over HDMI), the network in use (nmcli, read as they
+    // open), power (the session) ──
+    QtObject {
+        id: quickSys
+        readonly property var sink: Volume.PreferredDevice.sink
+        readonly property bool hasOutput: !!sink && sink.name !== "auto_null"
+        function setVolume(v) {
+            if (!hasOutput) return;
+            if (v > 0 && sink.muted) sink.muted = false;
+            sink.volume = Math.round(v * Volume.PulseAudio.NormalVolume);
+        }
+        // [{ id, name, current }]
+        readonly property var outputs: {
+            sinkItems.count; quickSys.sink;
+            const a = [];
+            for (let i = 0; i < sinkItems.count; i++) {
+                const o = sinkItems.objectAt(i);
+                if (o && o.pulse && o.pulse.name !== "auto_null")
+                    a.push({ id: o.pulse.name, name: o.pulse.description || o.pulse.name, current: !!quickSys.sink && o.pulse.name === quickSys.sink.name });
+            }
+            return a;
+        }
+        function setOutput(id) {
+            for (let i = 0; i < sinkItems.count; i++) {
+                const o = sinkItems.objectAt(i);
+                if (o && o.pulse && o.pulse.name === id) o.pulse.default = true;
+            }
+        }
+        // the first screen that has a brightness: 0–1, or -1
+        readonly property var display: displayItems.count > 0 ? displayItems.objectAt(0) : null
+        readonly property real brightness: screenBrightness.isBrightnessAvailable && display && display.max > 0 ? display.value / display.max : -1
+        function setBrightness(v) {
+            for (let i = 0; i < displayItems.count; i++) {
+                const d = displayItems.objectAt(i);
+                if (d && d.max > 0) screenBrightness.setBrightness(d.name, Math.round(v * d.max));
+            }
+        }
+        property string network: ""
+        function readNetwork() { netTool.connectSource("nmcli -t -f NAME,TYPE connection show --active #" + Date.now()); }
+        function power(a) {
+            if (a === "sleep") session.suspend();
+            else if (a === "restart") session.requestReboot(Sessions.SessionManagement.Skip);
+            else if (a === "off") session.requestShutdown(Sessions.SessionManagement.Skip);
+        }
+    }
+    Instantiator {
+        id: sinkItems
+        model: Volume.SinkModel {}
+        delegate: QtObject { readonly property var pulse: model.PulseObject }
+    }
+    Brightness.ScreenBrightnessControl {
+        id: screenBrightness
+        isSilent: false
+    }
+    Instantiator {
+        id: displayItems
+        model: screenBrightness.displays
+        delegate: QtObject {
+            readonly property string name: model.displayName
+            readonly property int value: model.brightness
+            readonly property int max: model.maxBrightness
+        }
+    }
+    Sessions.SessionManagement { id: session }
+    P5Support.DataSource {
+        id: netTool
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            netTool.disconnectSource(source);
+            // NAME:TYPE per line; Wi-Fi first, else a wired one; the loopback isn't a network
+            const lines = String(data.stdout || "").trim().split("\n").map(l => l.split(":"))
+                .filter(p => p.length >= 2 && p[1] !== "loopback");
+            const wifi = lines.find(p => p[1].indexOf("wireless") >= 0);
+            const any = wifi || lines.find(p => p[1].indexOf("ethernet") >= 0) || lines[0];
+            quickSys.network = !any ? "" : wifi ? any[0].replace(/\\:/g, ":") : i18n("Wired: %1", any[0].replace(/\\:/g, ":"));
+        }
+    }
+
     Ps.PsHome {
         id: home
         anchors.fill: parent
@@ -522,6 +607,20 @@ Item {
         downloadCount: PlaypexClient.downloading.length
         downloadProgress: PlaypexClient.downloadingProgress
         onDownloadsRequested: downloads.open()
+
+        // quick settings (Up from the tabs)
+        volume: quickSys.hasOutput ? quickSys.sink.volume / Volume.PulseAudio.NormalVolume : -1
+        muted: quickSys.hasOutput && quickSys.sink.muted
+        outputs: quickSys.outputs
+        brightness: quickSys.brightness
+        network: quickSys.network
+        onVolumeRequested: (v) => quickSys.setVolume(v)
+        onMuteRequested: (m) => { if (quickSys.hasOutput) quickSys.sink.muted = m; }
+        onOutputRequested: (id) => quickSys.setOutput(id)
+        onBrightnessRequested: (v) => quickSys.setBrightness(v)
+        onNetworkRequested: Plasmoid.openSettings("kcm_mediacenter_wifi")
+        onPowerRequested: (a) => quickSys.power(a)
+        onQuickOpenChanged: if (quickOpen) quickSys.readNetwork()
 
         onTitleRequested: (t) => titleSheet.open(t)
         onWatchSearchRequested: watchSearch.open()

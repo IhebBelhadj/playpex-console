@@ -1,6 +1,10 @@
 // Playpex home: one app tile of the row. A rounded square of glass tinted
 // by the icon's own colour; the focused one is bigger, lit, with a white
 // ring (Playpex's focus). An amber dot under it while the app runs.
+//
+// The console's own apps (Media Manager, Downloads, Files, Add a game, the
+// Library: `glyph`) are frosted glass with their white line icon instead
+// (icons/ui/sys-<glyph>.svg); focused, a white tile with the icon in ink.
 
 import QtQuick
 import "../theme"
@@ -24,6 +28,14 @@ Item {
     property color tint: Qt.rgba(1, 1, 1, 0.2)
     // a symbolic icon drawn in white (the Home card's house)
     property bool mono: false
+    // a console app: its icon (sys-<glyph>), on frosted glass
+    property string glyph: ""
+    readonly property bool system: glyph !== ""
+    // the glass: the home's shared copy of its backdrop, what it shows, and a
+    // number that changes as the tile moves (to find its part again)
+    property var glassSource: null
+    property Item glassBehind: null
+    property real glassRemap: 0
 
     // a short shake at the end of the row
     function bump(direction) {
@@ -39,14 +51,39 @@ Item {
         shadow.size: root.current ? 36 * root.u : 8 * root.u
         shadow.yOffset: root.current ? 14 * root.u : 4 * root.u
         shadow.color: root.current ? Qt.rgba(root.tint.r * 0.4, root.tint.g * 0.4, root.tint.b * 0.4, 0.6) : Qt.rgba(0, 0, 0, 0.35)
-        // dark glass, tinted by the icon: stronger when focused
+        // dark glass, tinted by the icon: stronger when focused (a console
+        // app: clear over its frosted pane, white when focused)
         readonly property real k: root.current ? 0.42 : 0.16
-        color: Qt.rgba(0.17 + (root.tint.r - 0.17) * k, 0.17 + (root.tint.g - 0.17) * k, 0.18 + (root.tint.b - 0.18) * k, root.current ? 0.95 : 0.6)
-        Behavior on color { ColorAnimation { duration: 260 } }
-        border.width: root.current ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
+        color: root.system ? (root.current ? PlaypexTheme.white : "transparent")
+            : Qt.rgba(0.17 + (root.tint.r - 0.17) * k, 0.17 + (root.tint.g - 0.17) * k, 0.18 + (root.tint.b - 0.18) * k, root.current ? 0.95 : 0.6)
+        Behavior on color { ColorAnimation { duration: 200 } }
+        border.width: root.current ? Math.max(2, Math.round(3 * root.u)) : root.system ? 0 : Math.max(1, Math.round(root.u))
         border.color: root.current ? PlaypexTheme.white : PlaypexTheme.surface1
 
         transform: Translate { id: shake }
+
+        // a console app's frosted pane (under the white of its focus)
+        GlassPane {
+            anchors.fill: parent
+            z: -1
+            visible: root.system
+            opacity: root.current ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            radius: card.radius
+            source: root.glassSource
+            behind: root.glassBehind
+            remap: root.glassRemap + root.width + root.height + shake.x
+        }
+        Image {
+            anchors.centerIn: parent
+            visible: root.system
+            width: Math.round(Math.min(parent.width, parent.height) * 0.38)
+            height: width
+            sourceSize.width: 128
+            sourceSize.height: 128
+            source: root.system ? Qt.resolvedUrl("../../icons/ui/sys-" + root.glyph + (root.current ? "-ink" : "") + ".svg") : ""
+            opacity: root.current ? 1 : 0.92
+        }
 
         // the poster, its corners rounded like the tile's
         Image {
@@ -71,7 +108,7 @@ Item {
             source: posterImage
             maskEnabled: true
             maskSource: posterMask
-            visible: root.hasPoster
+            visible: root.hasPoster && !root.system
         }
 
         Kirigami.Icon {
@@ -81,7 +118,7 @@ Item {
             source: root.iconSource
             isMask: root.mono
             color: root.mono ? PlaypexTheme.white : "transparent"
-            visible: !root.hasPoster
+            visible: !root.hasPoster && !root.system
             opacity: root.current ? 1 : 0.85
             Behavior on opacity { NumberAnimation { duration: 200 } }
         }

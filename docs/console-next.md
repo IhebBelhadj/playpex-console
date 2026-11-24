@@ -120,3 +120,16 @@ committed.
   is drawn than before, and nothing moves once the 20 s zoom ends. Any
   picture works (the user's own too); without a map it's shown flat, as
   before. Needs python-onnxruntime-cpu; the model is downloaded on install.
+- [x] The console's own apps (Media Manager, Downloads, Files, Add a game,
+  the Library) as frosted glass tiles with white line icons
+  (icons/ui/sys-*.svg), white with the icon in ink when focused; the hero
+  shows the icon before the name. The glass reads one small copy of the
+  backdrop shared by every pane (shaders/glass.frag). A look set on one wins.
+- [x] The tab switch: the pill stretches to the next tab (the edge in front
+  races, the one behind follows), the new row arrives from that side a tile
+  at a time, the hero after it, the backdrop gliding in. A cut with reduced
+  motion.
+- [x] Quick settings, above the tabs (Up from them): Volume, Sound output,
+  Brightness (screens that have one: a panel, or DDC/CI), Wi-Fi, Power
+  (Sleep, Restart, Turn off), on the same glass; the home comes down under
+  them. quick-harness.qml tries them with made-up values.
