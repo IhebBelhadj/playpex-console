@@ -226,11 +226,56 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         ps['server'][k] = v
             return self.answer(200, ps)
+        # the user settings (@playpex/protocol settings.js): this device's, a profile's
+        if method == 'GET' and path == '/settings':
+            pid = (re.search(r'[?&]profile=([^&]+)', self.path) or [None, None])[1]
+            return self.answer(200, {'device': USER_DEVICE, 'profile': USER_PROFILE.setdefault(pid, dict(PROFILE_DEFAULTS)) if pid else None})
+        if method == 'PATCH' and path == '/settings/device':
+            USER_DEVICE.update(self.body())
+            return self.answer(200, USER_DEVICE)
+        m = re.fullmatch(r'/profiles/([^/]+)/settings', path)
+        if method == 'PATCH' and m:
+            values = USER_PROFILE.setdefault(m.group(1), dict(PROFILE_DEFAULTS))
+            values.update(self.body())
+            return self.answer(200, values)
+        # the library's folders, as the console's Settings › Library uses them
+        if method == 'GET' and path == '/admin/library':
+            return self.answer(200, {'folders': FOLDERS, 'scan': {'running': False, 'queue': []}, 'matchers': []})
+        if method == 'POST' and path == '/admin/library/folders':
+            b = self.body()
+            f = folder('f' + str(len(FOLDERS) + 1), b.get('path', ''), b.get('kind', 'mixed'), 0)
+            FOLDERS.append(f)
+            return self.answer(201, f)
+        m = re.fullmatch(r'/admin/library/folders/([^/]+)', path)
+        if m:
+            f = next((x for x in FOLDERS if x['id'] == m.group(1)), None)
+            if not f:
+                return self.fail(404, 'NOT_FOUND', 'No such folder')
+            if method == 'PATCH':
+                f.update({k: v for k, v in self.body().items() if k in ('kind', 'audience', 'dlna')})
+                return self.answer(200, f)
+            if method == 'DELETE':
+                if f['builtin']:
+                    return self.fail(409, 'CONFLICT', 'The download folder stays')
+                FOLDERS.remove(f)
+                return self.answer(200, {'ok': True})
+        if method == 'POST' and path == '/admin/library/scan':
+            return self.answer(200, {'running': False, 'queue': []})
+        if method == 'POST' and path == '/admin/restart':
+            return self.answer(200, {'ok': True})
         if path == '/admin/settings':
             if method == 'PUT':
-                for group, values in self.body().items():
+                body = self.body()
+                self.body = lambda: body
+                for group, values in body.items():
                     SETTINGS.setdefault(group, {}).update(values)
-            return self.answer(200, {'settings': SETTINGS, 'sources': {}, 'env': {}, 'file': '', 'logLevels': [], 'engines': [], 'engine': 'webtorrent'})
+            later = [g + '.' + k for g, v in (self.body().items() if method == 'PUT' else []) for k in v if g + '.' + k in RESTART]
+            view = {'settings': SETTINGS, 'sources': {}, 'env': {}, 'file': '', 'logLevels': ['error', 'warn', 'info', 'debug'],
+                    'engines': [{'id': 'torrent-stream', 'name': 'torrent-stream', 'available': True}, {'id': 'rqbit', 'name': 'rqbit', 'available': True}],
+                    'engine': SETTINGS['downloads']['engine']}
+            if method == 'PUT':
+                return self.answer(200, {'settings': view, 'changed': [], 'restartRequired': later, 'lockedByEnv': []})
+            return self.answer(200, view)
         return self.fail(404, 'NOT_FOUND', 'No route ' + method + ' ' + path)
 
     def do_GET(self): self.route('GET')
@@ -255,7 +300,31 @@ PLUGIN_SETTINGS = {
         ],
         'server': {'languages': 'en', 'hearingImpaired': False, 'maxResults': 20}},
 }
-SETTINGS = {'downloads': {'maxActive': 3, 'portForwarding': False}, 'storage': {'downloadDir': ''}}
+USER_DEVICE = {'player.streamQuality': 'auto', 'subtitles.size': 'medium', 'player.volume': 100}
+PROFILE_DEFAULTS = {'player.autoplayNext': True, 'player.preferLocalFiles': True, 'player.autoplayKind': 'ask',
+                    'player.audioLanguage': 'original', 'player.subtitleLanguage': 'off', 'player.subtitleForcedOnly': False}
+USER_PROFILE = {}
+SETTINGS = {
+    'general': {'serverName': 'playpex', 'port': 28470, 'logLevel': 'info'},
+    'network': {'lanSharing': True, 'discovery': True, 'hostname': 'playpex', 'allowedHosts': [], 'corsOrigins': []},
+    'security': {'requirePairingOnLoopback': False, 'pairingRequestMinutes': 10, 'consoleAdmin': True},
+    'storage': {'downloadDir': ''},
+    'streaming': {'maxTorrents': 4, 'maxTranscodes': 2, 'maxLive': 2, 'idleTimeoutMinutes': 10},
+    'downloads': {'engine': 'torrent-stream', 'peerPort': 6881, 'portForwarding': False, 'maxActive': 3, 'seedRatio': 1,
+                  'seedMinutes': 0, 'uploadSlots': 10, 'downLimitKBps': 0, 'upLimitKBps': 0, 'paused': False},
+    'dlna': {'enabled': False, 'port': 28472},
+    'cast': {'enabled': True, 'youtube': False},
+    'metadata': {'language': 'en-US', 'region': ''},
+    'providers': {'tmdbApiKey': '', 'openSubtitlesApiKey': '', 'wyzieApiKey': ''},
+}
+RESTART = {'storage.downloadDir', 'downloads.engine', 'downloads.peerPort', 'downloads.portForwarding', 'network.lanSharing', 'security.pairingRequestMinutes'}
+
+def folder(fid, path, kind, ok, builtin=False):
+    return {'id': fid, 'path': path, 'kind': kind, 'audience': 'everyone', 'dlna': False, 'matcher': None, 'builtin': builtin,
+            'status': 'ok', 'addedAt': now(), 'lastScanAt': now(), 'counts': {'ok': ok, 'missing': 0, 'unmatched': 2 if ok else 0, 'ignored': 0},
+            'scanning': False, 'queued': False}
+FOLDERS = [folder('f0', '/home/iheb/.cache/Playpex/torrent_data', 'mixed', 12, True),
+           folder('f1', '/mnt/data/Films', 'movies', 214), folder('f2', '/mnt/data/Series', 'shows', 987)]
 
 print(f'fake Playpex server on http://127.0.0.1:{PORT}', flush=True)
 ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

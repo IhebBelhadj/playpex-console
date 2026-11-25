@@ -655,7 +655,8 @@ Item {
         translate: (s) => i18n(s)
         onDone: home.forceActiveFocus()
         onProfilesRequested: picker.open()
-        onSystemSettingsRequested: Plasmoid.openSettings()
+        onSystemSettingsRequested: (kcm) => kcm ? Plasmoid.openSettings(kcm) : Plasmoid.openSettings()
+        system: quickSys
         files: files
     }
 

@@ -2,6 +2,9 @@
 // console: a full-screen panel with a title, the text, A–Z and 0–9 in rows
 // of nine, then Space, Delete, Clear and Done. Arrows move, A types, B
 // (Back, Escape) cancels; a real keyboard types straight into it.
+// `password`: what a Wi-Fi password needs: small letters, capitals and
+// symbols (the first wide key changes between them), hidden as dots until
+// Show, and kept as typed (no capitals added, spaces kept).
 
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -18,12 +21,23 @@ FocusScope {
     property bool capitalizeWords: true
     property string doneLabel: "Done"
     property var sounds: null
+    property bool password: false
+    // the password's keys: 0 small letters, 1 capitals, 2 symbols
+    property int keyLayer: 0
+    property bool reveal: false
+    onVisibleChanged: if (visible) { keyLayer = 0; reveal = false; fRow = 0; fCol = 0; }
 
     signal done(string value)
     signal cancelled()
 
-    readonly property var keys: "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".split("")
-    readonly property var wide: ["space", "del", "clear", "done"]
+    readonly property var layers: [
+        "abcdefghijklmnopqrstuvwxyz1234567890",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",
+        "!@#$%^&*()-_=+[]{};:'\",.<>/?\\|`~§°€£"
+    ]
+    readonly property var keys: (root.password ? layers[root.keyLayer] : "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890").split("")
+    readonly property var wide: root.password ? ["layer", "space", "del", "show", "done"] : ["space", "del", "clear", "done"]
+    readonly property var layerNames: ["ABC", "#+=", "abc"]
     readonly property int columns: 9
     readonly property int gridRows: Math.ceil(keys.length / columns)
     // where the focus is: a grid key (row < gridRows) or a wide key
@@ -36,6 +50,10 @@ FocusScope {
 
     function type(text) {
         if (root.value.length >= root.maxLength) {
+            return;
+        }
+        if (root.password) {
+            root.value += text;
             return;
         }
         if (text === " " && (!root.value || root.value.endsWith(" "))) {
@@ -53,7 +71,9 @@ FocusScope {
         case "space": type(" "); break;
         case "del": root.value = root.value.slice(0, -1); break;
         case "clear": root.value = ""; break;
-        case "done": root.done(root.value.trim()); break;
+        case "layer": root.keyLayer = (root.keyLayer + 1) % root.layers.length; break;
+        case "show": root.reveal = !root.reveal; break;
+        case "done": root.done(root.password ? root.value : root.value.trim()); break;
         default: type(key);
         }
     }
@@ -99,6 +119,8 @@ FocusScope {
             }
         } else if (event.key === Qt.Key_Backspace) {
             press("del");
+        } else if (root.password && event.text.length === 1 && event.text.charCodeAt(0) >= 32) {
+            if (root.value.length < root.maxLength) root.value += event.text;
         } else if (event.text.length === 1 && /[\p{L}\p{N} '\-&.]/u.test(event.text)) {
             // a real keyboard: as typed, no capitalising
             if (root.value.length < root.maxLength) root.value += event.text;
@@ -136,7 +158,8 @@ FocusScope {
                 anchors.centerIn: parent
                 Text {
                     id: shown
-                    text: root.value || root.placeholder
+                    text: !root.value ? root.placeholder
+                        : root.password && !root.reveal ? "\u2022".repeat(root.value.length) : root.value
                     color: root.value ? PlaypexTheme.colorText : PlaypexTheme.colorTextFaint
                     font.family: PlaypexTheme.fontBook
                     font.weight: PlaypexTheme.fontBookWeight
@@ -194,9 +217,11 @@ FocusScope {
                 Key {
                     required property string modelData
                     required property int index
-                    width: (grid.width - PlaypexTheme.dp(8) * 3) / 4
+                    width: (grid.width - PlaypexTheme.dp(8) * (root.wide.length - 1)) / root.wide.length
                     primary: modelData === "done"
-                    label: modelData === "clear" ? "Clear" : modelData === "done" ? root.doneLabel : ""
+                    label: modelData === "clear" ? "Clear" : modelData === "done" ? root.doneLabel
+                        : modelData === "layer" ? root.layerNames[root.keyLayer]
+                        : modelData === "show" ? (root.reveal ? "Hide" : "Show") : ""
                     icon: modelData === "space" ? "spacebar" : modelData === "del" ? "keyboardDelete" : ""
                     focused: root.activeFocus && root.fRow === root.gridRows && root.fCol === index
                     onClicked: root.press(modelData)

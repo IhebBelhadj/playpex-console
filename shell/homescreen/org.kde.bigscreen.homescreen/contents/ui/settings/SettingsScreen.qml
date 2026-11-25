@@ -1,17 +1,25 @@
-// Settings (plan P6): the console's own, from the couch. The sections on the
-// left, their rows on the right (the focused one a white card, Playpex's
-// focus). Plugins: on / off, and each one's options as its manifest declares
-// them (switches, choices, numbers, text with the on-screen keys, actions).
-// Downloads: the server's few download settings. Profiles: who's on the
-// console. Display, sound, controllers, network: Bigscreen's own settings.
+// Settings (plan P6): the console's own, from the couch. Every section down
+// a rail on the left, each with how it is now under its name (the Wi-Fi in
+// use, what Bluetooth has connected, the volume…); the chosen one's page
+// beside it, following the rail as it moves. A (or Right) goes into the page;
+// a section in several parts shows them as tabs over its rows (Up from the
+// first row, then Left / Right). B steps back: the rows, the rail, closed.
 //
-// Plugins and the server's settings are the admin's: the console uses them
-// once the admin turned on "Settings on Playpex Console" in the dashboard
-// (security.consoleAdmin); until then the section says where.
+//   This console    Network (NetworkSource), Bluetooth (BluetoothSource),
+//                   Display and sound (DeviceSource)
+//   Playpex         Library (LibrarySource), Playpex player (PlayerSource),
+//                   Plugins (on / off, and each one's options as its manifest
+//                   declares them), Downloads and Playpex server (ServerSource:
+//                   the server's own settings, as its dashboard has them)
+//   You and it      Games (SteamGridDB's key), Profiles, System
 //
-//   open()     shows it          done()     Back: it closed
+// The Playpex server runs on this console (a system service, from boot); its
+// settings are the admin's, and the console on this machine acts as its admin
+// (security.consoleAdmin, on by default on Playpex Console).
+//
+//   open()     shows it          done()     Back on the rail: it closed
 //   profilesRequested()          "Choose a profile"
-//   systemSettingsRequested()    Bigscreen's settings app
+//   systemSettingsRequested(kcm) one of Bigscreen's settings pages ("": all)
 
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -30,7 +38,9 @@ FocusScope {
 
     signal done()
     signal profilesRequested()
-    signal systemSettingsRequested()
+    signal systemSettingsRequested(string kcm)
+    // HomeScreen's quickSys: the sound and the brightness (Display and sound)
+    property var system: null
     // the file explorer (HomeScreen's Files): pickFolder({ title, folder }, cb)
     property var files: null
 
@@ -43,17 +53,67 @@ FocusScope {
 
     Ps.PsSounds { id: sounds; enabled: root.soundsEnabled }
 
+    // ── the sources of the native sections ──
+    NetworkSource { id: network; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
+    BluetoothSource { id: bluetooth; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
+    DeviceSource {
+        id: device
+        translate: root.translate
+        system: root.system
+        onMessage: (m) => root.message = m
+        onPageRequested: (kcm) => root.systemSettingsRequested(kcm)
+    }
+    PlayerSource { id: player; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
+    LibrarySource { id: library; translate: root.translate; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
+    ServerSource { id: downloads; part: "downloads"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
+    ServerSource { id: server; part: "server"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
+
+    // Files' folder chooser, the focus back here after it
+    function pickFolder(opts, cb) {
+        if (!root.files) { root.message = root.translate("Files isn't there to choose a folder"); return; }
+        root.files.pickFolder(opts, chosen => { main.forceActiveFocus(); cb(chosen); });
+    }
+
+    // the rail, in three groups: this console, Playpex, you and the system
     readonly property var sections: [
-        { key: "plugins", name: translate("Plugins") },
-        { key: "downloads", name: translate("Downloads") },
-        { key: "profiles", name: translate("Profiles") },
-        { key: "games", name: translate("Games") },
-        { key: "device", name: translate("Display and sound") },
-        { key: "system", name: translate("System") }
+        { key: "network", name: translate("Network"), icon: "wifi", source: network, group: 0 },
+        { key: "bluetooth", name: translate("Bluetooth"), icon: "bluetooth", source: bluetooth, group: 0 },
+        { key: "device", name: translate("Display and sound"), icon: "display", source: device, group: 0 },
+        { key: "library", name: translate("Library"), icon: "library", source: library, group: 1 },
+        { key: "player", name: translate("Playpex player"), icon: "player", source: player, group: 1 },
+        { key: "plugins", name: translate("Plugins"), icon: "plugins", source: null, group: 1 },
+        { key: "downloads", name: translate("Downloads"), icon: "downloads", source: downloads, group: 1 },
+        { key: "server", name: translate("Playpex server"), icon: "media", source: server, group: 1 },
+        { key: "games", name: translate("Games"), icon: "gamepad", source: null, group: 2 },
+        { key: "profiles", name: translate("Profiles"), icon: "profile", source: null, group: 2 },
+        { key: "system", name: translate("System"), icon: "system", source: null, group: 2 }
     ]
+    // what each section says under its name: how it is now
+    function statusOf(key) {
+        if (key === "library") return library.status;
+        if (key === "downloads") return downloads.status;
+        if (key === "server") return server.status;
+        if (key === "network") return network.status;
+        if (key === "bluetooth") return bluetooth.status;
+        if (key === "device") return device.status;
+        if (key === "player") return player.status;
+        if (key === "plugins") return !root.allowed ? translate("The server keeps them to itself")
+            : root.plugins.length === 0 ? translate("None installed")
+            : translate("%1 of %2 on").replace("%1", root.plugins.filter(p => p.enabled).length).replace("%2", root.plugins.length);
+        if (key === "games") return root.sgdbSet ? translate("SteamGridDB pictures on") : translate("Steam's pictures only");
+        if (key === "profiles") return PlaypexClient.profile ? translate("%1 on the console").replace("%1", PlaypexClient.profile.name)
+            : translate("Nobody chosen");
+        const srv = PlaypexClient.server;
+        return srv ? srv.name + " " + (srv.version || "") : translate("Server not answering");
+    }
+
     property int sectionIndex: 0
     readonly property string section: sections[sectionIndex].key
-    // 0: the sections, 1: the rows
+    readonly property var source: sections[sectionIndex].source
+    readonly property var categories: source ? source.categories : [{ key: section, name: sections[sectionIndex].name }]
+    property int categoryIndex: 0
+    readonly property string category: categories[Math.min(categoryIndex, categories.length - 1)].key
+    // 0 the rail, 1 the tabs (a section in parts), 2 the rows
     property int zone: 0
     property int rowIndex: 0
     // a plugin's options open over the plugins (its id), or ""
@@ -69,15 +129,50 @@ FocusScope {
     function open() {
         root.active = true;
         root.zone = 0;
-        root.sectionIndex = 0;
-        root.rowIndex = 0;
-        root.pluginId = "";
         root.load();
+        player.load();
+        root.selectSection(0);
         main.forceActiveFocus();
     }
     function close() {
+        root.leaveSection();
         root.active = false;
         root.done();
+    }
+
+    // the rail's choice: its page shows beside it, on its first part
+    function selectSection(i) {
+        root.leaveSection();
+        root.sectionIndex = i;
+        root.categoryIndex = 0;
+        root.rowIndex = 0;
+        root.pluginId = "";
+        root.message = "";
+        if (root.source) root.source.shown(root.category);
+    }
+    function leaveSection() {
+        if (root.source && root.source.hidden) root.source.hidden();
+    }
+    function showCategory(i) {
+        root.categoryIndex = i;
+        root.rowIndex = 0;
+        root.message = "";
+        if (root.source) root.source.shown(root.category);
+    }
+
+    // text from the on-screen keys, for a source (a Wi-Fi password)
+    property var askCallback: null
+    function askText(opts, cb) {
+        keyboard.def = null;
+        keyboard.purpose = "ask";
+        keyboard.password = !!opts.password;
+        keyboard.title = opts.title || "";
+        keyboard.value = opts.value || "";
+        keyboard.maxLength = opts.password ? 63 : 200;
+        keyboard.capitalizeWords = false;
+        root.askCallback = cb;
+        keyboard.visible = true;
+        keyboard.forceActiveFocus();
     }
 
     // Games: SteamGridDB's key (playpex-games), the games' TMDB
@@ -122,10 +217,12 @@ FocusScope {
         return s[group] ? s[group][key] : undefined;
     }
 
-    readonly property var rows: {
+    readonly property var rows: root.source ? root.source.rows(root.category) : root.legacyRows
+    readonly property var legacyRows: {
+        if (root.source) return [];
         if (root.section === "plugins") {
-            if (!root.allowed) return [{ kind: "note", label: root.translate("Turn on Settings on Playpex Console"),
-                description: root.translate("In the dashboard (Settings, Security) on this server: then plugins and their options are here too.") }];
+            if (!root.allowed) return [{ kind: "note", label: root.translate("The server keeps its plugins to itself"),
+                description: root.translate("Its Settings on Playpex Console is off: turn it on in the dashboard, Settings, Security") }];
             if (root.pluginId) {
                 const ps = root.pluginSettings;
                 if (!ps) return [{ kind: "note", label: root.translate("Reading its options…") }];
@@ -135,24 +232,10 @@ FocusScope {
                     value: root.optionText(d, ps), on: d.type === "switch" ? !!ps.server[d.key] : undefined }));
             }
             if (root.plugins.length === 0) return [{ kind: "note", label: root.translate("No plugins on this server"),
-                description: root.translate("Install them from the dashboard on this server.") }];
+                description: root.translate("Plugins are installed from the dashboard (Plugins), on a phone or a computer") }];
             return root.plugins.map(p => ({ kind: "plugin", plugin: p, label: p.name,
                 description: p.state === "failed" ? (p.error || root.translate("It failed to start")) : (p.description || ""),
                 on: !!p.enabled, error: p.state === "failed" }));
-        }
-        if (root.section === "downloads") {
-            if (!root.allowed) return [{ kind: "note", label: root.translate("Turn on Settings on Playpex Console"),
-                description: root.translate("In the dashboard (Settings, Security) on this server.") }];
-            return [
-                { kind: "number", path: "downloads.maxActive", label: root.translate("Downloads at once"), min: 1, max: 10,
-                  description: root.translate("The others wait their turn."), value: String(root.serverValue("downloads.maxActive") ?? "…") },
-                { kind: "switch", path: "downloads.portForwarding", label: root.translate("Open the port on the router"),
-                  description: root.translate("Faster downloads, when the router allows it (UPnP). After a restart of the server."),
-                  on: !!root.serverValue("downloads.portForwarding") },
-                { kind: "folder", path: "storage.downloadDir", label: root.translate("Where downloads go"),
-                  description: root.translate("Choose a folder: the server uses it after its next restart."),
-                  value: root.serverValue("storage.downloadDir") || root.translate("The server's own folder") }
-            ];
         }
         if (root.section === "games") {
             return [
@@ -168,21 +251,14 @@ FocusScope {
                 value: PlaypexClient.profile && PlaypexClient.profile.id === p.id ? root.translate("On this console now") : "" }));
             return list.concat([{ kind: "profiles", label: root.translate("Choose or add a profile"), description: "" }]);
         }
-        if (root.section === "device") {
-            return [
-                { kind: "system", label: root.translate("Display"), description: root.translate("Resolution, scale, the picture") },
-                { kind: "system", label: root.translate("Sound"), description: root.translate("Where the sound goes, how loud") },
-                { kind: "system", label: root.translate("Controllers and remotes"), description: root.translate("Pair a controller, the remote's buttons") },
-                { kind: "system", label: root.translate("Network"), description: root.translate("Wi-Fi and the wired network") }
-            ];
-        }
         const srv = PlaypexClient.server;
         return [
             { kind: "info", label: root.translate("Playpex server"), value: srv ? (srv.name + "  " + (srv.version || "")) : root.translate("Not answering") },
             { kind: "info", label: root.translate("Dashboard"), description: root.translate("On a phone or a computer, for what isn't here"),
               value: srv && srv.host ? "http://" + srv.host + ":" + (PlaypexClient.baseUrl.split(":").pop() || "28470")
                                      : root.translate("This server's address, port ") + (PlaypexClient.baseUrl.split(":").pop() || "28470") },
-            { kind: "system", label: root.translate("Everything else"), description: root.translate("Bigscreen's settings: language, time, power, about") }
+            { kind: "system", kcm: "kcm_mediacenter_bigscreen_settings", label: root.translate("This console"), description: root.translate("Its name, the time, power, sounds") },
+            { kind: "system", label: root.translate("Everything else"), description: root.translate("Bigscreen's settings: language, accessibility, about") }
         ];
     }
 
@@ -223,6 +299,7 @@ FocusScope {
     }
     function step(r, d) {
         if (!r) return false;
+        if (root.source) return root.source.step(r, d);
         if (r.kind === "number") {
             const v = Math.max(r.min, Math.min(r.max, Number(root.serverValue(r.path) || 0) + d));
             root.setServer(r.path, v);
@@ -250,6 +327,11 @@ FocusScope {
     }
     function activate(r) {
         if (!r) return;
+        if (root.source) {
+            if (root.source.activate(r)) sounds.play(sounds.select);
+            else sounds.play(sounds.edge);
+            return;
+        }
         if (r.kind === "plugin") {
             const on = !r.on;
             PlaypexClient.patch("/admin/plugins/" + r.plugin.id, { enabled: on }).then(() => root.load())
@@ -301,7 +383,7 @@ FocusScope {
         } else if (r.kind === "profile" || r.kind === "profiles") {
             root.profilesRequested();
         } else if (r.kind === "system") {
-            root.systemSettingsRequested();
+            root.systemSettingsRequested(r.kcm || "");
         } else {
             sounds.play(sounds.edge);
             return;
@@ -312,8 +394,12 @@ FocusScope {
     // what the controller's buttons do now (HomeScreen's HintBar)
     readonly property var hints: {
         const r = root.row;
+        if (root.zone === 0) return [{ button: "A", label: root.translate("Open") }, { button: "B", label: root.translate("Close") }];
+        if (root.zone === 1) return [{ button: "A", label: root.translate("Open") }, { button: "B", label: root.translate("Back") }];
         let a = "";
-        if (root.zone === 0) a = root.translate("Open");
+        let x = "";
+        if (false) a = "";
+        else if (root.source && r) { a = root.source.aLabel(r); x = root.source.xLabel(r); }
         else if (r && r.kind === "plugin") a = r.on ? root.translate("Turn off") : root.translate("Turn on");
         else if (r && (r.kind === "switch" || (r.kind === "option" && r.def.type === "switch"))) a = r.on ? root.translate("Turn off") : root.translate("Turn on");
         else if (r && r.kind === "option" && r.def.type === "action") a = r.label;
@@ -326,7 +412,8 @@ FocusScope {
         const h = [];
         if (a) h.push({ button: "A", label: a });
         h.push({ button: "B", label: root.translate("Back") });
-        if (root.zone === 1 && r && r.kind === "plugin") h.push({ button: "X", label: root.translate("Options") });
+        if (r && r.kind === "plugin") x = root.translate("Options");
+        if (x) h.push({ button: "X", label: x });
         return h;
     }
 
@@ -340,8 +427,9 @@ FocusScope {
             const id = root.pluginId;
             root.pluginId = "";
             root.rowIndex = Math.max(0, root.plugins.findIndex(p => p.id === id));
-        } else if (root.zone === 1) {
+        } else if (root.zone > 0) {
             root.zone = 0;
+            root.message = "";
         } else {
             root.close();
         }
@@ -353,34 +441,56 @@ FocusScope {
         focus: true
         Keys.onPressed: (event) => {
             const k = event.key;
+            const ok = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Select;
+            const tabbed = root.categories.length > 1 && !root.pluginId;
             if (k === Qt.Key_Escape || k === Qt.Key_Back || k === Qt.Key_Backspace || k === Qt.Key_Cancel) {
                 root.back();
-            } else if (k === Qt.Key_Up || k === Qt.Key_Down) {
-                const d = k === Qt.Key_Up ? -1 : 1;
-                if (root.zone === 0) {
-                    const i = root.sectionIndex + d;
+            } else if (root.zone === 0) {
+                // the rail: Up / Down choose, A or Right go in
+                if (k === Qt.Key_Up || k === Qt.Key_Down) {
+                    const i = root.sectionIndex + (k === Qt.Key_Up ? -1 : 1);
                     if (i < 0 || i >= root.sections.length) sounds.play(sounds.edge);
-                    else { sounds.play(sounds.move); root.sectionIndex = i; root.rowIndex = 0; root.pluginId = ""; root.message = ""; }
-                } else {
-                    const i = root.rowIndex + d;
-                    if (i < 0 || i >= root.rows.length) sounds.play(sounds.edge);
-                    else { sounds.play(sounds.move); root.rowIndex = i; }
-                }
+                    else { sounds.play(sounds.move); root.selectSection(i); }
+                } else if (ok || k === Qt.Key_Right) {
+                    if (event.isAutoRepeat && ok) { event.accepted = true; return; }
+                    sounds.play(sounds.row);
+                    root.zone = 2;
+                } else if (k === Qt.Key_Left) {
+                    sounds.play(sounds.edge);
+                } else return;
+            } else if (root.zone === 1) {
+                // the tabs
+                if (k === Qt.Key_Left || k === Qt.Key_Right) {
+                    const i = root.categoryIndex + (k === Qt.Key_Left ? -1 : 1);
+                    if (i < 0) { sounds.play(sounds.row); root.zone = 0; }
+                    else if (i >= root.categories.length) sounds.play(sounds.edge);
+                    else { sounds.play(sounds.move); root.showCategory(i); }
+                } else if (k === Qt.Key_Down || ok) {
+                    sounds.play(sounds.row);
+                    root.zone = 2;
+                } else if (k === Qt.Key_Up) {
+                    sounds.play(sounds.edge);
+                } else return;
+            } else if (k === Qt.Key_Up || k === Qt.Key_Down) {
+                const i = root.rowIndex + (k === Qt.Key_Up ? -1 : 1);
+                if (i < 0 && tabbed) { sounds.play(sounds.row); root.zone = 1; }
+                else if (i < 0 || i >= root.rows.length) sounds.play(sounds.edge);
+                else { sounds.play(sounds.move); root.rowIndex = i; }
             } else if (k === Qt.Key_Right) {
-                if (root.zone === 0) { sounds.play(sounds.row); root.zone = 1; }
-                else if (root.step(root.row, 1)) sounds.play(sounds.move);
+                if (root.step(root.row, 1)) sounds.play(sounds.move);
                 else sounds.play(sounds.edge);
             } else if (k === Qt.Key_Left) {
-                if (root.zone === 1 && root.step(root.row, -1)) sounds.play(sounds.move);
-                else if (root.zone === 1 && !root.pluginId) { sounds.play(sounds.row); root.zone = 0; }
+                if (root.step(root.row, -1)) sounds.play(sounds.move);
+                else if (!root.pluginId) { sounds.play(sounds.row); root.zone = 0; }
                 else sounds.play(sounds.edge);
-            } else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Select) {
+            } else if (ok) {
                 if (event.isAutoRepeat) { event.accepted = true; return; }
-                if (root.zone === 0) { sounds.play(sounds.row); root.zone = 1; }
-                else root.activate(root.row);
+                root.activate(root.row);
             } else if (InputMode.isX(k)) {
                 const r = root.row;
-                if (root.zone === 1 && r && r.kind === "plugin") {
+                if (r && root.source) {
+                    if (root.source.extra(r)) sounds.play(sounds.select); else sounds.play(sounds.edge);
+                } else if (r && r.kind === "plugin") {
                     sounds.play(sounds.select);
                     root.pluginId = r.plugin.id;
                     root.rowIndex = 0;
@@ -393,79 +503,178 @@ FocusScope {
         }
     }
 
+    // keep the focused row in range as a source's rows change (a network gone)
+    onRowsChanged: if (rowIndex >= rows.length) rowIndex = Math.max(0, rows.length - 1)
+
     // ── the ground ──
     Rectangle {
         anchors.fill: parent
         color: PlaypexTheme.surfaceBg
     }
 
-    // ── the sections ──
-    Column {
+    // ── the rail: every section, how each is now ──
+    Text {
+        id: title
         x: root.side
-        y: 120 * root.u
-        spacing: 8 * root.u
+        y: 52 * root.u
+        text: root.translate("Settings")
+        color: PlaypexTheme.white
+        font.family: ConsoleTheme.displayFont
+        font.weight: Font.ExtraBold
+        font.variableAxes: ({ "wght": 800 })
+        font.pixelSize: Math.round(52 * root.u)
+        font.letterSpacing: -0.035 * Math.round(52 * root.u)
+    }
 
-        Text {
-            text: root.translate("Settings")
-            color: PlaypexTheme.white
-            font.family: ConsoleTheme.displayFont
-            font.weight: Font.ExtraBold
-            font.variableAxes: ({ "wght": 800 })
-            font.pixelSize: Math.round(64 * root.u)
-            font.letterSpacing: -0.035 * Math.round(64 * root.u)
-            bottomPadding: 36 * root.u
+    Item {
+        id: rail
+        readonly property real itemH: 74 * root.u
+        readonly property real gap: 4 * root.u
+        readonly property real groupGap: 22 * root.u
+        x: root.side - 14 * root.u
+        y: 142 * root.u
+        width: 452 * root.u
+        height: root.height - y - 110 * root.u
+        clip: true
+
+        // where the chosen one sits; the list moves so it stays in view
+        function entryY(i) {
+            return i * (itemH + gap) + root.sections[i].group * groupGap;
         }
-        Repeater {
-            model: root.sections
-            Rectangle {
-                required property var modelData
-                required property int index
-                readonly property bool chosen: index === root.sectionIndex
-                readonly property bool focused: chosen && root.zone === 0 && root.activeFocus
-                width: 400 * root.u
-                height: 72 * root.u
-                radius: PlaypexTheme.radiusM
-                color: focused ? PlaypexTheme.colorFocus : chosen ? PlaypexTheme.surface1 : "transparent"
-                Behavior on color { ColorAnimation { duration: 160 } }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 28 * root.u
-                    text: modelData.name
-                    color: parent.focused ? PlaypexTheme.colorOnFocus : parent.chosen ? PlaypexTheme.colorText : PlaypexTheme.colorTextMuted
-                    font.family: PlaypexTheme.fontBold
-                    font.weight: PlaypexTheme.fontBoldWeight
-                    font.pixelSize: Math.round(28 * root.u)
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: { root.sectionIndex = index; root.zone = 0; root.rowIndex = 0; root.pluginId = ""; }
+        readonly property real contentH: entryY(root.sections.length - 1) + itemH
+        readonly property real offset: Math.max(0, Math.min(contentH - height,
+            entryY(root.sectionIndex) + itemH / 2 - height / 2))
+
+        Item {
+            y: -rail.offset
+            width: parent.width
+            Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+            Repeater {
+                model: root.sections
+                Rectangle {
+                    id: entry
+                    required property var modelData
+                    required property int index
+                    readonly property bool chosen: index === root.sectionIndex
+                    readonly property bool focused: chosen && root.zone === 0 && root.activeFocus
+                    y: rail.entryY(index)
+                    width: rail.width
+                    height: rail.itemH
+                    radius: 18 * root.u
+                    color: focused ? PlaypexTheme.white : chosen ? PlaypexTheme.surface1 : "transparent"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+
+                    Image {
+                        x: 18 * root.u
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 30 * root.u
+                        height: width
+                        sourceSize.width: 96
+                        sourceSize.height: 96
+                        opacity: entry.chosen ? 1 : 0.62
+                        source: Qt.resolvedUrl("../../icons/ui/sys-" + entry.modelData.icon + (entry.focused ? "-ink" : "") + ".svg")
+                    }
+                    Column {
+                        x: 66 * root.u
+                        width: parent.width - x - 18 * root.u
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2 * root.u
+                        Text {
+                            width: parent.width
+                            text: entry.modelData.name
+                            elide: Text.ElideRight
+                            color: entry.focused ? PlaypexTheme.ink : entry.chosen ? PlaypexTheme.white : PlaypexTheme.colorTextSecondary
+                            font.family: PlaypexTheme.fontBold
+                            font.weight: PlaypexTheme.fontBoldWeight
+                            font.pixelSize: Math.round(24 * root.u)
+                        }
+                        Text {
+                            width: parent.width
+                            text: root.statusOf(entry.modelData.key)
+                            elide: Text.ElideRight
+                            color: entry.focused ? PlaypexTheme.colorOnFocusMuted : PlaypexTheme.colorTextMuted
+                            font.family: PlaypexTheme.fontBook
+                            font.pixelSize: Math.round(19 * root.u)
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: { root.zone = 0; root.selectSection(entry.index); }
+                    }
                 }
             }
         }
     }
 
+    // the rail's edge: what's the page's begins past it
+    Rectangle {
+        x: rail.x + rail.width + 40 * root.u
+        y: rail.y
+        width: Math.max(1, Math.round(root.u))
+        height: rail.height
+        color: Qt.rgba(1, 1, 1, 0.07)
+    }
+
     // ── the rows ──
     Item {
         id: panel
-        x: root.side + 400 * root.u + 100 * root.u
-        y: 120 * root.u
+        x: rail.x + rail.width + 90 * root.u
+        y: 52 * root.u
         width: root.width - x - root.side
         height: root.height - y - 110 * root.u
 
+        // the section's name, large; under it its parts as tabs (or the plugin open)
         Text {
             id: heading
             text: root.pluginId ? (root.plugins.find(p => p.id === root.pluginId) || {}).name || "" : root.sections[root.sectionIndex].name
             color: PlaypexTheme.colorText
-            font.family: PlaypexTheme.fontBold
-            font.weight: PlaypexTheme.fontBoldWeight
-            font.pixelSize: Math.round(36 * root.u)
-            height: 100 * root.u
-            verticalAlignment: Text.AlignBottom
-            bottomPadding: 28 * root.u
+            font.family: ConsoleTheme.displayFont
+            font.weight: Font.DemiBold
+            font.variableAxes: ({ "wght": 600 })
+            font.pixelSize: Math.round(40 * root.u)
+            height: 62 * root.u
+            verticalAlignment: Text.AlignVCenter
+        }
+        Row {
+            id: tabs
+            y: heading.height + 12 * root.u
+            height: visible ? 56 * root.u : 0
+            spacing: 10 * root.u
+            visible: root.categories.length > 1 && !root.pluginId
+            Repeater {
+                model: tabs.visible ? root.categories : []
+                Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool chosen: index === root.categoryIndex
+                    readonly property bool focused: chosen && root.zone === 1 && root.activeFocus
+                    width: tabLabel.implicitWidth + 44 * root.u
+                    height: 52 * root.u
+                    radius: height / 2
+                    color: focused ? PlaypexTheme.white : chosen ? PlaypexTheme.surface2 : "transparent"
+                    border.width: chosen ? 0 : Math.max(1, Math.round(root.u))
+                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Text {
+                        id: tabLabel
+                        anchors.centerIn: parent
+                        text: modelData.name
+                        color: parent.focused ? PlaypexTheme.ink : parent.chosen ? PlaypexTheme.white : PlaypexTheme.colorTextSecondary
+                        font.family: PlaypexTheme.fontBold
+                        font.weight: PlaypexTheme.fontBoldWeight
+                        font.pixelSize: Math.round(21 * root.u)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: { root.zone = 1; root.showCategory(index); }
+                    }
+                }
+            }
         }
         Text {
             anchors.right: parent.right
-            anchors.baseline: heading.baseline
+            anchors.verticalCenter: heading.verticalCenter
             text: root.message
             color: PlaypexTheme.amber
             font.family: PlaypexTheme.fontBook
@@ -473,7 +682,7 @@ FocusScope {
         }
 
         Item {
-            y: heading.height
+            y: heading.height + (tabs.visible ? tabs.height + 34 * root.u : 22 * root.u)
             width: parent.width
             height: parent.height - y
             clip: true
@@ -490,7 +699,7 @@ FocusScope {
                     Rectangle {
                         required property var modelData
                         required property int index
-                        readonly property bool focused: root.zone === 1 && index === root.rowIndex && root.activeFocus
+                        readonly property bool focused: root.zone === 2 && index === root.rowIndex && root.activeFocus
                         width: rowList.width
                         height: 94 * root.u
                         radius: PlaypexTheme.radiusM
@@ -533,7 +742,7 @@ FocusScope {
                             anchors.rightMargin: 32 * root.u
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 14 * root.u
-                            readonly property bool stepper: modelData.kind === "number"
+                            readonly property bool stepper: modelData.kind === "number" || modelData.stepper === true
                                 || (modelData.kind === "option" && ["choice", "slider", "number"].indexOf(modelData.def.type) >= 0)
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -557,6 +766,25 @@ FocusScope {
                                 text: "›"
                                 color: PlaypexTheme.colorOnFocusMuted
                                 font.pixelSize: Math.round(30 * root.u)
+                            }
+                            // a Wi-Fi network's signal: four bars
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: modelData.bars !== undefined
+                                spacing: 4 * root.u
+                                readonly property int lit: modelData.bars > 75 ? 4 : modelData.bars > 50 ? 3 : modelData.bars > 25 ? 2 : 1
+                                Repeater {
+                                    model: 4
+                                    Rectangle {
+                                        required property int index
+                                        anchors.bottom: parent.bottom
+                                        width: 6 * root.u
+                                        height: (8 + index * 6) * root.u
+                                        radius: 2 * root.u
+                                        color: valueBox.parent.focused ? PlaypexTheme.ink : PlaypexTheme.white
+                                        opacity: index < parent.lit ? 1 : 0.22
+                                    }
+                                }
                             }
                             // on / off: Playpex's amber when on
                             Rectangle {
@@ -582,7 +810,7 @@ FocusScope {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: {
-                                root.zone = 1;
+                                root.zone = 2;
                                 if (root.rowIndex === index) root.activate(modelData);
                                 else root.rowIndex = index;
                             }
@@ -606,10 +834,15 @@ FocusScope {
         onDone: (value) => {
             visible = false;
             main.forceActiveFocus();
-            if (purpose === "sgdb") { purpose = ""; root.setSgdbKey(value); }
+            password = false;
+            if (purpose === "ask") { purpose = ""; const cb = root.askCallback; root.askCallback = null; if (cb) cb(value); }
+            else if (purpose === "sgdb") { purpose = ""; root.setSgdbKey(value); }
             else if (def) root.setOption(def, value);
         }
         onCancelled: {
+            password = false;
+            purpose = "";
+            root.askCallback = null;
             visible = false;
             main.forceActiveFocus();
         }
