@@ -59,9 +59,10 @@ function defaults() {
       pairingRequestMinutes: 10,
       // Playpex Console's own Settings on this machine (loopback, its
       // X-Playpex-Client, no web page's Origin) may use the admin's routes:
-      // plugins, their options, the server's settings. Off until the admin
-      // turns it on (docs/api/auth.md)
-      consoleAdmin: false
+      // plugins, their options, the server's settings, the library. On:
+      // Playpex Console's server is managed from the console's Settings; the
+      // admin can turn it off in the dashboard (docs/api/auth.md)
+      consoleAdmin: true
     },
     storage: {
       downloadDir: ''     // '' = <cache>/torrent_data (lib/paths.js)

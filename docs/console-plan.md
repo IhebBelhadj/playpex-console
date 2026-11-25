@@ -33,7 +33,7 @@ Until P3, Resume and Play open Media Manager on that episode or film (one more p
 Not done: subtitle styling from Playpex's subtitle settings beyond size; the stats panel's mpv details; Downloads' Play on a finished video; Windows and macOS (P3.4).
 
 **P6 built 2026-11-22** (tried against `tools/fake-server.py`; the server part by its contract tests, 501 pass):
-- server (S4): `security.consoleAdmin` (off by default; the dashboard's Settings, Security: "Settings on Playpex Console"): the console on this machine (loopback, its X-Playpex-Client, no Origin) passes `requireAdmin`;
+- server (S4): `security.consoleAdmin` (on by default since 2026-11-25: the console's Settings manage its own server; the dashboard's Settings, Security: "Settings on Playpex Console" turns it off): the console on this machine (loopback, its X-Playpex-Client, no Origin) passes `requireAdmin`;
 - the console's Settings (`ui/settings/SettingsScreen.qml`), every section down a rail on the left with its live state under its name, the chosen one's page beside it (a section in parts: tabs over its rows). Library (the server's folders: add one from Files, what each holds, scan, take out), Downloads and Playpex server (the server's own settings, as the dashboard has them, with Restart the server), Network (Wi-Fi through NetworkManager's models: networks, connect with a password on the on-screen keys' password mode, disconnect, forget), Bluetooth (BluezQt: on / off, paired devices connect / disconnect / forget, Pair a device looks for devices while open), Display and sound (volume, mute, output, brightness; Bigscreen's pages for resolution, wallpaper, controllers, KDE Connect), Playpex player (`/settings`: autoplay, sources, stream quality, audio and subtitle languages, subtitle size, per profile or per device), Plugins (on / off; X: a plugin's options: switch, choice, slider, number, text / URL / secret with the on-screen keys, actions), Downloads (downloads at once, the router's port, the folder), Games (SteamGridDB's key), Profiles ("Choose a profile"), System (the server, the dashboard's address, Bigscreen's settings).
 
 Not done: plugins' `list` options and profile-scope options (the dashboard); a QR code to the dashboard.
@@ -205,7 +205,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
   - plugin lists, on/off and settings, drawn from each plugin's settings schema (the same types the dashboard's form uses);
   - profiles; downloads; launchers and accounts; display, sound and controllers (the existing Bigscreen KCMs).
 - Rare things (installing from a repository, the Stremio bridge, logs) say "Continue on your phone" with a QR code to the dashboard.
-- New on the server: a `console` client that may call `/admin/*` from loopback, after `security.consoleAdmin`. The admin turns it on once during the console's first run.
+- New on the server: a `console` client that may call `/admin/*` from loopback (`security.consoleAdmin`, on by default): the server's settings, library and plugins are changed from the console's Settings, the dashboard is optional.
 
 **D10. Games and Watch get Playpex's moving backdrop.** This is `PlaypexBackdrop.qml`, ported from Playpex TV's shell (`apps/tv/src/app/app.component.ts` / `.scss`), with the same motion:
 - **The image:** the focused title's backdrop (a game's `backdrop`, a film or show's TMDB backdrop), full screen.
@@ -253,7 +253,7 @@ The HTML `<video>` player goes away for Playpex TV everywhere, console or not. P
 | S1 | systemd unit, `playpex` user, data migration script, tray app in "client of a system server" mode | D2 |
 | S2 | `host/profile` routes and event, loopback only | D3 |
 | S3 | avatar upload | D3 |
-| S4 | `console` client role on loopback for `/admin/*` (setting `security.consoleAdmin`, off by default) | D9 |
+| S4 | `console` client role on loopback for `/admin/*` (setting `security.consoleAdmin`, on by default) | D9 |
 | S5 | plugin `category` in the manifest schema (default `media`); dashboard and `/plugins` grouped by it | D4, D9 |
 | S6 | `lib/games`: tables, routes `/games*`, `/profiles/{pid}/games*`, events `game.*`; hooks `games.library` / `games.achievements` / `games.progress`; permission `files` | D4 |
 | S7 | Playpex TV console mode (`client.json` `mode: "console"` or `--console`): no splash, no picker, host profile, `--open <intent>` | D3, D8 |

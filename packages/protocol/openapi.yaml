@@ -8327,7 +8327,7 @@ components:
           properties:
             requirePairingOnLoopback: { type: boolean }
             pairingRequestMinutes: { type: integer, minimum: 1 }
-            consoleAdmin: { type: boolean, description: 'Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin' }
+            consoleAdmin: { type: boolean, description: 'Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin. On by default' }
         storage:
           type: object
           required: [downloadDir]

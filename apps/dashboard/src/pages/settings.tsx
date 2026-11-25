@@ -86,7 +86,7 @@ const GROUPS: { id: string; title: string; description: string; fields: Field[] 
     fields: [
       { key: 'security.requirePairingOnLoopback', label: 'Pair clients on this machine too', kind: 'switch', help: 'Off: apps on the server machine are trusted without pairing.' },
       { key: 'security.pairingRequestMinutes', label: 'Pairing code lifetime (minutes)', kind: 'number', help: 'How long a code shown by a client can be approved. Applied after a restart.' },
-      { key: 'security.consoleAdmin', label: 'Settings on Playpex Console', kind: 'switch', help: "On: the console on this machine can switch plugins on and off and change their options, as you can here." },
+      { key: 'security.consoleAdmin', label: 'Settings on Playpex Console', kind: 'switch', help: "On (the default): Playpex Console's Settings on this machine manage this server as you can here: its settings, the library, plugins and their options." },
     ],
   },
   {
