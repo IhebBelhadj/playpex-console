@@ -25,6 +25,7 @@ import org.kde.plasma.private.volume as Volume
 import org.kde.plasma.private.brightnesscontrolplugin as Brightness
 import org.kde.plasma.private.sessions as Sessions
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.bluezqt as BluezQt
 
 import "ps" as Ps
 import "theme"
@@ -497,7 +498,7 @@ Item {
     // ── what quick settings show and change: the sound (plasma-pa), the
     // screen's brightness (PowerDevil's, where the screen has one: a laptop
     // panel, or DDC/CI over HDMI), the network in use (nmcli, read as they
-    // open), power (the session) ──
+    // open), Bluetooth (BluezQt, on PsHome), power (the session) ──
     QtObject {
         id: quickSys
         readonly property var sink: Volume.PreferredDevice.sink
@@ -614,6 +615,10 @@ Item {
         outputs: quickSys.outputs
         brightness: quickSys.brightness
         network: quickSys.network
+        bluetoothAvailable: BluezQt.Manager.adapters.length > 0
+        bluetoothOn: !!BluezQt.Manager.usableAdapter
+        bluetoothDevices: Array.prototype.map.call(BluezQt.Manager.connectedDevices, d => d.name)
+        onBluetoothRequested: Plasmoid.openSettings("kcm_mediacenter_bluetooth")
         onVolumeRequested: (v) => quickSys.setVolume(v)
         onMuteRequested: (m) => { if (quickSys.hasOutput) quickSys.sink.muted = m; }
         onOutputRequested: (id) => quickSys.setOutput(id)

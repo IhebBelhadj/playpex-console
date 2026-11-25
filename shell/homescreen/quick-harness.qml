@@ -58,6 +58,10 @@ Window {
             outputs: [{ id: "hdmi", name: "TV speakers (HDMI)", current: w.output === "hdmi" }, { id: "bt", name: "Headphones", current: w.output === "bt" }]
             brightness: w.bright
             network: "Home 5G"
+            bluetoothAvailable: true
+            bluetoothOn: true
+            bluetoothDevices: ["DualSense"]
+            onBluetoothRequested: console.warn("BLUETOOTH")
             onVolumeRequested: (v) => { w.volume = v; console.warn("VOLUME", v); }
             onMuteRequested: (m) => { w.muted = m; console.warn("MUTED", m); }
             onOutputRequested: (id) => { w.output = id; console.warn("OUTPUT", id); }
@@ -117,8 +121,10 @@ Window {
         () => shot("2c-apps", go),
         () => { key(Qt.Key_Right); },
         () => shot("2d-apps-downloads", go),
-        // quick settings
-        () => { key(Qt.Key_Up); },
+        // quick settings: the tab at the top edge, then them
+        () => { key(Qt.Key_Up); t.interval = 1400; },
+        () => shot("3-quick-folded", go),
+        () => { t.interval = 700; },
         () => { key(Qt.Key_Up); console.warn("quick open:", home.quickOpen); },
         () => shot("3a-quick", go),
         () => { key(Qt.Key_Return); key(Qt.Key_Right); key(Qt.Key_Right); },
@@ -126,7 +132,7 @@ Window {
         () => { key(Qt.Key_Return); key(Qt.Key_Right); key(Qt.Key_Return); },
         () => shot("3c-quick-output", go),
         () => { key(Qt.Key_Down); key(Qt.Key_Return); },
-        () => { key(Qt.Key_Right); key(Qt.Key_Right); key(Qt.Key_Right); key(Qt.Key_Return); },
+        () => { for (let i = 0; i < 4; i++) key(Qt.Key_Right); key(Qt.Key_Return); },
         () => shot("3d-quick-power", go),
         () => { key(Qt.Key_Escape); },
         () => { key(Qt.Key_Down); console.warn("quick open after Down:", home.quickOpen); },

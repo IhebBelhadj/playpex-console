@@ -106,6 +106,10 @@ FocusScope {
     property var outputs: []
     property real brightness: -1
     property string network: ""
+    property bool bluetoothAvailable: false
+    property bool bluetoothOn: false
+    property var bluetoothDevices: []
+    signal bluetoothRequested()
     signal volumeRequested(real value)
     signal muteRequested(bool muted)
     signal outputRequested(string id)
@@ -115,9 +119,10 @@ FocusScope {
 
     // the home pulled down under quick settings
     property bool quickOpen: false
-    // with the tabs focused, quick settings peek in at the top (Up opens them)
+    // with the tabs focused, a tab at the top edge says quick settings are
+    // up there (Up opens them); the home stays where it is
     readonly property bool quickPeek: tabs.activeFocus && !quickOpen
-    property real quickDrop: quickOpen ? 300 * u : quickPeek ? 44 * u : 0
+    property real quickDrop: quickOpen ? 300 * u : 0
     Behavior on quickDrop {
         NumberAnimation { duration: root.motion(root.quickOpen ? 560 : 380); easing.type: Easing.OutQuint }
     }
@@ -1329,6 +1334,11 @@ FocusScope {
         outputs: root.outputs
         brightness: root.brightness
         network: root.network
+        bluetoothAvailable: root.bluetoothAvailable
+        bluetoothOn: root.bluetoothOn
+        bluetoothDevices: root.bluetoothDevices
+        onBluetoothRequested: root.bluetoothRequested()
+        peeking: root.quickPeek
         onVolumeRequested: (v) => root.volumeRequested(v)
         onMuteRequested: (m) => root.muteRequested(m)
         onOutputRequested: (id) => root.outputRequested(id)

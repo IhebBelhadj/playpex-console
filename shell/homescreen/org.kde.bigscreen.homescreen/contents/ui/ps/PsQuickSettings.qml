@@ -1,10 +1,12 @@
 // Quick settings: a row of frosted tiles above the tabs (Up from the tabs;
 // PsHome pulls the home down under it). Volume, the sound output, the
-// screen's brightness, Wi-Fi, Power.
+// screen's brightness, Wi-Fi, Bluetooth, Power. While the tabs have the
+// focus they stay out of sight: a small glass tab hangs from the top edge
+// instead (an arrow up, and the sound, Wi-Fi and Bluetooth at a glance).
 //
 // Left / right move between the tiles. A on Volume or Brightness: left and
 // right then change it (A or B when done; X mutes the volume). A on Sound
-// output or Power: a menu of the choices. A on Wi-Fi: the Wi-Fi settings.
+// output or Power: a menu of the choices. A on Wi-Fi or Bluetooth: its settings.
 // B or Down: back to the tabs (B through the home's Back). Only the look and the keys live here: the
 // home's owner (HomeScreen) gives the values and does the changes.
 
@@ -24,8 +26,8 @@ FocusScope {
     property Item glassBehind: null
     // 0 hidden … 1 shown (PsHome animates it)
     property real reveal: 0
-    // 0 … 1: their lower edge just showing at the top of the screen (the
-    // tabs have the focus: Up opens them)
+    // 0 … 1: the tab at the top edge saying they're there (the tabs have the
+    // focus: Up opens them)
     property real peek: 0
 
     // the values: -1 when there's none to change
@@ -36,12 +38,17 @@ FocusScope {
     property real brightness: -1
     // the network in use ("" when none)
     property string network: ""
+    // Bluetooth: an adapter there, on, and what's connected (names)
+    property bool bluetoothAvailable: false
+    property bool bluetoothOn: false
+    property var bluetoothDevices: []
 
     signal volumeRequested(real value)
     signal muteRequested(bool muted)
     signal outputRequested(string id)
     signal brightnessRequested(real value)
     signal networkRequested()
+    signal bluetoothRequested()
     // "sleep", "restart", "off"
     signal powerRequested(string action)
     signal closed()
@@ -61,6 +68,12 @@ FocusScope {
           value: root.brightness < 0 ? t("Not on this screen") : "" },
         { key: "wifi", icon: "wifi", title: t("Wi-Fi"), level: -1,
           value: root.network || t("Not connected") },
+        { key: "bluetooth", icon: "bluetooth", title: t("Bluetooth"), level: -1,
+          value: !root.bluetoothAvailable ? t("Not on this console")
+               : !root.bluetoothOn ? t("Off")
+               : root.bluetoothDevices.length === 1 ? root.bluetoothDevices[0]
+               : root.bluetoothDevices.length > 1 ? t("%1 connected").replace("%1", root.bluetoothDevices.length)
+               : t("On") },
         { key: "power", icon: "power", title: t("Power"), level: -1, value: t("Sleep, restart, turn off") }
     ]
     readonly property var current: tiles[index]
@@ -70,7 +83,8 @@ FocusScope {
                        { button: "A", label: t("Done") }]
                       .concat(current.key === "volume" ? [{ button: "X", label: root.muted ? t("Unmute") : t("Mute") }] : [])
         : [{ button: "A", label: current.key === "volume" || current.key === "brightness" ? t("Change")
-                                : current.key === "wifi" ? t("Wi-Fi settings") : t("Choose") },
+                                : current.key === "wifi" ? t("Wi-Fi settings")
+                                : current.key === "bluetooth" ? t("Bluetooth settings") : t("Choose") },
            { button: "B", label: t("Back") }]
 
     function play(s) { if (root.sounds && s) root.sounds.play(s); }
@@ -122,6 +136,9 @@ FocusScope {
         } else if (k === "wifi") {
             play(root.sounds && root.sounds.select);
             root.networkRequested();
+        } else if (k === "bluetooth") {
+            play(root.sounds && root.sounds.select);
+            root.bluetoothRequested();
         } else if (k === "power") {
             menu.open(tileRepeater.itemAt(root.index), [
                 { key: "power:sleep", label: t("Sleep"), icon: "pause" },
@@ -151,10 +168,14 @@ FocusScope {
     Row {
         id: row
         x: 120 * root.u
-        // hidden above; peeking (their last 34 px); shown at 88
-        y: (root.reveal > 0.001 ? -150 + 238 * root.reveal : -220 + 70 * root.peek) * root.u
-        spacing: 30 * root.u
-        opacity: Math.max(root.reveal, 0.6 * root.peek)
+        // hidden above; shown at 88
+        y: (-150 + 238 * root.reveal) * root.u
+        spacing: 26 * root.u
+        opacity: root.reveal
+        visible: root.reveal > 0.001
+        // the tiles share the width between the margins, 312 at most
+        readonly property real tileWidth: Math.min(312 * root.u,
+            (root.width - 240 * root.u - spacing * (root.tiles.length - 1)) / root.tiles.length)
 
         Repeater {
             id: tileRepeater
@@ -167,7 +188,7 @@ FocusScope {
                 readonly property bool focused: index === root.index && root.activeFocus
                 readonly property bool live: modelData.level >= 0 || (modelData.key !== "volume" && modelData.key !== "brightness")
                 readonly property color fg: focused ? PlaypexTheme.ink : PlaypexTheme.white
-                width: Math.round(312 * root.u)
+                width: Math.round(row.tileWidth)
                 height: Math.round(184 * root.u)
                 scale: focused ? 1.03 : 1
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -177,7 +198,7 @@ FocusScope {
                     radius: 26 * root.u
                     source: root.glassSource
                     behind: root.glassBehind
-                    remap: root.reveal + root.peek + tile.x
+                    remap: root.reveal + tile.x
                     opacity: tile.focused ? 0 : 1
                 }
                 Rectangle {
@@ -267,6 +288,8 @@ FocusScope {
                         width: parent.width - 52 * root.u
                         text: tile.modelData.value
                         elide: Text.ElideRight
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.round(18 * root.u)
                         color: tile.focused ? Qt.rgba(0.078, 0.078, 0.078, 0.62) : Qt.rgba(1, 1, 1, 0.72)
                         font.family: PlaypexTheme.fontBook
                         font.pixelSize: Math.round(22 * root.u)
@@ -283,6 +306,95 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // ── folded: a tab hanging from the top edge, the way up ──
+    // An arrow, then the sound, Wi-Fi and Bluetooth as they are (dimmed when
+    // off): a glance at the state, and the tiles' place, without the tiles.
+    Item {
+        id: notch
+        visible: root.peek > 0.001
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: notchRow.width + 48 * root.u
+        height: 50 * root.u
+        // it comes down from above the edge, and goes back up as they open
+        y: -(height + 6 * root.u) * (1 - root.peek)
+        opacity: Math.min(1, root.peek * 1.6)
+
+        // only its lower corners round: the pane runs on above the edge
+        GlassPane {
+            x: 0
+            y: -radius
+            width: parent.width
+            height: parent.height + radius
+            radius: 24 * root.u
+            source: root.glassSource
+            behind: root.glassBehind
+            remap: root.peek
+            edge: 0.22
+        }
+
+        Row {
+            id: notchRow
+            anchors.centerIn: parent
+            spacing: 18 * root.u
+
+            Image {
+                id: arrow
+                anchors.verticalCenter: parent.verticalCenter
+                width: 20 * root.u
+                height: width
+                sourceSize.width: 64
+                sourceSize.height: 64
+                source: Qt.resolvedUrl("../../icons/ui/up.svg")
+                transform: Translate { id: arrowLift }
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(1, Math.round(root.u))
+                height: 20 * root.u
+                color: Qt.rgba(1, 1, 1, 0.22)
+            }
+            Repeater {
+                model: [
+                    { icon: root.muted || root.volume === 0 ? "volume-muted" : "volume", on: root.volume >= 0 },
+                    { icon: "wifi", on: root.network !== "" },
+                    { icon: "bluetooth", on: root.bluetoothOn, hidden: !root.bluetoothAvailable }
+                ]
+                Image {
+                    required property var modelData
+                    visible: !modelData.hidden
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22 * root.u
+                    height: width
+                    sourceSize.width: 64
+                    sourceSize.height: 64
+                    opacity: modelData.on ? 0.92 : 0.38
+                    source: Qt.resolvedUrl("../../icons/ui/sys-" + modelData.icon + ".svg")
+                }
+            }
+        }
+
+        // once it's down: the arrow lifts twice, pointing the way
+        SequentialAnimation {
+            id: arrowNudge
+            PauseAnimation { duration: 360 }
+            SequentialAnimation {
+                loops: 2
+                NumberAnimation { target: arrowLift; property: "y"; to: -6 * root.u; duration: 190; easing.type: Easing.OutQuad }
+                NumberAnimation { target: arrowLift; property: "y"; to: 0; duration: 280; easing.type: Easing.OutBounce }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.forceActiveFocus()
+        }
+    }
+    property bool peeking: false
+    onPeekingChanged: {
+        if (peeking && !PlaypexTheme.reduceMotion) arrowNudge.restart();
+        else { arrowNudge.stop(); arrowLift.y = 0; }
     }
 
     // the choices of Sound output and Power
