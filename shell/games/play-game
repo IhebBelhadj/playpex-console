@@ -7,7 +7,7 @@
 # While the game runs, the controller is the game's alone: Bigscreen's input
 # handler stops turning its buttons into system keys (B = Back, …), except
 # Home, which still opens the Home overlay. The home screen lifts that while
-# it has the focus itself (the overlay, or the home with the game behind).
+# the game's window isn't the active one (the overlay, the home, another app).
 #
 #   play-game god-of-war | rdr2 | black-ops-2 | rocket-league
 #   play-game --custom <slug>      a game added on the console (playpex-games)

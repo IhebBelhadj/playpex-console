@@ -164,15 +164,29 @@ ContainmentItem {
     }
 
     // Playpex: while a game runs, play-game has the input handler suppress the
-    // controller (only Home gets through, to open the overlay). The shell's own
-    // screens lift that while they have the focus: the Home overlay, or the home
-    // itself (no app window active), so the controller still finds its way here.
+    // controller (only Home gets through, to open the overlay). That holds only
+    // while the game's own window is active: the Home overlay, the home itself
+    // (no app window active) and any other app lift it, so switching away from
+    // a running game gives the controller back. Game windows belong to their
+    // launcher: playpex-game-<slug> or playpex-custom-<slug>.
     //
     // This is the only place in the shell that asks for it (the home and the
     // overlay used to as well: the input handler keeps one claim per D-Bus
     // client, so one part letting go dropped the others' claim and the
     // controller stopped moving the home). It asks only when that changes.
-    readonly property bool shellHasFocus: homeOverlayWindow.visible || homeScreen.hasFocus || !tasksModel.activeTask.valid
+    property string activeAppId: ""
+    function updateActiveAppId() {
+        root.activeAppId = tasksModel.activeTask.valid
+            ? String(tasksModel.data(tasksModel.activeTask, TaskManager.AbstractTasksModel.AppId) ?? "") : "";
+    }
+    Connections {
+        target: tasksModel
+        function onActiveTaskChanged() { root.updateActiveAppId(); }
+        function onDataChanged() { root.updateActiveAppId(); }
+        function onCountChanged() { root.updateActiveAppId(); }
+    }
+    readonly property bool gameHasFocus: /^playpex-(game|custom)-/.test(root.activeAppId)
+    readonly property bool shellHasFocus: homeOverlayWindow.visible || homeScreen.hasFocus || !root.gameHasFocus
     onShellHasFocusChanged: applyControllerFocus()
     property bool ignoringSuppression: false
     function applyControllerFocus(again) {
@@ -218,6 +232,7 @@ ContainmentItem {
     }
 
     Component.onCompleted: {
+        root.updateActiveAppId();
         root.ignoringSuppression = !root.shellHasFocus;     // so the first apply asks
         root.applyControllerFocus();
         for (var i in Plasmoid.applets) {
