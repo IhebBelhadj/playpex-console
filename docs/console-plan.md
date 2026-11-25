@@ -113,13 +113,13 @@ Most of Watch and Downloads is client work against an API that's already there. 
 ## 4. Decisions (recommended; flag any you disagree with)
 
 **D1. Repositories.**
-- `playpex-bigscreen` is frozen as it is now. It isn't a git repo yet: `git init`, commit, tag `bigscreen-1.0`.
+- `playpex-bigscreen` was frozen and tagged `bigscreen-1.0`; it has since been removed (2026-11-25): one repo only. Its state lives on as the tag `bigscreen-1.0` here.
 - `playpex-console` is forked from it by `git clone`, so its history starts there.
 - **Fused (2026-11-22):** `playpex-console` is itself the fork of Playpex.
   - The shell moved to `shell/`; Playpex's parts are at their usual paths.
   - The console's server and Playpex TV are built from this repo, never from `~/projects/Playpex`.
   - The interim `~/projects/playpex-fork` is no longer used.
-- The plain Bigscreen setup stays installable from the frozen repo.
+- The plain Bigscreen setup, when wanted: `git worktree add ../bigscreen bigscreen-1.0`.
 
 **D2. The server is a system service.** Already true: `server/install-server.sh` installed `playpex-media-server.service`, which starts at boot, before anyone logs in. It runs as `iheb`, the owner of the library, with iheb's data (`~/.config/Playpex`, `~/.cache/Playpex`).
 - Downloads keep running whoever is logged in.

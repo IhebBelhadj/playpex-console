@@ -1,6 +1,6 @@
 # Playpex Console
 
-A living-room console on Plasma Bigscreen, **forked from Playpex**: the Playpex Media Server, Playpex TV and the dashboard (`apps/`), the protocol (`packages/`), the torrent engine (`engines/`) and the plugins (`plugins/`) come from Playpex (remote `playpex`); the console's shell is `shell/`. The plan and its status: [`docs/console-plan.md`](docs/console-plan.md). How the repo is laid out: [`CLAUDE.md`](CLAUDE.md). The shell started as `playpex-bigscreen` (tag `bigscreen-1.0`, remote `bigscreen`).
+A living-room console on Plasma Bigscreen, **forked from Playpex**: the Playpex Media Server, Playpex TV and the dashboard (`apps/`), the protocol (`packages/`), the torrent engine (`engines/`) and the plugins (`plugins/`) come from Playpex (remote `playpex`); the console's shell is `shell/`. The plan and its status: [`docs/console-plan.md`](docs/console-plan.md). How the repo is laid out: [`CLAUDE.md`](CLAUDE.md). The shell started as `playpex-bigscreen`, now only in this repo's history (tag `bigscreen-1.0`).
 
 The shell's paths below are inside `shell/` (`contents/` is the home's package, `shell/homescreen/org.kde.bigscreen.homescreen/contents/`).
 
