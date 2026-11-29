@@ -78,6 +78,9 @@ FocusScope {
     property double lastShiftAt: 0
     property bool syncing: false
 
+    // the focused key shows: with focus in the home, always when docked (the
+    // input method's window never gets the compositor's keyboard focus)
+    readonly property bool lit: activeFocus || (docked && visible)
     readonly property real unit: PlaypexTheme.dp(docked ? 64 : 80)
     // the text's size (docked: smaller, the app above shows it too)
     readonly property real textSize: PlaypexTheme.dp(docked ? 34 : 44)
@@ -308,7 +311,7 @@ FocusScope {
         target: root.extras
         ignoreUnknownSignals: true
         function onButton(name) {
-            if (!root.visible || !root.activeFocus) return;
+            if (!root.visible || !root.lit) return;
             if (name === "y") root.space();
             else if (name === "leftstick") root.togglePage();
             else if (name === "rightstick") root.focusSuggestions();
@@ -392,16 +395,20 @@ FocusScope {
         }
         return true;
     }
-    Keys.onReleased: (event) => {
-        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat && holdTimer.running) {
+    Keys.onReleased: (event) => { event.accepted = handleRelease(event.key, event.isAutoRepeat); }
+
+    // a key release: A let go before the hold types the letter; true when handled
+    function handleRelease(k, isAutoRepeat) {
+        if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !isAutoRepeat && holdTimer.running) {
             holdTimer.stop();
             const key = focusedKey();
             if (key) {
                 keyRepeater.bump(fRow, fCol);
                 pressKey(key);
             }
-            event.accepted = true;
+            return true;
         }
+        return false;
     }
 
     // ── what it looks like ──
@@ -534,7 +541,7 @@ FocusScope {
                     height: PlaypexTheme.dp(root.docked ? 48 : 56)
                     width: Math.max(root.unit * 2, chipText.implicitWidth + PlaypexTheme.dp(48))
                     label: modelData
-                    focused: root.activeFocus && root.fRow === -1 && root.fCol === index
+                    focused: root.lit && root.fRow === -1 && root.fCol === index
                     Text { id: chipText; visible: false; text: modelData; font.pixelSize: PlaypexTheme.dp(26); font.family: PlaypexTheme.fontBook }
                 }
             }
@@ -601,7 +608,7 @@ FocusScope {
                             primary: !!modelData.primary
                             lamp: modelData.lamp || 0
                             textSize: modelData.w > 1 ? PlaypexTheme.dp(24) : PlaypexTheme.dp(30)
-                            readonly property bool here: root.activeFocus && root.fRow === rowItem.rowIndex && root.fCol === index
+                            readonly property bool here: root.lit && root.fRow === rowItem.rowIndex && root.fCol === index
                             focused: here && !root.accentsOpen
                             held: here && root.accentsOpen
                         }

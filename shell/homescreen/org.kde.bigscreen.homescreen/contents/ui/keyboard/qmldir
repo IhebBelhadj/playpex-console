@@ -1,5 +1,6 @@
 PsKeyboard 1.0 PsKeyboard.qml
 KeyCap 1.0 KeyCap.qml
+ImeKeyboard 1.0 ImeKeyboard.qml
 AccentStrip 1.0 AccentStrip.qml
 Suggestions 1.0 Suggestions.qml
 GamepadExtras 1.0 GamepadExtras.qml
