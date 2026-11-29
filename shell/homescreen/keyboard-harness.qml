@@ -31,6 +31,16 @@ Window {
         visible: false
         anchors.fill: parent
         color: "#202124"
+        // a page under the keyboard: a picture and lines of text, to judge the glass
+        Image {
+            anchors.fill: parent
+            source: Qt.resolvedUrl("org.kde.bigscreen.homescreen/contents/art/playpex-tv/backdrop.jpg")
+            fillMode: Image.PreserveAspectCrop
+        }
+        Column {
+            x: parent.width * 0.25; y: parent.height * 0.62; spacing: 18
+            Repeater { model: 6; Rectangle { width: 900 - index * 90; height: 22; radius: 4; color: "#e8eaed"; opacity: 0.85 } }
+        }
         Rectangle {
             x: parent.width * 0.25; y: parent.height * 0.12
             width: parent.width * 0.5; height: 64; radius: 32

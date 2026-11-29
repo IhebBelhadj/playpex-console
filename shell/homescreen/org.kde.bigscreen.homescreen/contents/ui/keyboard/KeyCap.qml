@@ -18,6 +18,9 @@ Rectangle {
     property bool held: false
     // the controller button that does this key, in its top-left corner
     property string badge: ""
+    // etched into the docked keyboard's smoked glass: see-through, the text
+    // shadowed to read over whatever is under it
+    property bool glass: false
     property real textSize: PlaypexTheme.dp(26)
     // the dip of a press (1 at rest)
     property real press: 1
@@ -29,7 +32,9 @@ Rectangle {
     }
 
     radius: PlaypexTheme.radiusL
-    color: focused ? PlaypexTheme.colorFocus : primary ? PlaypexTheme.surface3 : PlaypexTheme.surface2
+    color: focused ? PlaypexTheme.colorFocus
+        : glass ? Qt.rgba(1, 1, 1, primary || label.length > 1 ? 0.14 : 0.08)
+        : primary ? PlaypexTheme.surface3 : PlaypexTheme.surface2
     border.width: held ? PlaypexTheme.dp(3) : 0
     border.color: PlaypexTheme.colorFocus
     scale: (focused ? PlaypexTheme.zoomKey : 1) * press
@@ -72,10 +77,12 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: key.label
-            color: key.focused ? PlaypexTheme.colorOnFocus : PlaypexTheme.colorTextSoft
+            color: key.focused ? PlaypexTheme.colorOnFocus : key.glass ? PlaypexTheme.colorText : PlaypexTheme.colorTextSoft
             font.family: PlaypexTheme.fontBook
             font.weight: key.primary ? PlaypexTheme.fontBoldWeight : PlaypexTheme.fontBookWeight
             font.pixelSize: key.textSize
+            style: key.glass && !key.focused ? Text.Raised : Text.Normal
+            styleColor: Qt.rgba(0, 0, 0, 0.6)
             Behavior on color { ColorAnimation { duration: key.motion(120) } }
         }
     }

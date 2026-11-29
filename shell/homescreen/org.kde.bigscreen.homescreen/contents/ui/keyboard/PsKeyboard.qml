@@ -47,7 +47,8 @@ FocusScope {
     property bool docked: false
     // the page it opens on (1: digits first, for numbers)
     property int startPage: 0
-    readonly property real dockMargin: PlaypexTheme.dp(32)
+    readonly property real dockMargin: PlaypexTheme.dp(16)
+    readonly property real dockPadding: PlaypexTheme.dp(12)
     // docked: where the right stick has moved it from its place at the foot
     property point dockOffset: Qt.point(0, 0)
     // docked: the keyboard's rectangle (the input method takes input only there)
@@ -95,9 +96,10 @@ FocusScope {
     readonly property real unit: PlaypexTheme.dp(docked ? 56 : 80)
     // the text's size (docked: smaller, the app above shows it too)
     readonly property real textSize: PlaypexTheme.dp(docked ? 34 : 44)
-    readonly property real gap: PlaypexTheme.dp(8)
+    readonly property real gap: PlaypexTheme.dp(docked ? 6 : 8)
 
-    readonly property var suggestionWords: suggestions
+    // docked over an app there are none (the app shows its own completions)
+    readonly property var suggestionWords: suggestions && !docked
         ? suggestions.forPrefix(K.currentWord(st).word, effectiveKind) : []
 
     // the rows of keys: { id, label, w (in units), primary?, icon?, lamp? }
@@ -449,14 +451,15 @@ FocusScope {
     Rectangle {
         id: dockedSurface
         visible: root.docked
-        width: panel.width + PlaypexTheme.dp(64)
-        height: panel.height + PlaypexTheme.dp(56)
+        width: panel.width + root.dockPadding * 2
+        height: panel.height + root.dockPadding * 2
         x: Math.round((parent.width - width) / 2 + root.dockOffset.x)
         y: parent.height - height - root.dockMargin + root.dockOffset.y + rise
-        radius: PlaypexTheme.radiusL + PlaypexTheme.dp(16)
-        color: PlaypexTheme.ink
+        // smoked glass: the app shows through; the keys are etched into it
+        radius: PlaypexTheme.radiusL + root.dockPadding
+        color: Qt.rgba(0.08, 0.08, 0.08, 0.55)
         border.width: PlaypexTheme.dp(1)
-        border.color: PlaypexTheme.surface3
+        border.color: Qt.rgba(1, 1, 1, 0.12)
         property real rise: 0
         NumberAnimation on rise {
             id: dockRise
@@ -471,8 +474,8 @@ FocusScope {
         id: panel
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: root.docked ? root.dockOffset.x : 0
-        y: root.docked ? dockedSurface.y + PlaypexTheme.dp(28) : Math.round(parent.height * 0.16)
-        spacing: root.docked ? PlaypexTheme.dp(20) : PlaypexTheme.dp(28)
+        y: root.docked ? dockedSurface.y + root.dockPadding : Math.round(parent.height * 0.16)
+        spacing: root.docked ? 0 : PlaypexTheme.dp(28)
 
         Text {
             visible: !root.docked
@@ -552,8 +555,9 @@ FocusScope {
         // word suggestions, in a slot of their own (kept when empty: nothing
         // jumps), aligned with the keys; hidden under the accents strip
         Item {
+            visible: !root.docked
             width: keys.width
-            height: PlaypexTheme.dp(root.docked ? 48 : 56)
+            height: PlaypexTheme.dp(56)
             anchors.horizontalCenter: parent.horizontalCenter
         Row {
             id: suggestionRow
@@ -637,6 +641,7 @@ FocusScope {
                             primary: !!modelData.primary
                             lamp: modelData.lamp || 0
                             badge: modelData.badge || ""
+                            glass: root.docked
                             textSize: modelData.w > 1 ? PlaypexTheme.dp(24) : PlaypexTheme.dp(30)
                             readonly property bool here: root.lit && root.fRow === rowItem.rowIndex && root.fCol === index
                             focused: here && !root.accentsOpen

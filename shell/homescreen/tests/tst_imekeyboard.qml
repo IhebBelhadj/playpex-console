@@ -79,14 +79,15 @@ Item {
             compare(ime.bridge.log, ["commit:a", "move:-1"]);
         }
 
-        function test_suggestion_reaches_app() {
+        // over apps there are no suggestions (the app's own completions show)
+        function test_no_suggestions_in_apps() {
             const ime = open({});
             typeKey(ime, "t");
             typeKey(ime, "h");
+            compare(ime.keyboard.suggestionWords.length, 0);
             ime.keyboard.focusSuggestions();
-            compare(ime.keyboard.suggestionWords[0], "the");
-            press(ime, Qt.Key_Return);
-            compare(ime.bridge.log, ["commit:t", "commit:h", "commit:e "]);
+            verify(ime.keyboard.focusedId().indexOf("suggestion:") !== 0);
+            compare(ime.bridge.log, ["commit:t", "commit:h"]);
         }
 
         function test_done_submits_and_hides() {
