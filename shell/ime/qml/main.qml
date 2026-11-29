@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The input method's window: the console's keyboard docked at the foot of the
-// screen, shown while an app's field has focus and the keyboard is open.
+// The input method's window: the whole screen, see-through, with the console's
+// keyboard docked in it (at the foot, or where the right stick moved it). It
+// takes input only on the keyboard (ImeBridge.setInputRegion). Shown while an
+// app's field has focus and the keyboard is open.
 // Installed beside the home's keyboard/ and theme/ (shell/install.sh).
 import QtQuick
 import QtQuick.Window
@@ -10,7 +12,7 @@ import "../keyboard" as Kb
 Window {
     id: window
     width: Screen.width
-    height: Math.max(1, Math.ceil(ime.panelHeight))
+    height: Screen.height
     color: "transparent"
     visible: ImeBridge.active && ime.shown
 
@@ -19,5 +21,8 @@ Window {
         anchors.fill: parent
         bridge: ImeBridge
         Component.onCompleted: ImeBridge.handler = ime
+        onKeyboardRectChanged: ImeBridge.setInputRegion(window, keyboardRect)
     }
+    onWidthChanged: ImeBridge.setInputRegion(window, ime.keyboardRect)
+    onHeightChanged: ImeBridge.setInputRegion(window, ime.keyboardRect)
 }

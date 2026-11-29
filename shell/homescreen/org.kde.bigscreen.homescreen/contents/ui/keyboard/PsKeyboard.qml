@@ -47,9 +47,20 @@ FocusScope {
     property bool docked: false
     // the page it opens on (1: digits first, for numbers)
     property int startPage: 0
-    // the docked keyboard's height, margin included (the input method's window)
-    readonly property real panelHeight: dockedSurface.height + dockMargin
     readonly property real dockMargin: PlaypexTheme.dp(32)
+    // docked: where the right stick has moved it from its place at the foot
+    property point dockOffset: Qt.point(0, 0)
+    // docked: the keyboard's rectangle (the input method takes input only there)
+    readonly property rect dockRect: Qt.rect(dockedSurface.x, dockedSurface.y, dockedSurface.width, dockedSurface.height)
+
+    // moves the docked keyboard, kept on the screen
+    function nudge(dx, dy) {
+        const w = dockedSurface.width, h = dockedSurface.height;
+        const maxX = Math.max(0, Math.floor((width - w) / 2));
+        const x = Math.max(-maxX, Math.min(maxX, dockOffset.x + dx));
+        const y = Math.max(-(height - h - dockMargin), Math.min(dockMargin, dockOffset.y + dy));
+        dockOffset = Qt.point(x, y);
+    }
 
     signal done(string value)
     // every change of the text or the cursor, as {text, cursor} before and after
@@ -81,7 +92,7 @@ FocusScope {
     // the focused key shows: with focus in the home, always when docked (the
     // input method's window never gets the compositor's keyboard focus)
     readonly property bool lit: activeFocus || (docked && visible)
-    readonly property real unit: PlaypexTheme.dp(docked ? 64 : 80)
+    readonly property real unit: PlaypexTheme.dp(docked ? 56 : 80)
     // the text's size (docked: smaller, the app above shows it too)
     readonly property real textSize: PlaypexTheme.dp(docked ? 34 : 44)
     readonly property real gap: PlaypexTheme.dp(8)
@@ -94,16 +105,17 @@ FocusScope {
         const letters = K.layout(effectiveKind, page);
         const upper = st.shift > 0;
         const out = letters.map(r => r.map(ch => ({ id: ch, label: upper ? ch.toUpperCase() : ch, w: 1 })));
-        out[0].push({ id: "del", label: "Delete", w: 2 });
-        out[1].push({ id: "done", label: doneLabel, primary: true, w: 2 });
-        out[2].push({ id: "shift", label: st.shift === 2 ? "Caps" : "Shift", lamp: st.shift, w: 2 });
+        // each key a button does carries that button's name
+        out[0].push({ id: "del", label: "Delete", badge: "X", w: 2 });
+        out[1].push({ id: "done", label: doneLabel, badge: "RT", primary: true, w: 2 });
+        out[2].push({ id: "shift", label: st.shift === 2 ? "Caps" : "Shift", badge: "LT", lamp: st.shift, w: 2 });
         // .com is wider than one letter
         if (out.length === 4) out[3] = out[3].map(k => k.id === ".com" ? Object.assign({}, k, { w: 2 }) : k);
         // the bottom row fills the width (12 units): Space takes what is left
         const showKey = effectiveKind === "password";
         const bottom = [
-            { id: "page", label: page === 0 ? "&123" : page === 1 ? "#+=" : "ABC", w: 2 },
-            { id: "space", label: "Space", w: showKey ? 8 : 10 }
+            { id: "page", label: page === 0 ? "&123" : page === 1 ? "#+=" : "ABC", badge: gamepadExtras ? "L3" : "", w: 2 },
+            { id: "space", label: "Space", badge: gamepadExtras ? "Y" : "", w: showKey ? 8 : 10 }
         ];
         if (showKey) bottom.push({ id: "show", label: reveal ? "Hide" : "Show", w: 2 });
         out.push(bottom);
@@ -318,6 +330,18 @@ FocusScope {
         }
     }
 
+    // docked: the right stick moves the keyboard, to see what is under it
+    Timer {
+        interval: 16
+        repeat: true
+        running: root.docked && root.visible && !!root.extras && !!root.extras.rightStick
+                 && (root.extras.rightStick.x !== 0 || root.extras.rightStick.y !== 0)
+        onTriggered: {
+            const speed = PlaypexTheme.dp(22);
+            root.nudge(root.extras.rightStick.x * speed, root.extras.rightStick.y * speed);
+        }
+    }
+
     // ── keys ──
     Timer {
         id: holdTimer
@@ -427,8 +451,8 @@ FocusScope {
         visible: root.docked
         width: panel.width + PlaypexTheme.dp(64)
         height: panel.height + PlaypexTheme.dp(56)
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - height - root.dockMargin + rise
+        x: Math.round((parent.width - width) / 2 + root.dockOffset.x)
+        y: parent.height - height - root.dockMargin + root.dockOffset.y + rise
         radius: PlaypexTheme.radiusL + PlaypexTheme.dp(16)
         color: PlaypexTheme.ink
         border.width: PlaypexTheme.dp(1)
@@ -446,6 +470,7 @@ FocusScope {
     Column {
         id: panel
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.docked ? root.dockOffset.x : 0
         y: root.docked ? dockedSurface.y + PlaypexTheme.dp(28) : Math.round(parent.height * 0.16)
         spacing: root.docked ? PlaypexTheme.dp(20) : PlaypexTheme.dp(28)
 
@@ -462,6 +487,9 @@ FocusScope {
         // the text: the largest thing here, with an amber cursor where it is
         Item {
             id: field
+            objectName: "field"
+            // docked, the app's own field shows the text
+            visible: !root.docked
             anchors.horizontalCenter: parent.horizontalCenter
             width: keys.width
             height: PlaypexTheme.dp(root.docked ? 56 : 76)
@@ -539,8 +567,9 @@ FocusScope {
                     required property string modelData
                     required property int index
                     height: PlaypexTheme.dp(root.docked ? 48 : 56)
-                    width: Math.max(root.unit * 2, chipText.implicitWidth + PlaypexTheme.dp(48))
+                    width: Math.max(root.unit * 2, contentWidth + PlaypexTheme.dp(40))
                     label: modelData
+                    badge: index === 0 && root.gamepadExtras ? "R3" : ""
                     focused: root.lit && root.fRow === -1 && root.fCol === index
                     Text { id: chipText; visible: false; text: modelData; font.pixelSize: PlaypexTheme.dp(26); font.family: PlaypexTheme.fontBook }
                 }
@@ -607,6 +636,7 @@ FocusScope {
                             icon: modelData.icon || ""
                             primary: !!modelData.primary
                             lamp: modelData.lamp || 0
+                            badge: modelData.badge || ""
                             textSize: modelData.w > 1 ? PlaypexTheme.dp(24) : PlaypexTheme.dp(30)
                             readonly property bool here: root.lit && root.fRow === rowItem.rowIndex && root.fCol === index
                             focused: here && !root.accentsOpen
@@ -635,20 +665,19 @@ FocusScope {
             }
         }
 
-        // what the buttons do here
+        // what the buttons without a key do here (the others are named on
+        // their keys); docked, there is no legend at all
         Row {
+            objectName: "legend"
+            visible: !root.docked
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: PlaypexTheme.dp(32)
             Repeater {
                 model: [
                     { button: "A", label: "Type" },
                     { button: "B", label: root.st.text.length ? "Delete" : "Cancel" },
-                    { button: "Y", label: "Space", extra: true },
-                    { button: "LB RB", label: "Cursor" },
-                    { button: "LT", label: root.st.shift === 2 ? "Caps off" : "Shift" },
-                    { button: "RT", label: root.doneLabel },
-                    { button: "L3", label: root.page === 0 ? "&123" : "ABC", extra: true }
-                ].filter(h => !h.extra || root.gamepadExtras)
+                    { button: "LB RB", label: "Cursor" }
+                ]
                 Row {
                     required property var modelData
                     spacing: PlaypexTheme.dp(10)

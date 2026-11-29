@@ -5,7 +5,9 @@
 
 #include <QDateTime>
 #include <QKeyEvent>
+#include <QRegion>
 #include <QVariant>
+#include <QWindow>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 ImeBridge::ImeBridge(InputPlugin *plugin, QObject *parent)
@@ -101,6 +103,20 @@ void ImeBridge::moveCursor(int delta)
 void ImeBridge::submit()
 {
     keysym(XKB_KEY_Return, 1);
+}
+
+void ImeBridge::setInputRegion(QObject *object, const QRectF &keyboard)
+{
+    auto window = qobject_cast<QWindow *>(object);
+    if (!window) {
+        return;
+    }
+    const int w = window->width();
+    const int h = window->height();
+    QRegion region(keyboard.toAlignedRect());
+    region += QRect(0, 0, 1, 1);
+    region += QRect(w - 1, h - 1, 1, 1);
+    window->setMask(region);
 }
 
 void ImeBridge::keysym(uint sym, int times)

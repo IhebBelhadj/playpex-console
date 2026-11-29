@@ -12,6 +12,9 @@ KWINRC="$H/.config/kwinrc"
 kwriteconfig6 --file "$KWINRC" --group Wayland --key InputMethod /usr/share/applications/playpex-keyboard.desktop
 kwriteconfig6 --file "$KWINRC" --group Wayland --key VirtualKeyboardEnabled true
 kwriteconfig6 --file "$KWINRC" --group Wayland --key VirtualKeyboardMode 2
+# the keyboard floats over apps (the right stick moves it) instead of KWin
+# shrinking them to make room
+kwriteconfig6 --file "$KWINRC" --group Windows --key OverlayVirtualKeyboardOnWindows true
 
 FLAGS="$H/.config/chrome-flags.conf"
 touch "$FLAGS"

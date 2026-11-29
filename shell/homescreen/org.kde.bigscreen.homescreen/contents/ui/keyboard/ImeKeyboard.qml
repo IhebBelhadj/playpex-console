@@ -16,7 +16,8 @@ Item {
     property var bridge: null
     property bool shown: false
     readonly property alias keyboard: kb
-    readonly property real panelHeight: kb.panelHeight
+    // where the keyboard is (the window takes input only there)
+    readonly property rect keyboardRect: kb.dockRect
 
     readonly property int purpose: bridge ? bridge.purpose : 0
     readonly property int hints: bridge ? bridge.hints : 0

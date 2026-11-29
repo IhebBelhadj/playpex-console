@@ -40,6 +40,10 @@ public:
     Q_INVOKABLE void erase(int count);
     Q_INVOKABLE void moveCursor(int delta);
     Q_INVOKABLE void submit();
+    // input only inside `keyboard`, plus a pixel in two opposite corners: KWin
+    // sizes an input panel to its input region's bounds, so the window keeps
+    // covering the screen while apps get the pointer everywhere else
+    Q_INVOKABLE void setInputRegion(QObject *window, const QRectF &keyboard);
 
     // text-input's cursor is a byte offset into the UTF-8 text
     static int utf8ToIndex(const QString &text, int byteOffset);

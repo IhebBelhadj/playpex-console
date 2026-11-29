@@ -21,7 +21,7 @@ Item {
     // a stand-in for GamepadExtras.qml (Playpex.Gamepad's buttons)
     Component {
         id: fakeExtras
-        QtObject { signal button(string name) }
+        QtObject { signal button(string name); property point rightStick: Qt.point(0, 0) }
     }
 
     Component {
@@ -255,7 +255,74 @@ Item {
 
         function test_docked() {
             const kb = open({ kind: "text", docked: true });
-            verify(kb.panelHeight > 0 && kb.panelHeight < stage.height * 0.6, "panelHeight " + kb.panelHeight);
+            verify(kb.dockRect.height > 0 && kb.dockRect.height < stage.height * 0.45, "dock height " + kb.dockRect.height);
+            compare(kb.dockRect.y + kb.dockRect.height + kb.dockMargin, stage.height);
+        }
+
+        function key(kb, id) {
+            for (const row of kb.rows) for (const k of row) if (k.id === id) return k;
+            return null;
+        }
+
+        // the buttons' hints are on the keys they stand for
+        function test_badges_on_keys() {
+            const kb = open({ kind: "text" });
+            kb.extras = createTemporaryObject(fakeExtras, stage);
+            compare(key(kb, "del").badge, "X");
+            compare(key(kb, "done").badge, "RT");
+            compare(key(kb, "shift").badge, "LT");
+            compare(key(kb, "space").badge, "Y");
+            compare(key(kb, "page").badge, "L3");
+        }
+
+        function test_no_badges_without_the_plugin() {
+            const kb = open({ kind: "text", extrasSource: Qt.resolvedUrl("NoSuchExtras.qml") });
+            compare(key(kb, "space").badge || "", "");
+            compare(key(kb, "page").badge || "", "");
+            compare(key(kb, "del").badge, "X");
+        }
+
+        // docked: the app's own field shows the text; no legend
+        function test_docked_has_no_field_or_legend() {
+            const kb = open({ kind: "text", docked: true });
+            verify(!findChild(kb, "field").visible);
+            verify(!findChild(kb, "legend").visible);
+            const home = open({ kind: "text" });
+            verify(findChild(home, "field").visible);
+            verify(findChild(home, "legend").visible);
+        }
+
+        // the right stick moves the docked keyboard, to see what is under it
+        function test_docked_moves_with_stick() {
+            const kb = open({ kind: "text", docked: true });
+            const fake = createTemporaryObject(fakeExtras, stage);
+            kb.extras = fake;
+            const y0 = kb.dockRect.y;
+            fake.rightStick = Qt.point(0, -1);
+            wait(300);
+            verify(kb.dockRect.y < y0 - 50, "moved up: " + y0 + " -> " + kb.dockRect.y);
+            fake.rightStick = Qt.point(0, 0);
+            const y1 = kb.dockRect.y;
+            wait(150);
+            compare(kb.dockRect.y, y1);
+        }
+
+        function test_dock_stays_on_screen() {
+            const kb = open({ kind: "text", docked: true });
+            kb.nudge(-100000, -100000);
+            verify(kb.dockRect.x >= 0 && kb.dockRect.y >= 0, JSON.stringify(kb.dockRect));
+            kb.nudge(100000, 100000);
+            verify(kb.dockRect.x + kb.dockRect.width <= stage.width, JSON.stringify(kb.dockRect) + " " + kb.width);
+            verify(kb.dockRect.y + kb.dockRect.height <= stage.height);
+        }
+
+        function test_home_keyboard_doesnt_move() {
+            const kb = open({ kind: "text" });
+            const fake = createTemporaryObject(fakeExtras, stage);
+            kb.extras = fake;
+            fake.rightStick = Qt.point(1, 1);
+            wait(150);
+            compare(kb.dockOffset, Qt.point(0, 0));
         }
 
         function test_real_keyboard() {
