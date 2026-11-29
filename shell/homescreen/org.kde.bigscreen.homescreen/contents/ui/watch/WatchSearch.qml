@@ -196,7 +196,7 @@ FocusScope {
                         root.titleRequested(t);
                     }
                 }
-            } else if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Menu) {
+            } else if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Menu || event.key === Qt.Key_MenuKB) {
                 root.type("del");
             } else if (event.text.length === 1 && /[\p{L}\p{N} '\-&.:]/u.test(event.text)) {
                 if (root.query.length < 60) root.query += event.text;

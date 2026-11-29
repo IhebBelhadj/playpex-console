@@ -84,7 +84,7 @@ FocusScope {
     Keys.onPressed: (event) => {
         const k = event.key;
         if (k === Qt.Key_Escape || k === Qt.Key_Back || k === Qt.Key_Backspace || k === Qt.Key_Cancel
-                || k === Qt.Key_Menu || k === Qt.Key_Space) {
+                || InputMode.isX(k)) {
             play(root.sounds && root.sounds.back);
             close();
             event.accepted = true;
