@@ -33,8 +33,12 @@ FocusScope {
     property bool password: false
     property string kind: ""
     property var suggestions: null
-    // the gamepad's extra buttons are there (Y, L3, R3): their hints show
-    property bool gamepadExtras: false
+    // Playpex.Gamepad's buttons (Y, L3, R3), through GamepadExtras.qml while
+    // the keyboard is open; null when the module isn't installed
+    property url extrasSource: Qt.resolvedUrl("GamepadExtras.qml")
+    property var extras: extrasLoader.item
+    // their hints show only when they work
+    property bool gamepadExtras: !!extras
 
     signal done(string value)
     signal cancelled()
@@ -255,6 +259,22 @@ FocusScope {
         fCol = nearestIn(r, centreOf(fRow, fCol));
         fRow = r;
         play(sounds && sounds.move);
+    }
+
+    Loader {
+        id: extrasLoader
+        active: root.visible
+        source: root.extrasSource
+    }
+    Connections {
+        target: root.extras
+        ignoreUnknownSignals: true
+        function onButton(name) {
+            if (!root.visible || !root.activeFocus) return;
+            if (name === "y") root.space();
+            else if (name === "leftstick") root.togglePage();
+            else if (name === "rightstick") root.focusSuggestions();
+        }
     }
 
     // ── keys ──

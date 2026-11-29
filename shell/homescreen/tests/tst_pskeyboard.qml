@@ -18,6 +18,12 @@ Item {
         }
     }
 
+    // a stand-in for GamepadExtras.qml (Playpex.Gamepad's buttons)
+    Component {
+        id: fakeExtras
+        QtObject { signal button(string name) }
+    }
+
     SignalSpy { id: doneSpy; signalName: "done" }
     SignalSpy { id: cancelSpy; signalName: "cancelled" }
 
@@ -151,6 +157,37 @@ Item {
             compare(kb.page, 1);
             kb.togglePage();
             compare(kb.page, 0);
+        }
+
+        function test_extras_buttons() {
+            const kb = open({ kind: "text" });
+            const fake = createTemporaryObject(fakeExtras, stage);
+            kb.extras = fake;
+            verify(kb.gamepadExtras);
+            fake.button("y");
+            compare(kb.value, " ");
+            fake.button("leftstick");
+            compare(kb.page, 1);
+            fake.button("leftstick");
+            compare(kb.page, 0);
+            verify(kb.focusKey("t"));
+            keyClick(Qt.Key_Return);
+            verify(kb.focusKey("h"));
+            keyClick(Qt.Key_Return);
+            verify(kb.suggestionWords.length > 0);
+            fake.button("rightstick");
+            verify(kb.focusedId().indexOf("suggestion:") === 0);
+        }
+
+        function test_works_without_plugin() {
+            const kb = open({ kind: "address", extrasSource: Qt.resolvedUrl("NoSuchExtras.qml") });
+            verify(!kb.gamepadExtras);
+            verify(kb.focusKey("space"));
+            keyClick(Qt.Key_Return);
+            compare(kb.value, " ");
+            verify(kb.focusKey("page"));
+            keyClick(Qt.Key_Return);
+            compare(kb.page, 1);
         }
 
         function test_real_keyboard() {
