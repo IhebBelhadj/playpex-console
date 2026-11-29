@@ -3,6 +3,7 @@
 
 #include "inputplugin.h"
 
+#include <KWindowEffects>
 #include <QDateTime>
 #include <QKeyEvent>
 #include <QRegion>
@@ -117,6 +118,16 @@ void ImeBridge::setInputRegion(QObject *object, const QRectF &keyboard)
     region += QRect(0, 0, 1, 1);
     region += QRect(w - 1, h - 1, 1, 1);
     window->setMask(region);
+}
+
+void ImeBridge::setBlurRegion(QObject *object, const QRectF &keyboard)
+{
+    auto window = qobject_cast<QWindow *>(object);
+    if (!window) {
+        return;
+    }
+    const bool blur = !keyboard.isEmpty();
+    KWindowEffects::enableBlurBehind(window, blur, blur ? QRegion(keyboard.toAlignedRect()) : QRegion());
 }
 
 void ImeBridge::keysym(uint sym, int times)

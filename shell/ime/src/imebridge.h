@@ -44,6 +44,8 @@ public:
     // sizes an input panel to its input region's bounds, so the window keeps
     // covering the screen while apps get the pointer everywhere else
     Q_INVOKABLE void setInputRegion(QObject *window, const QRectF &keyboard);
+    // KWin blurs what is under `keyboard` (nothing for an empty rect)
+    Q_INVOKABLE void setBlurRegion(QObject *window, const QRectF &keyboard);
 
     // text-input's cursor is a byte offset into the UTF-8 text
     static int utf8ToIndex(const QString &text, int byteOffset);

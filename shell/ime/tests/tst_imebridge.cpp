@@ -33,6 +33,19 @@ private Q_SLOTS:
         QVERIFY(mask.contains(QPoint(1919, 1079)));
         QCOMPARE(mask.boundingRect(), QRect(0, 0, 1920, 1080));
     }
+    // KWin blurs the page under the keyboard (offscreen there is no
+    // compositor: this only shows it takes a window and an empty rect; the
+    // TV shows the blur)
+    void blurRegionAcceptsAWindow()
+    {
+        QWindow window;
+        window.resize(1920, 1080);
+        ImeBridge bridge(nullptr);
+        bridge.setBlurRegion(&window, QRectF(500, 600, 900, 400));
+        bridge.setBlurRegion(&window, QRectF());
+        bridge.setBlurRegion(nullptr, QRectF(0, 0, 10, 10));
+        QVERIFY(true);
+    }
     void inactiveWithoutContext()
     {
         ImeBridge bridge(nullptr);

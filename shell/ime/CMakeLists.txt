@@ -13,6 +13,7 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Gui Quick Qml WaylandClient Test GuiPri
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(XKB REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(WL REQUIRED IMPORTED_TARGET wayland-client)
+find_package(KF6WindowSystem 6.0 REQUIRED)
 
 add_library(ime_core STATIC
     vendor/inputmethod.cpp vendor/inputmethod_p.h
@@ -33,7 +34,7 @@ target_compile_options(ime_core PUBLIC -include wayland-client.h)
 target_include_directories(ime_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/vendor ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ime_core PUBLIC
     Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Qml Qt6::WaylandClient Qt6::WaylandClientPrivate
-    PkgConfig::XKB PkgConfig::WL)
+    PkgConfig::XKB PkgConfig::WL KF6::WindowSystem)
 
 qt_add_executable(playpex-keyboard src/main.cpp)
 target_link_libraries(playpex-keyboard PRIVATE ime_core)

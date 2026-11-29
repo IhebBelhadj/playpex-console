@@ -457,7 +457,7 @@ FocusScope {
         y: parent.height - height - root.dockMargin + root.dockOffset.y + rise
         // smoked glass: the app shows through; the keys are etched into it
         radius: PlaypexTheme.radiusL + root.dockPadding
-        color: Qt.rgba(0.08, 0.08, 0.08, 0.55)
+        color: Qt.rgba(0.08, 0.08, 0.08, 0.45)
         border.width: PlaypexTheme.dp(1)
         border.color: Qt.rgba(1, 1, 1, 0.12)
         property real rise: 0

@@ -21,8 +21,13 @@ Window {
         anchors.fill: parent
         bridge: ImeBridge
         Component.onCompleted: ImeBridge.handler = ime
-        onKeyboardRectChanged: ImeBridge.setInputRegion(window, keyboardRect)
+        onKeyboardRectChanged: window.regions()
     }
-    onWidthChanged: ImeBridge.setInputRegion(window, ime.keyboardRect)
-    onHeightChanged: ImeBridge.setInputRegion(window, ime.keyboardRect)
+    // input only on the keyboard, and KWin blurs the page under it
+    function regions() {
+        ImeBridge.setInputRegion(window, ime.keyboardRect);
+        ImeBridge.setBlurRegion(window, ime.keyboardRect);
+    }
+    onWidthChanged: regions()
+    onHeightChanged: regions()
 }
