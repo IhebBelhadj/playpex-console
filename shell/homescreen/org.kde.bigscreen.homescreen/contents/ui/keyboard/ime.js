@@ -4,7 +4,7 @@
 .pragma library
 
 const PURPOSE = { normal: 0, alpha: 1, digits: 2, number: 3, phone: 4, url: 5, email: 6, name: 7, password: 8 };
-const HINT = { autoCapitalization: 0x2, hiddenText: 0x40, sensitiveData: 0x80, multiline: 0x200 };
+const HINT = { autoCapitalization: 0x4, hiddenText: 0x40, sensitiveData: 0x80, multiline: 0x200 };
 
 function kindFor(purpose, hints) {
     if (purpose === PURPOSE.password || (hints & (HINT.hiddenText | HINT.sensitiveData))) return "password";

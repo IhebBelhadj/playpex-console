@@ -42,7 +42,7 @@
 
 **Interfaces:**
 - Produces: `K.edits(before, after) -> { erase: int, commit: string, move: int }`. `before`/`after` are keyboard states `{text, cursor}`. `erase` = characters to delete before the cursor, then `commit` is inserted, then the cursor moves by `move` (negative left).
-- Produces (`ime.js`, `.pragma library`): `kindFor(purpose: int, hints: int) -> string`, `startPageFor(purpose: int) -> int`, `doneLabelFor(purpose: int) -> string`, `isMultiline(hints: int) -> bool`. The numbers are `zwp_text_input_v1` values: purposes normal 0, alpha 1, digits 2, number 3, phone 4, url 5, email 6, name 7, password 8, date 9, time 10, datetime 11, terminal 12; hints auto_capitalization 0x2, hidden_text 0x40, sensitive_data 0x80, multiline 0x200.
+- Produces (`ime.js`, `.pragma library`): `kindFor(purpose: int, hints: int) -> string`, `startPageFor(purpose: int) -> int`, `doneLabelFor(purpose: int) -> string`, `isMultiline(hints: int) -> bool`. The numbers are `zwp_text_input_v1` values: purposes normal 0, alpha 1, digits 2, number 3, phone 4, url 5, email 6, name 7, password 8, date 9, time 10, datetime 11, terminal 12; hints auto_capitalization 0x4, hidden_text 0x40, sensitive_data 0x80, multiline 0x200.
 
 - [ ] **Step 1: Write the failing tests**
 

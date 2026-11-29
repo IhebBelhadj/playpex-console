@@ -59,7 +59,7 @@ Item {
         }
 
         function test_typing_reaches_app() {
-            const ime = open({ hints: 0x2 });
+            const ime = open({ hints: 0x4 });
             typeKey(ime, "h");
             typeKey(ime, "i");
             compare(ime.bridge.log, ["commit:H", "commit:i"]);
