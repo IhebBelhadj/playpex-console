@@ -20,6 +20,7 @@ import "../theme"
 import "../profiles" as Profiles
 import "../watch" as WatchUi
 import "glyphs.js" as Glyphs
+import "backdrop.js" as Backdrop
 import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -429,7 +430,8 @@ FocusScope {
     Item {
         id: ambience
         anchors.fill: parent
-        property color tint: root.currentTint
+        // on the tabs it rests, as the backdrop does
+        property color tint: Backdrop.tintFor({ onTabs: tabs.activeFocus || root.quickOpen }, root.currentTint)
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
 
         Shape {
@@ -465,10 +467,11 @@ FocusScope {
         id: backdrop
         width: root.width
         height: Math.round(root.width * 620 / 1920)
-        // (Apps: none, the plain dark ground)
-        readonly property url source: root.watching ? watch.backdrop
-            : root.category === "apps" ? ""
-            : root.current && root.current.backdrop ? root.current.backdrop : ""
+        // the focused game's; on the tabs (and Apps), the plain dark ground
+        readonly property url source: Backdrop.sourceFor({
+            watching: root.watching, watchBackdrop: watch.backdrop, category: root.category,
+            current: root.current, onTabs: tabs.activeFocus || root.quickOpen
+        })
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
 

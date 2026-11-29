@@ -87,6 +87,12 @@ Window {
     property var steps: [
         () => home.forceActiveFocus(),
         () => shot("1-games", go),
+        // the tabs focused on Games: no game's backdrop, the ground rests
+        () => { t.interval = 1600; key(Qt.Key_Up); },
+        () => shot("1t-games-tabs", go),
+        () => { t.interval = 1600; key(Qt.Key_Down); },
+        () => shot("1u-games-back", go),
+        () => { t.interval = 700; },
         () => { key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Return); },
         () => shot("1b-more", go),
         () => { key(Qt.Key_Escape); key(Qt.Key_Up); },
