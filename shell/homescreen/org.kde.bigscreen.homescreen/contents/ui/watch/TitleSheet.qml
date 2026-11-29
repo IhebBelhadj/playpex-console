@@ -15,6 +15,7 @@ import "../theme"
 import "../playpex"
 import "../profiles" as Profiles
 import "../ps" as Ps
+import "episodes.js" as Episodes
 
 FocusScope {
     id: root
@@ -150,7 +151,14 @@ FocusScope {
             return { resume: !!p && p.positionS > 0 && !p.finished, progress: p };
         }
         if (t.resume && !root.freshProgress) {
-            return { season: t.resume.season, episode: t.resume.episode, resume: t.resume.kind === "resume", progress: t.resume };
+            if (t.resume.kind === "next") {
+                // the server names the finished episode: the one after it
+                const lengths = {};
+                for (const s of root.seasons) lengths[s.seasonNumber] = s.episodeCount;
+                const n = Episodes.nextEpisode(t.resume.season, t.resume.episode, lengths);
+                return { season: n.season, episode: n.episode, resume: false };
+            }
+            return { season: t.resume.season, episode: t.resume.episode, resume: true, progress: t.resume };
         }
         const list = root.episodesProgress.slice().sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
         const last = list.find(p => p.season > 0);

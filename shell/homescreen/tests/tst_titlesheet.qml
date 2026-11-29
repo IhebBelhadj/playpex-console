@@ -27,6 +27,16 @@ Item {
             compare(ts.next.resume, false);
         }
 
+        // the card's snapshot of kind "next" names the finished episode
+        function test_snapshot_next_is_the_one_after() {
+            const ts = createTemporaryObject(sheetComponent, stage);
+            ts.seasons = [{ seasonNumber: 1, episodeCount: 10 }, { seasonNumber: 2, episodeCount: 8 }];
+            ts.title = { mediaType: "tv", tmdbId: 1, resume: { kind: "next", season: 1, episode: 10 } };
+            compare(ts.next.season, 2);
+            compare(ts.next.episode, 1);
+            compare(ts.next.resume, false);
+        }
+
         function test_movie_fresh_progress() {
             const ts = createTemporaryObject(sheetComponent, stage);
             ts.title = { mediaType: "movie", tmdbId: 550, resume: { kind: "resume", positionS: 600, durationS: 3000 } };

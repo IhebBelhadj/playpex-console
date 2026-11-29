@@ -11,6 +11,7 @@
 import QtQuick
 import "../theme"
 import "../playpex"
+import "episodes.js" as Episodes
 
 FocusScope {
     id: root
@@ -71,7 +72,9 @@ FocusScope {
     function entry(row, it) {
         if (row.kind === "progress") {
             const tv = it.mediaType === "tv";
-            const at = tv ? episodeName(it.season, it.episode) : "";
+            // "next": the server names the finished episode; the card, the one after
+            const ep = tv && it.kind === "next" ? Episodes.nextEpisode(it.season, it.episode, {}) : { season: it.season, episode: it.episode };
+            const at = tv ? episodeName(ep.season, ep.episode) : "";
             const subtitle = it.kind === "next" ? root.translate("Next") + ": " + at
                 : (at ? at + " · " : "") + minutesLeft(it.positionS || 0, it.durationS || 0);
             return {
@@ -81,7 +84,7 @@ FocusScope {
                 backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1920),
                 subtitle: subtitle, meta: subtitle,
                 progress: it.kind === "next" ? -1 : (it.ratio || 0),
-                season: tv ? it.season : undefined, episode: tv ? it.episode : undefined
+                season: tv ? ep.season : undefined, episode: tv ? ep.episode : undefined
             };
         }
         if (row.kind === "cards") {
