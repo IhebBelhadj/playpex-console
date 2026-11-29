@@ -106,3 +106,33 @@ function currentWord(state) {
     while (start > 0 && /[A-Za-z0-9'\u00C0-\u024F]/.test(state.text.charAt(start - 1))) start--;
     return { start: start, word: state.text.slice(start, state.cursor) };
 }
+
+// Words for what is being typed: the history first (most used first), then
+// the word list in its order (most frequent first); never the prefix itself.
+// A prefix typed with a capital gets capitalised suggestions.
+function suggest(prefix, history, words, limit) {
+    const p = String(prefix).toLowerCase();
+    if (!p) return [];
+    const out = [];
+    const take = word => {
+        if (out.length < limit && word !== p && word.indexOf(p) === 0 && out.indexOf(word) < 0) out.push(word);
+    };
+    Object.keys(history || {})
+        .sort((a, b) => history[b] - history[a])
+        .forEach(take);
+    for (let i = 0; i < words.length && out.length < limit; i++) take(words[i]);
+    const capital = prefix.charAt(0) !== prefix.charAt(0).toLowerCase();
+    return capital ? out.map(w => w.charAt(0).toUpperCase() + w.slice(1)) : out;
+}
+
+// Replaces the word being typed with `word` and a space (cut to fit maxLength)
+function applySuggestion(state, word) {
+    const at = currentWord(state);
+    const room = state.maxLength - (state.text.length - (state.cursor - at.start));
+    const typed = (word + " ").slice(0, Math.max(0, room));
+    return copy(state, {
+        text: state.text.slice(0, at.start) + typed + state.text.slice(state.cursor),
+        cursor: at.start + typed.length,
+        shift: 0
+    });
+}

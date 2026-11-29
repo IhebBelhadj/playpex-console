@@ -1,0 +1,7 @@
+words-en.js: the 20 000 most frequent words (lower case letters only) of
+"FrequencyWords" by Hermit Dave, content/2018/en/en_50k.txt, built from the
+OpenSubtitles 2018 corpus: https://github.com/hermitdave/FrequencyWords
+
+That data is licensed under the Creative Commons Attribution-ShareAlike 4.0
+International license (CC-BY-SA-4.0): https://creativecommons.org/licenses/by-sa/4.0/
+The list here is a filtered excerpt (tools/make-words.sh), under the same license.
