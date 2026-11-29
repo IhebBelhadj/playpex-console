@@ -25,6 +25,20 @@ Window {
         fillMode: Image.PreserveAspectCrop
     }
 
+    // a stand-in app (a browser's search page) for the docked shot
+    Rectangle {
+        id: app
+        visible: false
+        anchors.fill: parent
+        color: "#202124"
+        Rectangle {
+            x: parent.width * 0.25; y: parent.height * 0.12
+            width: parent.width * 0.5; height: 64; radius: 32
+            color: "#303134"
+            Text { anchors.verticalCenter: parent.verticalCenter; x: 32; text: kb.value || "Search"; color: "#e8eaed"; font.pixelSize: 26 }
+        }
+    }
+
     Kb.Suggestions { id: sugg; persist: false; history: ({ "thursday": 2 }) }
 
     Kb.PsKeyboard {
@@ -77,6 +91,9 @@ Window {
         () => typeKeys(["p", "a", "s", "s"]),
         () => kb.focusKey("show"),
         () => shot("7-password-caps", go),
+        () => { app.visible = true; open({ title: "", kind: "search", docked: true, password: false, value: "", doneLabel: "Done" }); },
+        () => typeKeys(["p", "l", "a", "y"]),
+        () => shot("8-docked", go),
         () => Qt.quit()
     ]
     function go() { t.restart(); }

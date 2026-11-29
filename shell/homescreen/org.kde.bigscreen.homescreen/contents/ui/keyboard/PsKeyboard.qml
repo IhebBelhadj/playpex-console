@@ -42,7 +42,19 @@ FocusScope {
     // their hints show only when they work
     property bool gamepadExtras: !!extras
 
+    // docked at the bottom, with what is behind it visible (the system
+    // keyboard in apps: keyboard/ImeKeyboard.qml); the home's fields cover the screen
+    property bool docked: false
+    // the page it opens on (1: digits first, for numbers)
+    property int startPage: 0
+    // the docked keyboard's height, margin included (the input method's window)
+    readonly property real panelHeight: dockedSurface.height + dockMargin
+    readonly property real dockMargin: PlaypexTheme.dp(32)
+
     signal done(string value)
+    // every change of the text or the cursor, as {text, cursor} before and after
+    // (not on reset() or setText(): those come from outside)
+    signal edited(var before, var after)
     signal cancelled()
 
     // no kind: as the old keyboard (capitals for names, none otherwise)
@@ -66,7 +78,9 @@ FocusScope {
     property double lastShiftAt: 0
     property bool syncing: false
 
-    readonly property real unit: PlaypexTheme.dp(80)
+    readonly property real unit: PlaypexTheme.dp(docked ? 64 : 80)
+    // the text's size (docked: smaller, the app above shows it too)
+    readonly property real textSize: PlaypexTheme.dp(docked ? 34 : 44)
     readonly property real gap: PlaypexTheme.dp(8)
 
     readonly property var suggestionWords: suggestions
@@ -104,7 +118,7 @@ FocusScope {
         start.shift = K.startShift(effectiveKind, start);
         st = start;
         syncing = false;
-        page = 0;
+        page = startPage;
         reveal = false;
         accentsOpen = false;
         fRow = 0;
@@ -113,14 +127,32 @@ FocusScope {
 
     function apply(next) {
         if (next.shift === 0) next.shift = K.startShift(effectiveKind, next);
+        const before = { text: st.text, cursor: st.cursor };
         syncing = true;
         st = next;
         value = next.text;
         syncing = false;
+        if (before.text !== next.text || before.cursor !== next.cursor)
+            edited(before, { text: next.text, cursor: next.cursor });
+    }
+
+    // the text and cursor as the app has them: no edited(), focus and page kept
+    function setText(text, cursor) {
+        const t = String(text);
+        const next = Object.assign({}, st, { text: t, cursor: Math.max(0, Math.min(t.length, cursor)) });
+        next.shift = K.startShift(effectiveKind, next);
+        syncing = true;
+        st = next;
+        value = t;
+        syncing = false;
     }
 
     onValueChanged: if (!syncing && value !== st.text) reset()
-    onVisibleChanged: if (visible) reset()
+    onVisibleChanged: {
+        if (!visible) return;
+        reset();
+        if (docked && !PlaypexTheme.reduceMotion) dockRise.restart();
+    }
     Component.onCompleted: reset()
     onSuggestionWordsChanged: if (fRow === -1 && suggestionWords.length === 0) { fRow = keyRow; fCol = keyCol; }
 
@@ -154,10 +186,12 @@ FocusScope {
     function moveCursor(delta) {
         const next = K.moveCursor(st, delta, st.shift > 0);
         if (next.cursor === st.cursor) { play(sounds && sounds.edge); return; }
+        const before = { text: st.text, cursor: st.cursor };
         syncing = true;
         st = next;
         syncing = false;
         play(sounds && sounds.move);
+        edited(before, { text: next.text, cursor: next.cursor });
     }
     function finish() {
         const text = effectiveKind === "password" ? st.text : st.text.trim();
@@ -374,19 +408,42 @@ FocusScope {
     // the keyboard covers the screen it types for: what is behind would show
     // through its wide grid and muddle the keys
     Rectangle {
+        visible: !root.docked
         anchors.fill: parent
         color: PlaypexTheme.ink
         opacity: 0.97
+    }
+
+    // docked: its own surface at the foot of the screen, rising into place
+    Rectangle {
+        id: dockedSurface
+        visible: root.docked
+        width: panel.width + PlaypexTheme.dp(64)
+        height: panel.height + PlaypexTheme.dp(56)
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height - root.dockMargin + rise
+        radius: PlaypexTheme.radiusL + PlaypexTheme.dp(16)
+        color: PlaypexTheme.ink
+        border.width: PlaypexTheme.dp(1)
+        border.color: PlaypexTheme.surface3
+        property real rise: 0
+        NumberAnimation on rise {
+            id: dockRise
+            running: false
+            from: PlaypexTheme.dp(16); to: 0
+            duration: 160; easing.type: Easing.OutCubic
+        }
     }
 
     // anchored at a fixed place: suggestions, pages and kinds never move it
     Column {
         id: panel
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.16)
-        spacing: PlaypexTheme.dp(28)
+        y: root.docked ? dockedSurface.y + PlaypexTheme.dp(28) : Math.round(parent.height * 0.16)
+        spacing: root.docked ? PlaypexTheme.dp(20) : PlaypexTheme.dp(28)
 
         Text {
+            visible: !root.docked
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.title
             color: PlaypexTheme.colorText
@@ -400,7 +457,7 @@ FocusScope {
             id: field
             anchors.horizontalCenter: parent.horizontalCenter
             width: keys.width
-            height: PlaypexTheme.dp(76)
+            height: PlaypexTheme.dp(root.docked ? 56 : 76)
 
             readonly property string shown: root.effectiveKind === "password" && !root.reveal
                 ? "●".repeat(root.st.text.length) : root.st.text
@@ -414,13 +471,13 @@ FocusScope {
                     text: field.shown.slice(0, root.st.cursor)
                     color: PlaypexTheme.colorText
                     font.family: PlaypexTheme.fontBook
-                    font.pixelSize: PlaypexTheme.dp(44)
+                    font.pixelSize: root.textSize
                 }
                 Rectangle {
                     id: caret
                     anchors.verticalCenter: parent.verticalCenter
                     width: PlaypexTheme.dp(3)
-                    height: PlaypexTheme.dp(46)
+                    height: root.textSize + PlaypexTheme.dp(2)
                     color: PlaypexTheme.amber
                     SequentialAnimation on opacity {
                         running: !PlaypexTheme.reduceMotion
@@ -436,7 +493,7 @@ FocusScope {
                     text: field.shown.slice(root.st.cursor)
                     color: PlaypexTheme.colorText
                     font.family: PlaypexTheme.fontBook
-                    font.pixelSize: PlaypexTheme.dp(44)
+                    font.pixelSize: root.textSize
                 }
             }
             Text {
@@ -447,7 +504,7 @@ FocusScope {
                 text: root.placeholder
                 color: PlaypexTheme.colorTextFaint
                 font.family: PlaypexTheme.fontBook
-                font.pixelSize: PlaypexTheme.dp(44)
+                font.pixelSize: root.textSize
             }
             Rectangle {
                 anchors.bottom: parent.bottom
@@ -461,7 +518,7 @@ FocusScope {
         // jumps), aligned with the keys; hidden under the accents strip
         Item {
             width: keys.width
-            height: PlaypexTheme.dp(56)
+            height: PlaypexTheme.dp(root.docked ? 48 : 56)
             anchors.horizontalCenter: parent.horizontalCenter
         Row {
             id: suggestionRow
@@ -474,7 +531,7 @@ FocusScope {
                 KeyCap {
                     required property string modelData
                     required property int index
-                    height: PlaypexTheme.dp(56)
+                    height: PlaypexTheme.dp(root.docked ? 48 : 56)
                     width: Math.max(root.unit * 2, chipText.implicitWidth + PlaypexTheme.dp(48))
                     label: modelData
                     focused: root.activeFocus && root.fRow === -1 && root.fCol === index

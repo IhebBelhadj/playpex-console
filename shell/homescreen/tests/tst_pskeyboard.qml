@@ -227,6 +227,37 @@ Item {
             compare(doneSpy.signalArguments[0][0], "abcdef");
         }
 
+        // system keyboard plan, Task 2
+        function test_edited_signal() {
+            const kb = open({ kind: "address" });
+            const seen = [];
+            kb.edited.connect((b, a) => seen.push([b.text, b.cursor, a.text, a.cursor]));
+            verify(kb.focusKey("a"));
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Backtab);
+            compare(seen, [["", 0, "a", 1], ["a", 1, "a", 0]]);
+        }
+
+        function test_set_text_is_quiet() {
+            const kb = open({ kind: "address" });
+            let n = 0;
+            kb.edited.connect(() => n++);
+            kb.setText("hello", 2);
+            compare(kb.value, "hello");
+            compare(kb.cursor, 2);
+            compare(n, 0);
+        }
+
+        function test_start_page() {
+            const kb = open({ kind: "address", startPage: 1 });
+            compare(kb.page, 1);
+        }
+
+        function test_docked() {
+            const kb = open({ kind: "text", docked: true });
+            verify(kb.panelHeight > 0 && kb.panelHeight < stage.height * 0.6, "panelHeight " + kb.panelHeight);
+        }
+
         function test_real_keyboard() {
             const kb = open({ kind: "address" });
             keyClick("a");
