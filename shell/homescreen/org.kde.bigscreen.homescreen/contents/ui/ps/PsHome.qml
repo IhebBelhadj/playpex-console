@@ -19,6 +19,7 @@ import QtQuick
 import "../theme"
 import "../profiles" as Profiles
 import "../watch" as WatchUi
+import "glyphs.js" as Glyphs
 import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -155,34 +156,15 @@ FocusScope {
 
     // the console's own apps: frosted glass and a white line icon on the row
     // (PsTile.glyph; a look set on one, its own picture, wins)
-    readonly property var glyphs: ({
-        "playpex-tv.desktop": "media", "playpex-downloads": "downloads", "playpex-files": "files",
-        "playpex-add-game": "add-game", "__library__": "library"
-    })
     function glyphOf(app) {
         if (!app || app.customLook) return "";
-        if (root.category === "apps") return app.id === root.libraryId ? "grid" : (root.glyphs[app.id] || root.appGlyph(app));
-        return root.glyphs[app.id] || "";
+        if (root.category === "apps") return app.id === root.libraryId ? "grid" : (Glyphs.own(app.id) || root.appGlyph(app));
+        return Glyphs.own(app.id);
     }
     // Apps: every app is glass and a white line icon (no colours, no art),
-    // the icon found from what the app is; one that isn't known, a window
-    readonly property var appGlyphs: [
-        { glyph: "video", words: ["youtube", "vacuumtube", "vlc", "mpv", "haruna", "kodi", "celluloid", "totem", "smplayer", "player", "video", "netflix", "twitch"] },
-        { glyph: "music", words: ["elisa", "music", "spotify", "audio", "rhythmbox", "strawberry", "amarok", "lollypop"] },
-        { glyph: "globe", words: ["firefox", "chrom", "brave", "browser", "falkon", "vivaldi", "opera", "epiphany", "web", "konqueror"] },
-        { glyph: "terminal", words: ["konsole", "terminal", "kitty", "alacritty", "xterm", "yakuake", "foot", "wezterm"] },
-        { glyph: "sliders", words: ["systemsettings", "settings", "kcm", "control"] },
-        { glyph: "folder", words: ["dolphin", "nautilus", "thunar", "nemo", "file", "folder"] },
-        { glyph: "store", words: ["discover", "store", "flathub", "software"] },
-        { glyph: "phone", words: ["kdeconnect", "phone"] },
-        { glyph: "image", words: ["spectacle", "screenshot", "gwenview", "image", "photo", "camera", "picture"] },
-        { glyph: "gamepad", words: ["steam", "heroic", "lutris", "game"] }
-    ]
-    function appGlyph(app) {
-        const text = (String(app.id || "") + " " + String(app.icon || "") + " " + String(app.name || "")).toLowerCase();
-        const hit = root.appGlyphs.find(g => g.words.some(w => text.indexOf(w) >= 0));
-        return hit ? hit.glyph : "app";
-    }
+    // the icon found from what the app is (ps/glyphs.js, shared with the
+    // Home overlay); one that isn't known, a window
+    function appGlyph(app) { return Glyphs.appGlyph(app); }
 
     readonly property real u: height / 1080
     readonly property real leftMargin: 120 * u

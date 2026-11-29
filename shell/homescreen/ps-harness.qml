@@ -62,7 +62,7 @@ Window {
             cards: [{ key: "home", name: "Home", icon: "go-home-symbolic" },
                     { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: w.pkg + "art/playpex-game-rdr2/poster.jpg", backdrop: w.pkg + "art/playpex-game-rdr2/backdrop.jpg" },
                     { key: "task:1", name: "Media Manager", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },
-                    { key: "task:2", name: "Firefox", icon: "firefox", running: true }]
+                    { key: "task:2", name: "Firefox", icon: "", glyph: "globe", running: true }]
             controls: [{ key: "search", name: "Search", icon: "system-search-symbolic" },
                        { key: "controller", name: "Controller", icon: "input-gamepad-symbolic", on: true },
                        { key: "keyboard", name: "Keyboard", icon: "input-keyboard-virtual-symbolic", on: false },

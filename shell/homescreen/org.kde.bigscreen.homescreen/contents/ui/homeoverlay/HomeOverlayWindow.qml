@@ -23,7 +23,7 @@ import org.kde.plasma.private.volume as Volume
 
 import "../ps" as Ps
 import "../playpex"
-import "../../art/index.js" as Art
+import "cards.js" as Cards
 
 Window {
     id: window
@@ -149,7 +149,8 @@ Window {
         filterByActivity: false
         filterNotMaximized: false
         filterByScreen: false
-        filterHidden: false
+        // hidden windows (helpers, the keyboard) get no card
+        filterHidden: true
         groupMode: TaskManager.TasksModel.GroupDisabled
     }
 
@@ -169,6 +170,12 @@ Window {
     }
 
     property var cards: []
+    // the home's games and apps, and the game a process runs for
+    // (main.qml's gameSlugOf): a card shows what the home shows
+    property var entries: []
+    property var slugOf: null
+    property var slugs: ({})
+    onEntriesChanged: updateCards()
 
     function updateCards() {
         // Home: a plain house, not any app's logo
@@ -180,13 +187,19 @@ Window {
         }];
         for (let i = 0; i < tasks.count; ++i) {
             const t = tasks.objectAt(i);
-            if (!t) {
+            if (!t || Cards.skip(t)) {
                 continue;
             }
-            const bare = t.appId.replace(/\.desktop$/, "");
-            const dir = Art.ids.indexOf(bare) >= 0 ? Qt.resolvedUrl("../../art/" + bare + "/") : "";
-            list.push({ key: "task:" + i, name: t.name, icon: t.icon, running: true,
-                        poster: dir ? dir + "poster.jpg" : "" });
+            if (t.pid > 0 && !(t.pid in window.slugs) && window.slugOf) {
+                const pid = t.pid;
+                window.slugOf(pid, slug => {
+                    window.slugs[pid] = slug;
+                    if (slug) window.updateCards();
+                });
+            }
+            const card = Cards.cardFor({ appId: t.appId, name: t.name, pid: t.pid }, window.entries, window.slugs[t.pid] || "");
+            list.push({ key: "task:" + i, name: card.name, icon: "", running: true,
+                        poster: card.poster, glyph: card.glyph });
         }
         window.cards = list;
     }

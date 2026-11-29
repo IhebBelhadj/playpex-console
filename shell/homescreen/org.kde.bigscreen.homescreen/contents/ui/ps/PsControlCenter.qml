@@ -400,8 +400,9 @@ FocusScope {
                         PsTile {
                             anchors.fill: parent
                             u: root.u
-                            iconSource: card.modelData.icon
+                            iconSource: card.modelData.icon || ""
                             poster: card.modelData.poster || ""
+                            glyph: card.modelData.glyph || ""
                             mono: card.modelData.key === "home"
                             tint: "#3a3a3e"
                             current: card.focused

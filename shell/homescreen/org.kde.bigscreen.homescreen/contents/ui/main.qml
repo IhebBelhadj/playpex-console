@@ -200,7 +200,11 @@ ContainmentItem {
     property var unitCache: ({})
     property var unitWaiting: ({})
     function inGameUnit(pid, cb) {
-        if (pid <= 0) { cb(false); return; }
+        root.gameSlugOf(pid, slug => cb(slug !== ""));
+    }
+    // the game a process runs for: its launcher unit's slug, or ""
+    function gameSlugOf(pid, cb) {
+        if (pid <= 0) { cb(""); return; }
         if (pid in root.unitCache) { cb(root.unitCache[pid]); return; }
         const source = "cat /proc/" + pid + "/cgroup #" + Date.now() + "-" + Math.random();
         root.unitWaiting[source] = { pid: pid, cb: cb };
@@ -216,10 +220,12 @@ ContainmentItem {
             delete root.unitWaiting[source];
             if (!w) return;
             const out = String(data.stdout || "");
-            const inGame = /app-playpex(\\x2d|-)(game|custom)(\\x2d|-)/.test(out);
+            // app-playpex-custom-<slug>@….service (systemd escapes - as \x2d)
+            const m = out.match(/app-playpex(?:\\x2d|-)(?:game|custom)(?:\\x2d|-)([^@\s/]*?)(?:@[^\s/]*)?\.(?:service|scope)/);
+            const slug = m ? m[1].replace(/\\x2d/g, "-") : "";
             // a process gone answers nothing: not remembered
-            if (out) root.unitCache[w.pid] = inGame;
-            w.cb(inGame);
+            if (out) root.unitCache[w.pid] = slug;
+            w.cb(slug);
         }
     }
     Connections {
@@ -376,6 +382,8 @@ ContainmentItem {
 
     HomeOverlayWindow {
         id: homeOverlayWindow
+        entries: (homeScreen.rows.games || []).concat(homeScreen.rows.apps || [])
+        slugOf: root.gameSlugOf
 
         onMinimizeAllTasksRequested: tasksModel.minimizeAllTasks()
         onSearchRequested: Plasmoid.openSearch()
