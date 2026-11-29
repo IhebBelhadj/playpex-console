@@ -9,6 +9,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Window
 import Qt5Compat.GraphicalEffects
 import org.kde.taskmanager as TaskManager
+import org.kde.plasma.plasma5support as P5Support
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -42,7 +43,7 @@ ContainmentItem {
 
     function activateHome() {
         if (homeOverlayWindow.visible) {
-            homeOverlayWindow.hideOverlay();
+            homeOverlayWindow.dismiss();
         } else {
             homeOverlayWindow.showOverlay();
         }
@@ -168,16 +169,58 @@ ContainmentItem {
     // while the game's own window is active: the Home overlay, the home itself
     // (no app window active) and any other app lift it, so switching away from
     // a running game gives the controller back. Game windows belong to their
-    // launcher: playpex-game-<slug> or playpex-custom-<slug>.
+    // launcher: playpex-game-<slug> or playpex-custom-<slug>. A Wine or
+    // gamescope window often carries its own app id (gow.exe, gamescope), so
+    // the window's process is asked too: Plasma starts an app in a systemd
+    // unit named after its launcher (app-playpex\x2dgame\x2d<slug>@….service),
+    // and everything the game starts stays in it.
     //
     // This is the only place in the shell that asks for it (the home and the
     // overlay used to as well: the input handler keeps one claim per D-Bus
     // client, so one part letting go dropped the others' claim and the
     // controller stopped moving the home). It asks only when that changes.
     property string activeAppId: ""
+    property int activePid: 0
+    // the active window's process is in a game launcher's unit (its cgroup)
+    property bool activeInGameUnit: false
     function updateActiveAppId() {
-        root.activeAppId = tasksModel.activeTask.valid
-            ? String(tasksModel.data(tasksModel.activeTask, TaskManager.AbstractTasksModel.AppId) ?? "") : "";
+        const valid = tasksModel.activeTask.valid;
+        root.activeAppId = valid ? String(tasksModel.data(tasksModel.activeTask, TaskManager.AbstractTasksModel.AppId) ?? "") : "";
+        const pid = valid ? Number(tasksModel.data(tasksModel.activeTask, TaskManager.AbstractTasksModel.AppPid) || 0) : 0;
+        if (pid !== root.activePid) {
+            root.activePid = pid;
+            root.activeInGameUnit = false;
+            root.inGameUnit(pid, inGame => { if (root.activePid === pid) root.activeInGameUnit = inGame; });
+        }
+    }
+
+    // whether a process is in a game launcher's unit: read once per process
+    // (/proc/<pid>/cgroup), then remembered, so coming back to a game is
+    // known at once
+    property var unitCache: ({})
+    property var unitWaiting: ({})
+    function inGameUnit(pid, cb) {
+        if (pid <= 0) { cb(false); return; }
+        if (pid in root.unitCache) { cb(root.unitCache[pid]); return; }
+        const source = "cat /proc/" + pid + "/cgroup #" + Date.now() + "-" + Math.random();
+        root.unitWaiting[source] = { pid: pid, cb: cb };
+        cgroupTool.connectSource(source);
+    }
+    P5Support.DataSource {
+        id: cgroupTool
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            cgroupTool.disconnectSource(source);
+            const w = root.unitWaiting[source];
+            delete root.unitWaiting[source];
+            if (!w) return;
+            const out = String(data.stdout || "");
+            const inGame = /app-playpex(\\x2d|-)(game|custom)(\\x2d|-)/.test(out);
+            // a process gone answers nothing: not remembered
+            if (out) root.unitCache[w.pid] = inGame;
+            w.cb(inGame);
+        }
     }
     Connections {
         target: tasksModel
@@ -185,7 +228,45 @@ ContainmentItem {
         function onDataChanged() { root.updateActiveAppId(); }
         function onCountChanged() { root.updateActiveAppId(); }
     }
-    readonly property bool gameHasFocus: /^playpex-(game|custom)-/.test(root.activeAppId)
+
+    // A game's window comes in front when it appears: KWin's focus stealing
+    // prevention can leave the home active behind it (the home keeps the
+    // keyboard, so the shell the controller, and B goes Back in the home).
+    // Not while the overlay is open: the game waits for it to close.
+    Instantiator {
+        id: windows
+        model: tasksModel
+        delegate: QtObject {
+            required property var model
+            required property int index
+            readonly property int pid: model.AppPid ?? 0
+            readonly property bool minimized: model.IsMinimized ?? false
+        }
+        onObjectAdded: (index, object) => newWindows.check(object)
+    }
+    Timer {
+        id: newWindows
+        // the window maps, then it's asked about
+        interval: 700
+        property var waiting: []
+        function check(object) {
+            waiting.push(object);
+            restart();
+        }
+        onTriggered: {
+            const list = waiting;
+            waiting = [];
+            list.forEach(o => {
+                if (!o || o.pid <= 0) return;
+                root.inGameUnit(o.pid, inGame => {
+                    // (the window may have gone meanwhile)
+                    if (!inGame || !o || o.minimized || homeOverlayWindow.visible || root.activePid === o.pid) return;
+                    tasksModel.requestActivate(tasksModel.makeModelIndex(o.index));
+                });
+            });
+        }
+    }
+    readonly property bool gameHasFocus: /^playpex-(game|custom)-/.test(root.activeAppId) || root.activeInGameUnit
     readonly property bool shellHasFocus: homeOverlayWindow.visible || homeScreen.hasFocus || !root.gameHasFocus
     onShellHasFocusChanged: applyControllerFocus()
     property bool ignoringSuppression: false

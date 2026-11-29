@@ -49,8 +49,20 @@ Window {
         showOverlay();
     }
 
+    // The window in front when the overlay opened (its process id), and the
+    // one to put in front once it has gone. KWin doesn't always give the
+    // keyboard back to the game when the overlay closes: the home behind it
+    // can keep it, and with it the controller (main.qml gives the controller
+    // to whatever window is active). So the overlay hands it back itself,
+    // after it has gone (before, KWin would give it to the overlay again).
+    property int returnPid: 0
+    property int activateOnClose: 0
+
     function showOverlay() {
         Bigscreen.NavigationRumble.playConfirmRumble();
+        window.returnPid = tasksModel.activeTask.valid
+            ? Number(tasksModel.data(tasksModel.activeTask, TaskManager.AbstractTasksModel.AppPid) || 0) : 0;
+        window.activateOnClose = 0;
         window.showFullScreen();
     }
 
@@ -60,11 +72,35 @@ Window {
         closeTimer.restart();
     }
 
-    // the panel slides away, then the window goes
+    // closed by B, Home or the like: back to the window it opened over
+    function dismiss() {
+        window.activateOnClose = window.returnPid;
+        window.hideOverlay();
+    }
+
+    function activatePid(pid) {
+        for (let i = 0; i < tasks.count; ++i) {
+            const t = tasks.objectAt(i);
+            if (t && t.pid === pid) {
+                tasksModel.requestActivate(tasksModel.makeModelIndex(i));
+                return;
+            }
+        }
+    }
+
+    // the panel slides away, then the window goes, then the window to go
+    // back to comes in front
     Timer {
         id: closeTimer
         interval: 300
-        onTriggered: window.close()
+        onTriggered: {
+            window.close();
+            if (window.activateOnClose > 0) {
+                const pid = window.activateOnClose;
+                window.activateOnClose = 0;
+                window.activatePid(pid);
+            }
+        }
     }
 
     onVisibleChanged: {
@@ -87,13 +123,13 @@ Window {
         }
     }
 
-    Bigscreen.BackHandler.onActivated: window.hideOverlay()
+    Bigscreen.BackHandler.onActivated: window.dismiss()
 
     Connections {
         target: Shortcuts
         function onToggleHomeOverlay() {
             if (window.visible) {
-                window.hideOverlay();
+                window.dismiss();
             } else {
                 window.showOverlay();
             }
@@ -124,6 +160,7 @@ Window {
             required property var model
             required property int index
             readonly property string appId: model.AppId ?? ""
+            readonly property int pid: model.AppPid ?? 0
             readonly property string name: model.AppName ?? model.display ?? ""
             readonly property var icon: model.decoration
         }
@@ -217,7 +254,7 @@ Window {
             break;
         case "screenshot":
             window._pendingScreenshot = true;
-            window.hideOverlay();
+            window.dismiss();
             break;
         case "power":
             window.hideOverlay();
@@ -250,8 +287,10 @@ Window {
             window.hideOverlay();
             return;
         }
-        const i = parseInt(key.slice(5));
-        tasksModel.requestActivate(tasksModel.makeModelIndex(i));
+        // the app chosen comes in front once the overlay has gone
+        const t = tasks.objectAt(parseInt(key.slice(5)));
+        window.activateOnClose = t ? t.pid : 0;
+        if (!t || t.pid <= 0) tasksModel.requestActivate(tasksModel.makeModelIndex(parseInt(key.slice(5))));
         window.hideOverlay();
     }
 
@@ -291,6 +330,6 @@ Window {
             window.hideOverlay();
             window.downloadsRequested();
         }
-        onCloseRequested: window.hideOverlay()
+        onCloseRequested: window.dismiss()
     }
 }

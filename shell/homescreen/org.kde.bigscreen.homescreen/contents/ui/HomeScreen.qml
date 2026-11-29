@@ -140,10 +140,11 @@ Item {
     }
 
     // ── the controller ──
-    // Whether the home has the keys (its window is focused): main.qml gives
-    // the controller to the shell while it does (applyControllerFocus, the
-    // one place that talks to the input handler about it)
-    readonly property bool hasFocus: root.Window.activeFocusItem !== null
+    // Whether the home has the keys (its window is the active one, not just a
+    // focused item in a window behind the game): main.qml gives the controller
+    // to the shell while it does (applyControllerFocus, the one place that
+    // talks to the input handler about it)
+    readonly property bool hasFocus: root.Window.active
 
     // ── what runs ──
     TaskManager.TasksModel {
