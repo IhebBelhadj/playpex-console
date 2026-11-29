@@ -19,7 +19,7 @@
 import QtQuick
 import "../theme"
 import "../playpex"
-import "../profiles" as Profiles
+import "../keyboard" as Kb
 import "../ps" as Ps
 
 FocusScope {
@@ -968,7 +968,7 @@ FocusScope {
     }
 
     // typing a link (a real keyboard types into it too)
-    Profiles.TextKeyboard {
+    Kb.PsKeyboard {
         id: keyboard
         anchors.fill: parent
         visible: false

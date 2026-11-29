@@ -7,6 +7,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import "../theme"
 import "../playpex"
+import "../keyboard" as Kb
 
 FocusScope {
     id: root
@@ -272,10 +273,11 @@ FocusScope {
 
     // ── panels ──
 
-    TextKeyboard {
+    Kb.PsKeyboard {
         id: keyboard
         anchors.fill: parent
         visible: root.panel === "keyboard"
+        kind: "name"
         title: "Profile name"
         placeholder: "Name"
         maxLength: 32

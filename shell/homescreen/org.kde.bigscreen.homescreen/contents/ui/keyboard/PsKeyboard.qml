@@ -15,7 +15,8 @@
 //
 // Same API as the old TextKeyboard: title, placeholder, value, maxLength,
 // capitalizeWords, doneLabel, sounds, password, done(value), cancelled();
-// plus `kind`: text | name | search | address | password.
+// plus `kind`: text | name | search | address | password (unset: password,
+// else name with capitalizeWords, else address).
 import QtQuick
 import "../theme"
 import "keys.js" as K
@@ -43,8 +44,9 @@ FocusScope {
     signal done(string value)
     signal cancelled()
 
+    // no kind: as the old keyboard (capitals for names, none otherwise)
     readonly property string effectiveKind: kind !== "" ? kind
-        : password ? "password" : capitalizeWords ? "name" : "text"
+        : password ? "password" : capitalizeWords ? "name" : "address"
 
     // the text: { text, cursor, shift, maxLength } (keys.js)
     property var st: ({ text: "", cursor: 0, shift: 0, maxLength: 30 })
@@ -364,9 +366,12 @@ FocusScope {
     }
 
     // ── what it looks like ──
+    // the keyboard covers the screen it types for: what is behind would show
+    // through its wide grid and muddle the keys
     Rectangle {
         anchors.fill: parent
-        color: PlaypexTheme.scrimPanel
+        color: PlaypexTheme.ink
+        opacity: 0.97
     }
 
     // anchored at a fixed place: suggestions, pages and kinds never move it

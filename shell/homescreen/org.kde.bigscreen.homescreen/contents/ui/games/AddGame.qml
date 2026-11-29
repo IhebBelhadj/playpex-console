@@ -20,6 +20,7 @@
 import QtQuick
 import "../theme"
 import "../profiles" as Profiles
+import "../keyboard" as Kb
 import "../ps" as Ps
 
 FocusScope {
@@ -366,6 +367,8 @@ FocusScope {
         keyboard.value = value || "";
         keyboard.maxLength = max;
         keyboard.capitalizeWords = key === "name";
+        // a name gets capitals; a search is words; launch options are typed as is
+        keyboard.kind = key === "name" ? "name" : key === "search" ? "search" : "address";
         keyboard.visible = true;
         keyboard.forceActiveFocus();
     }
@@ -715,7 +718,7 @@ FocusScope {
     }
 
     // the name, the launch options, a search
-    Profiles.TextKeyboard {
+    Kb.PsKeyboard {
         id: keyboard
         property string key: ""
         anchors.fill: parent

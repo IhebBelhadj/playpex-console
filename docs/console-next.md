@@ -144,3 +144,10 @@ committed.
   PsPill too (frosting the home's backdrop inside the home, smoked glass
   elsewhere), white when focused, no ring.
 - [x] Watch: no Media Manager button (it's in Apps).
+
+# Round 3 (2026-11-29)
+
+## The PlayStation-style keyboard ✓
+
+- Every text field of the shell uses `ui/keyboard/PsKeyboard.qml` (see console-plan.md); the old A–Z `profiles/TextKeyboard.qml` is gone.
+- Y, L3 and R3 through `Playpex.Gamepad` (shell/gamepad, SDL3); without it the on-screen keys do all of it.

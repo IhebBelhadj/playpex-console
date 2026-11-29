@@ -25,7 +25,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import "../theme"
 import "../playpex"
-import "../profiles" as Profiles
+import "../keyboard" as Kb
 import "../ps" as Ps
 import "../games" as GamesUi
 
@@ -822,7 +822,7 @@ FocusScope {
     }
 
     // text, a URL, a secret: Playpex's on-screen keys
-    Profiles.TextKeyboard {
+    Kb.PsKeyboard {
         id: keyboard
         property var def: null
         property string purpose: ""

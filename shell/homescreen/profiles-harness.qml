@@ -50,9 +50,12 @@ Window {
         () => key(Qt.Key_Return),
         () => shot("5-editor", go),
         () => key(Qt.Key_Return),
-        () => { key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Return); key(Qt.Key_Right); key(Qt.Key_Return); },
+        // the keyboard (QWERTY, from q): S, a, m (a name: the first letter in capitals)
+        () => { key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Return); key(Qt.Key_Left); key(Qt.Key_Return);
+                key(Qt.Key_Down); for (let i = 0; i < 6; i++) key(Qt.Key_Right); key(Qt.Key_Return); },
         () => shot("6-keyboard", go),
-        () => { for (let i = 0; i < 4; i++) key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Right); key(Qt.Key_Right); key(Qt.Key_Return); },
+        // up to the row of a, then right to Done (after ')
+        () => { key(Qt.Key_Up); for (let i = 0; i < 4; i++) key(Qt.Key_Right); key(Qt.Key_Return); },
         () => { key(Qt.Key_Left); key(Qt.Key_Return); },
         () => shot("7-avatars", go),
         () => { key(Qt.Key_Right); key(Qt.Key_Right); key(Qt.Key_Return); },
