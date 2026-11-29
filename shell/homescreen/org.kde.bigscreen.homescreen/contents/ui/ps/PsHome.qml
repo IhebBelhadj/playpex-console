@@ -149,7 +149,7 @@ FocusScope {
     readonly property var shapes: ({
         games: { bigW: 196, bigH: 196, smallW: 128, smallH: 128, art: "poster" },
         watch: { bigW: 368, bigH: 207, smallW: 224, smallH: 126, art: "card" },
-        apps: { bigW: 150, bigH: 150, smallW: 104, smallH: 104, art: "poster" }
+        apps: { bigW: 196, bigH: 196, smallW: 128, smallH: 128, art: "poster" }
     })
     readonly property var shape: shapes[category] || shapes.games
 
@@ -160,7 +160,28 @@ FocusScope {
         "playpex-add-game": "add-game", "__library__": "library"
     })
     function glyphOf(app) {
-        return app && !app.customLook ? (root.glyphs[app.id] || "") : "";
+        if (!app || app.customLook) return "";
+        if (root.category === "apps") return app.id === root.libraryId ? "grid" : (root.glyphs[app.id] || root.appGlyph(app));
+        return root.glyphs[app.id] || "";
+    }
+    // Apps: every app is glass and a white line icon (no colours, no art),
+    // the icon found from what the app is; one that isn't known, a window
+    readonly property var appGlyphs: [
+        { glyph: "video", words: ["youtube", "vacuumtube", "vlc", "mpv", "haruna", "kodi", "celluloid", "totem", "smplayer", "player", "video", "netflix", "twitch"] },
+        { glyph: "music", words: ["elisa", "music", "spotify", "audio", "rhythmbox", "strawberry", "amarok", "lollypop"] },
+        { glyph: "globe", words: ["firefox", "chrom", "brave", "browser", "falkon", "vivaldi", "opera", "epiphany", "web", "konqueror"] },
+        { glyph: "terminal", words: ["konsole", "terminal", "kitty", "alacritty", "xterm", "yakuake", "foot", "wezterm"] },
+        { glyph: "sliders", words: ["systemsettings", "settings", "kcm", "control"] },
+        { glyph: "folder", words: ["dolphin", "nautilus", "thunar", "nemo", "file", "folder"] },
+        { glyph: "store", words: ["discover", "store", "flathub", "software"] },
+        { glyph: "phone", words: ["kdeconnect", "phone"] },
+        { glyph: "image", words: ["spectacle", "screenshot", "gwenview", "image", "photo", "camera", "picture"] },
+        { glyph: "gamepad", words: ["steam", "heroic", "lutris", "game"] }
+    ]
+    function appGlyph(app) {
+        const text = (String(app.id || "") + " " + String(app.icon || "") + " " + String(app.name || "")).toLowerCase();
+        const hit = root.appGlyphs.find(g => g.words.some(w => text.indexOf(w) >= 0));
+        return hit ? hit.glyph : "app";
     }
 
     readonly property real u: height / 1080
@@ -462,7 +483,9 @@ FocusScope {
         id: backdrop
         width: root.width
         height: Math.round(root.width * 620 / 1920)
+        // (Apps: none, the plain dark ground)
         readonly property url source: root.watching ? watch.backdrop
+            : root.category === "apps" ? ""
             : root.current && root.current.backdrop ? root.current.backdrop : ""
         opacity: library.open ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -957,7 +980,8 @@ FocusScope {
                     iconSource: modelData.icon
                     glyph: root.glyphOf(modelData)
                     label: modelData.name || ""
-                    labelled: offset === 0
+                    // Apps: the icon alone, centred; its name beside the tile
+                    labelled: offset === 0 && root.category !== "apps"
                     poster: glyph ? "" : (modelData[root.shape.art] || modelData.poster || "")
                     glassSource: glassSource
                     glassBehind: backdrop
@@ -1026,8 +1050,8 @@ FocusScope {
                 text: root.current ? root.current.name : ""
                 elide: Text.ElideRight
                 color: PlaypexTheme.white
-                // a console app's name is on its tile
-                visible: !root.glyphOf(root.current)
+                // a console app's name is on its tile (not in Apps: beside it)
+                visible: !root.glyphOf(root.current) || root.category === "apps"
                 opacity: row.activeFocus ? 1 : 0.6
                 font.family: PlaypexTheme.fontBook
                 font.weight: Font.Medium
@@ -1091,7 +1115,7 @@ FocusScope {
                     Image {
                         id: heroGlyph
                         readonly property string glyph: root.glyphOf(root.current)
-                        visible: !logo.visible && glyph !== ""
+                        visible: !logo.visible && glyph !== "" && root.category !== "apps"
                         anchors.verticalCenter: title.verticalCenter
                         width: Math.round(84 * root.u)
                         height: width
@@ -1128,7 +1152,7 @@ FocusScope {
                         id: statusLine
                         text: !root.current ? ""
                             : root.current.running ? root.translate("Running")
-                            : root.current.favourite ? root.translate("Favourite") : ""
+                            : root.current.favourite && root.category !== "apps" ? root.translate("Favourite") : ""
                         color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
                         font.family: PlaypexTheme.fontBook
                         font.pixelSize: Math.round(22 * root.u)
@@ -1138,7 +1162,8 @@ FocusScope {
                 Text {
                     width: Math.min(parent.width, 900 * root.u)
                     text: root.current ? (root.current.comment || "") : ""
-                    visible: text.length > 0
+                    // Apps: the name and Open, nothing else
+                    visible: text.length > 0 && root.category !== "apps"
                     color: PlaypexTheme.colorTextSecondary
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
