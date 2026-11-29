@@ -600,24 +600,23 @@ FocusScope {
                 border.width: Math.max(1, Math.round(root.u))
                 border.color: Qt.rgba(1, 1, 1, 0.12)
 
-                // a short bar under the chosen tab's label (no background: the
-                // label itself stays white)
+                // the pill, under the chosen tab
                 Rectangle {
                     id: pill
                     readonly property Item at: tabRepeater.count > 0 ? tabRepeater.itemAt(Math.max(0, root.categoryIndex)) : null
                     // it stretches to the next tab: the edge in front races there,
                     // the one behind follows (`dir`: the way it goes)
                     property int dir: 1
-                    readonly property real toLeft: track.pad + (at ? at.x + (at.width - at.labelWidth) / 2 + at.labelOffset : 0)
-                    readonly property real toRight: toLeft + (at ? at.labelWidth : 0)
+                    readonly property real toLeft: track.pad + (at ? at.x : 0)
+                    readonly property real toRight: toLeft + (at ? at.width : 0)
                     property real leftEdge: toLeft
                     property real rightEdge: toRight
                     Behavior on leftEdge { NumberAnimation { duration: root.motion(pill.dir > 0 ? 440 : 230); easing.type: Easing.OutQuint } }
                     Behavior on rightEdge { NumberAnimation { duration: root.motion(pill.dir > 0 ? 230 : 440); easing.type: Easing.OutQuint } }
                     x: leftEdge
-                    height: Math.max(2, Math.round(3 * root.u))
-                    y: track.pad + 62 * root.u - height - 6 * root.u
+                    y: track.pad
                     width: Math.max(height, rightEdge - leftEdge)
+                    height: 62 * root.u
                     radius: height / 2
                     // always white (the tabs having the focus shows in their size)
                     color: PlaypexTheme.white
@@ -639,9 +638,8 @@ FocusScope {
                             required property var modelData
                             required property int index
                             readonly property bool selected: index === root.categoryIndex
-                            // the label's width and offset (the bar under it)
-                            readonly property real labelWidth: tabContent.width
-                            readonly property real labelOffset: tabContent.anchors.horizontalCenterOffset
+                            // on the white pill: ink
+                            readonly property bool lit: selected
                             width: tabContent.width + 56 * root.u
                             height: tabRow.height
 
@@ -650,21 +648,21 @@ FocusScope {
                                 anchors.centerIn: parent
                                 anchors.horizontalCenterOffset: -4 * root.u
                                 spacing: 14 * root.u
-                                // white; the chosen one brighter and bolder
+                                // white, or ink on the white pill
                                 Image {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 30 * root.u
                                     height: width
                                     sourceSize.width: 64
                                     sourceSize.height: 64
-                                    source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + ".svg")
-                                    opacity: tab.selected ? 1 : 0.62
+                                    source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
+                                    opacity: tab.lit || tab.selected ? 1 : 0.62
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: tab.modelData.name
-                                    color: PlaypexTheme.white
-                                    opacity: tab.selected ? 1 : 0.62
+                                    color: tab.lit ? PlaypexTheme.ink : PlaypexTheme.white
+                                    opacity: tab.lit || tab.selected ? 1 : 0.62
                                     font.family: root.displayFont
                                     font.weight: tab.selected ? Font.DemiBold : Font.Medium
                                     font.variableAxes: ({ "wght": tab.selected ? 600 : 500 })
