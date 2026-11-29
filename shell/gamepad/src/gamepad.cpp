@@ -93,7 +93,27 @@ void Gamepad::release()
         return;
     m_timer.stop();
     shutdownSdl();
+    setRightStick(QPointF());
     Q_EMIT activeChanged();
+}
+
+void Gamepad::setRightStick(QPointF value)
+{
+    if (value == m_rightStick)
+        return;
+    m_rightStick = value;
+    Q_EMIT rightStickChanged();
+}
+
+// an axis as -1..1, 0 inside the dead zone (sticks rarely rest on 0)
+static qreal axisValue(Sint16 raw)
+{
+    constexpr qreal deadZone = 0.2;
+    const qreal v = raw < 0 ? raw / 32768.0 : raw / 32767.0;
+    if (qAbs(v) < deadZone)
+        return 0;
+    // from the dead zone's edge, so it starts slow
+    return (v - (v < 0 ? -deadZone : deadZone)) / (1 - deadZone);
 }
 
 void Gamepad::poll()
@@ -123,6 +143,18 @@ void Gamepad::poll()
             default: break;
             }
             break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+            if (!active())
+                break;
+            if (event.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHTX && event.gaxis.axis != SDL_GAMEPAD_AXIS_RIGHTY)
+                break;
+            SDL_Gamepad *pad = m_pads.value(event.gaxis.which);
+            if (!pad)
+                break;
+            setRightStick(QPointF(axisValue(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX)),
+                                  axisValue(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY))));
+            break;
+        }
         default:
             break;
         }

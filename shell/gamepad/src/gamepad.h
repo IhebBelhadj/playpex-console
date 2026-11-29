@@ -9,6 +9,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointF>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
@@ -21,6 +22,8 @@ class Gamepad : public QObject
     QML_SINGLETON
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+    // the right stick, -1..1 each way (0 within the dead zone, or when inactive)
+    Q_PROPERTY(QPointF rightStick READ rightStick NOTIFY rightStickChanged)
 
 public:
     explicit Gamepad(QObject *parent = nullptr);
@@ -31,6 +34,7 @@ public:
     Q_INVOKABLE void acquire();
     Q_INVOKABLE void release();
     bool available() const { return !m_pads.isEmpty(); }
+    QPointF rightStick() const { return m_rightStick; }
     // how many gamepads are open (a real one may be plugged in beside a test's)
     Q_INVOKABLE int count() const { return int(m_pads.size()); }
 
@@ -41,15 +45,18 @@ Q_SIGNALS:
     void activeChanged();
     void availableChanged();
     void pressed(const QString &button);
+    void rightStickChanged();
 
 private:
     bool ensureSdl();
     void open(quint32 id);
     void close(quint32 id);
     void shutdownSdl();
+    void setRightStick(QPointF value);
 
     QTimer m_timer;
     int m_users = 0;
     bool m_sdl = false;
     QHash<quint32, SDL_Gamepad *> m_pads;
+    QPointF m_rightStick;
 };

@@ -69,6 +69,28 @@ private slots:
         gamepad = nullptr;
     }
 
+    // the right stick, for moving the docked keyboard (-1..1, a dead zone at rest)
+    void rightStickIsRead()
+    {
+        SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+        SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTY, -32768);
+        gamepad->poll();
+        QVERIFY(gamepad->rightStick().x() > 0.95);
+        QVERIFY(gamepad->rightStick().y() < -0.95);
+        SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTX, 3000);
+        SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTY, 0);
+        gamepad->poll();
+        QCOMPARE(gamepad->rightStick(), QPointF(0, 0));
+    }
+
+    void rightStickRestsWhenLetGo()
+    {
+        SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHTX, 32767);
+        gamepad->poll();
+        while (gamepad->active()) gamepad->release();
+        QCOMPARE(gamepad->rightStick(), QPointF(0, 0));
+    }
+
     void extraButtonsArePressed()
     {
         QSignalSpy spy(gamepad, &Gamepad::pressed);
