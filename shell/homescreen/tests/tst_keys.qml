@@ -107,4 +107,18 @@ TestCase {
         compare(K.currentWord(st("don't", 5)).word, "don't");
         compare(K.currentWord(st("hi ", 3)).word, "");
     }
+
+    // the edits an app needs for a change of the keyboard's text (system keyboard plan, Task 1)
+    function test_edits() {
+        compare(K.edits({text: "ab", cursor: 2}, {text: "abc", cursor: 3}), {erase: 0, commit: "c", move: 0});
+        compare(K.edits({text: "abc", cursor: 3}, {text: "ab", cursor: 2}), {erase: 1, commit: "", move: 0});
+        compare(K.edits({text: "hello", cursor: 3}, {text: "helllo", cursor: 4}), {erase: 0, commit: "l", move: 0});
+        compare(K.edits({text: "go th", cursor: 5}, {text: "go the ", cursor: 7}), {erase: 0, commit: "e ", move: 0});
+        // a suggestion that changes letters already typed: "go thw" -> "go the "
+        compare(K.edits({text: "go thw", cursor: 6}, {text: "go the ", cursor: 7}), {erase: 1, commit: "e ", move: 0});
+        // text after the cursor stays: "ab|cd" -> "abX|cd"
+        compare(K.edits({text: "abcd", cursor: 2}, {text: "abXcd", cursor: 3}), {erase: 0, commit: "X", move: 0});
+        compare(K.edits({text: "abc", cursor: 3}, {text: "abc", cursor: 1}), {erase: 0, commit: "", move: -2});
+        compare(K.edits({text: "abc", cursor: 1}, {text: "abc", cursor: 1}), {erase: 0, commit: "", move: 0});
+    }
 }

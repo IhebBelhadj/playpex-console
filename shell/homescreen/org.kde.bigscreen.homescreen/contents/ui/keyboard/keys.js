@@ -136,3 +136,16 @@ function applySuggestion(state, word) {
         shift: 0
     });
 }
+
+// What an app needs to go from `before` to `after` ({text, cursor}): erase
+// `erase` characters before its cursor, type `commit`, then move the cursor
+// by `move`. Every keyboard action leaves the text after the cursor as it is.
+function edits(before, after) {
+    const tail = before.text.length - before.cursor;
+    const head = before.text.slice(0, before.cursor);
+    const newHead = after.text.slice(0, after.text.length - tail);
+    let p = 0;
+    while (p < head.length && p < newHead.length && head.charAt(p) === newHead.charAt(p)) p++;
+    const commit = newHead.slice(p);
+    return { erase: before.cursor - p, commit: commit, move: after.cursor - (p + commit.length) };
+}
