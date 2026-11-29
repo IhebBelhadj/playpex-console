@@ -49,6 +49,10 @@ Window {
         () => { t.interval = 3000; add.edit("hollow-knight"); },
         () => { console.warn("EDIT", add.name, add.compat, add.appid, add.slug); },
         () => shot("6-edit", go),
+        // Edit's buttons (six rows down, no pictures there): "Change how it looks"
+        () => { t.interval = 3000; for (let i = 0; i < 6; i++) key(Qt.Key_Down); key(Qt.Key_Right); key(Qt.Key_Return); },
+        () => { console.warn("EDIT TO LOOK", add.mode, add.name); },
+        () => shot("6b-edit-to-look", go),
         () => { t.interval = 5000; add.close(); add.look({ id: "playpex-game-rocket-league.desktop", name: "Rocket League", poster: "", backdrop: "", logo: "" }); },
         () => shot("7-look", go),
         () => { t.interval = 1500; key(Qt.Key_Down); key(Qt.Key_Down); key(Qt.Key_Down); key(Qt.Key_Return); },

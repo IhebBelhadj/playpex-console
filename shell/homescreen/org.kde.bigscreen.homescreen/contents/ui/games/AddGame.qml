@@ -293,7 +293,8 @@ FocusScope {
         { key: "exe", label: t("Program"), value: root.exe },
         { key: "compat", label: t("Run with"), value: root.compatLabel },
         { key: "options", label: t("Launch options"), value: root.options || t("None") }
-    ]).concat([
+    ]).concat(root.mode === "edit" ? [] : [
+        // a new game's pictures; once added, they are in how it looks
         { key: "poster", label: t("Cover"), value: root.artLabel("poster") },
         { key: "backdrop", label: t("Background"), value: root.artLabel("backdrop") },
         { key: "logo", label: t("Logo"), value: root.artLabel("logo") }
@@ -301,7 +302,7 @@ FocusScope {
     readonly property var buttons: root.mode === "look"
         ? [{ key: "save", label: t("Save") }, { key: "original", label: t("Original look") }, { key: "hide", label: t("Remove from the home") }]
         : root.slug
-        ? [{ key: "save", label: t("Save") }, { key: "remove", label: t("Remove from Games") }]
+        ? [{ key: "save", label: t("Save") }, { key: "look", label: t("Change how it looks") }, { key: "remove", label: t("Remove from Games") }]
         : [{ key: "save", label: t("Add to Games") }]
     // the focus: a row (0 … rows.length - 1), then the buttons
     property int index: 0
@@ -312,7 +313,11 @@ FocusScope {
         if (atButtons) {
             const b = buttons[buttonIndex];
             if (b.key === "save") save();
-            else if (b.key === "original") {
+            else if (b.key === "look") {
+                // the game's pictures: its look, the same game
+                sounds.play(sounds.select);
+                look({ id: "playpex-custom-" + root.slug + ".desktop", name: root.name, steamName: root.steamName });
+            } else if (b.key === "original") {
                 sounds.play(sounds.select);
                 helper.call(["art-clear", root.app.id], () => { root.saved(root.app.id); close(); });
             } else {
@@ -568,7 +573,7 @@ FocusScope {
                     u: root.u
                     large: index === 0
                     text: modelData.label
-                    icon: modelData.key === "save" ? "check" : modelData.key === "original" ? "restart" : "trash"
+                    icon: modelData.key === "save" ? "check" : modelData.key === "original" ? "restart" : modelData.key === "look" ? "edit" : "trash"
                     focused: root.atButtons && root.buttonIndex === index && main.activeFocus
                     onClicked: { main.forceActiveFocus(); root.index = root.rows.length; root.buttonIndex = index; root.activate(); }
                 }
