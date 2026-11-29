@@ -2289,7 +2289,7 @@ paths:
         Text messages, each an `Event`. Topics for everyone: `server.status` (on connect, then every 30 s),
         `torrent.stats` (every 2 s while torrents with a lease run), `session.started` / `session.updated` /
         `session.ended`, `download.added` / `download.updated` (a `Download`; state changes at once, progress
-        at most every 2 s) / `download.removed`, `settings.changed`, `library.changed` (`LibraryChangedEvent`), `rows.changed` (`RowsChangedEvent`). Admin session only: `log`, `device.paired`, `device.revoked`,
+        at most every 2 s) / `download.removed`, `settings.changed`, `library.changed` (`LibraryChangedEvent`), `rows.changed` (`RowsChangedEvent`), `progress.changed` (`ProgressChangedEvent`, after every progress or watched write). Admin session only: `log`, `device.paired`, `device.revoked`,
         `pairing.requested`, `pairing.approved`, `pairing.denied`, `host.updated`, `library.scan` (`LibraryScanEvent`),
         `remote.updated` (`RemoteTarget`, a device's remote control changed). To one device only:
         `session.command` (`SessionCommandEvent`, to sockets opened with `?control=playback`);
@@ -7273,6 +7273,21 @@ components:
       properties:
         section: { type: string, enum: [home, movies, shows] }
         profileId: { type: [string, 'null'] }
+    ProgressChangedEvent:
+      description: '`data` of `progress.changed` (everyone): a profile''s progress on a movie or an episode changed (played, marked watched, or forgotten: `removed`), published after the write; clients showing that profile''s Continue watching or the title refetch'
+      type: object
+      required: [profileId, mediaType, tmdbId, season, episode, positionS, durationS, ratio, finished, removed]
+      properties:
+        profileId: { type: string }
+        mediaType: { type: string, enum: [movie, tv] }
+        tmdbId: { type: integer }
+        season: { type: [integer, 'null'], description: 'null for a movie' }
+        episode: { type: [integer, 'null'], description: 'null for a movie' }
+        positionS: { type: number }
+        durationS: { type: number }
+        ratio: { type: number, minimum: 0, maximum: 1 }
+        finished: { type: boolean }
+        removed: { type: boolean, description: 'the progress was forgotten (marked unwatched)' }
     ReleaseProvider:
       type: object
       required: [id, name, paged, default]
@@ -8638,6 +8653,6 @@ components:
       type: object
       required: [topic, time, data]
       properties:
-        topic: { type: string, description: 'server.status, torrent.stats, session.*, download.*, settings.changed, library.changed, library.scan, log, device.*, pairing.*, host.updated' }
+        topic: { type: string, description: 'server.status, torrent.stats, session.*, download.*, settings.changed, library.changed, rows.changed, progress.changed, console.profile.changed, plugin.*, library.scan, log, device.*, pairing.*, host.updated' }
         time: { type: string, format: date-time }
         data: {}

@@ -414,6 +414,69 @@ test('events WebSocket', function () {
   });
 });
 
+// a client sees a profile's progress change: after the write (live Watch plan, Task 1)
+function progressEvents(act) {
+  var WebSocket = require('ws'),
+    wsUrl = base.replace(/^http/, 'ws') + protocol.API_PREFIX + '/events?topics=progress.';
+  return new Promise(function (resolve, reject) {
+    var ws = new WebSocket(wsUrl), seen = [];
+    ws.on('message', function (m) { seen.push(JSON.parse(m)); });
+    ws.on('error', reject);
+    ws.on('open', function () {
+      act().then(function () {
+        setTimeout(function () { ws.close(); resolve(seen); }, 400);
+      }, function (err) { ws.close(); reject(err); });
+    });
+  });
+}
+
+test('progress.changed reaches clients after a progress write', function () {
+  var validateEvent = ajv.getSchema('spec#/components/schemas/Event'),
+    validateData = ajv.getSchema('spec#/components/schemas/ProgressChangedEvent'),
+    id;
+  return call('POST', '/profiles', { name: 'Eve' }, { expect: 201 })
+    .then(function (res) {
+      id = res.body.id;
+      return progressEvents(function () {
+        return call('PUT', '/profiles/' + id + '/progress/tv/1399', { season: 1, episode: 2, positionS: 600, durationS: 3000 }, { expect: 200 });
+      });
+    })
+    .then(function (seen) {
+      var e = seen.find(function (m) { return m.topic === 'progress.changed'; });
+      assert.ok(e, 'a progress.changed event: ' + JSON.stringify(seen));
+      assert.ok(validateEvent(e), JSON.stringify(validateEvent.errors));
+      assert.ok(validateData(e.data), JSON.stringify(validateData.errors));
+      assert.equal(e.data.profileId, id);
+      assert.equal(e.data.mediaType, 'tv');
+      assert.equal(e.data.tmdbId, 1399);
+      assert.equal(e.data.season, 1);
+      assert.equal(e.data.episode, 2);
+      assert.equal(e.data.positionS, 600);
+      assert.equal(e.data.finished, false);
+      assert.equal(e.data.removed, false);
+    });
+});
+
+test('progress.changed says removed on unwatched, and finished on watched', function () {
+  var id;
+  return call('POST', '/profiles', { name: 'Fay' }, { expect: 201 })
+    .then(function (res) {
+      id = res.body.id;
+      return progressEvents(function () {
+        return call('PUT', '/profiles/' + id + '/watched/movie/550', { title: 'Fight Club' }, { expect: 200 })
+          .then(function () { return call('DELETE', '/profiles/' + id + '/watched/movie/550', undefined, { expect: 200 }); });
+      });
+    })
+    .then(function (seen) {
+      var events = seen.filter(function (m) { return m.topic === 'progress.changed'; });
+      assert.equal(events.length, 2, JSON.stringify(seen));
+      assert.equal(events[0].data.finished, true);
+      assert.equal(events[0].data.removed, false);
+      assert.equal(events[1].data.removed, true);
+      assert.equal(events[1].data.tmdbId, 550);
+    });
+});
+
 test('dashboard routes: overview, settings, logs, storage, restart, static pages', function () {
   var fs2 = require('fs'), downloads = path.join(process.env.PLAYPEX_CACHE_DIR, 'torrent_data');
   return call('GET', '/admin/overview', undefined, { expect: 401 }).then(function () {

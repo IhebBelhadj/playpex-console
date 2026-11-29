@@ -1687,7 +1687,7 @@ export interface paths {
          * @description Text messages, each an `Event`. Topics for everyone: `server.status` (on connect, then every 30 s),
          *     `torrent.stats` (every 2 s while torrents with a lease run), `session.started` / `session.updated` /
          *     `session.ended`, `download.added` / `download.updated` (a `Download`; state changes at once, progress
-         *     at most every 2 s) / `download.removed`, `settings.changed`, `library.changed` (`LibraryChangedEvent`), `rows.changed` (`RowsChangedEvent`). Admin session only: `log`, `device.paired`, `device.revoked`,
+         *     at most every 2 s) / `download.removed`, `settings.changed`, `library.changed` (`LibraryChangedEvent`), `rows.changed` (`RowsChangedEvent`), `progress.changed` (`ProgressChangedEvent`, after every progress or watched write). Admin session only: `log`, `device.paired`, `device.revoked`,
          *     `pairing.requested`, `pairing.approved`, `pairing.denied`, `host.updated`, `library.scan` (`LibraryScanEvent`),
          *     `remote.updated` (`RemoteTarget`, a device's remote control changed). To one device only:
          *     `session.command` (`SessionCommandEvent`, to sockets opened with `?control=playback`);
@@ -6438,6 +6438,23 @@ export interface components {
             section: "home" | "movies" | "shows";
             profileId: string | null;
         };
+        /** @description `data` of `progress.changed` (everyone): a profile's progress on a movie or an episode changed (played, marked watched, or forgotten: `removed`), published after the write; clients showing that profile's Continue watching or the title refetch */
+        ProgressChangedEvent: {
+            profileId: string;
+            /** @enum {string} */
+            mediaType: "movie" | "tv";
+            tmdbId: number;
+            /** @description null for a movie */
+            season: number | null;
+            /** @description null for a movie */
+            episode: number | null;
+            positionS: number;
+            durationS: number;
+            ratio: number;
+            finished: boolean;
+            /** @description the progress was forgotten (marked unwatched) */
+            removed: boolean;
+        };
         ReleaseProvider: {
             id: string;
             name: string;
@@ -7428,7 +7445,7 @@ export interface components {
             security: {
                 requirePairingOnLoopback: boolean;
                 pairingRequestMinutes: number;
-                /** @description Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin */
+                /** @description Playpex Console on this machine may use the admin routes (its Settings): loopback, its X-Playpex-Client, no Origin. On by default */
                 consoleAdmin: boolean;
             };
             storage: {
@@ -7756,7 +7773,7 @@ export interface components {
             ref?: string | null;
         };
         Event: {
-            /** @description server.status, torrent.stats, session.*, download.*, settings.changed, library.changed, library.scan, log, device.*, pairing.*, host.updated */
+            /** @description server.status, torrent.stats, session.*, download.*, settings.changed, library.changed, rows.changed, progress.changed, console.profile.changed, plugin.*, library.scan, log, device.*, pairing.*, host.updated */
             topic: string;
             /** Format: date-time */
             time: string;

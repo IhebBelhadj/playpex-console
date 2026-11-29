@@ -47,6 +47,26 @@ module.exports = function playbackService(repositories, options) {
     history = repositories.history,
     profiles = options.profiles,
     changed = changes(options.publish),
+    // to clients: a profile's progress changed (published after the write, so
+    // a client refetching sees it; the console's Watch follows it)
+    progressChanged = function (profileId, key, record, removed) {
+      if (!options.publish) {
+        return;
+      }
+      var movie = key.mediaType === 'movie';
+      options.publish('progress.changed', {
+        profileId: profileId,
+        mediaType: key.mediaType,
+        tmdbId: key.tmdbId,
+        season: movie ? null : key.season,
+        episode: movie ? null : key.episode,
+        positionS: record ? record.positionS : 0,
+        durationS: record ? record.durationS : 0,
+        ratio: record ? ratio(record) : 0,
+        finished: !!(record && record.finished),
+        removed: !!removed
+      });
+    },
     now = options.now || function () { return new Date(); };
 
   function withProfile(profileId, work) {
@@ -112,6 +132,7 @@ module.exports = function playbackService(repositories, options) {
           return progress.upsert(record).then(function (saved) {
             return justFinished ? logView(profileId, key, withArtwork(input, record), ratio(record), at).then(function () { return saved; }) : saved;
           }).then(function (saved) {
+            progressChanged(profileId, key, saved, false);
             return { progress: saved, finished: saved.finished, justFinished: justFinished };
           });
         });
@@ -231,6 +252,7 @@ module.exports = function playbackService(repositories, options) {
             updatedAt: at
           }), previous);
           return progress.upsert(record).then(function (saved) {
+            progressChanged(profileId, key, saved, false);
             if (previous && previous.finished) {
               return saved;
             }
@@ -250,6 +272,7 @@ module.exports = function playbackService(repositories, options) {
         return progress.remove(profileId, key).then(function (removed) {
           if (removed) {
             changed('watched.cleared', profileId, key, by);
+            progressChanged(profileId, key, null, true);
           }
           return removed;
         });
