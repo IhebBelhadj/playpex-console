@@ -82,11 +82,11 @@ function nextShift(shift, msSinceLast) {
 }
 
 // Shift as a field opens or a word starts: names capitalise every word,
-// text and search their first letter, addresses and passwords nothing
+// text its first letter; search, addresses and passwords nothing
 function startShift(kind, state) {
     const before = state.text.charAt(state.cursor - 1);
     if (kind === "name") return state.cursor === 0 || isSpace(before) ? 1 : 0;
-    if (kind === "text" || kind === "search") return state.cursor === 0 && state.text.length === 0 ? 1 : 0;
+    if (kind === "text") return state.cursor === 0 && state.text.length === 0 ? 1 : 0;
     return 0;
 }
 

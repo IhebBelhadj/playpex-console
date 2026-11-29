@@ -1,5 +1,6 @@
 // The keyboard's suggestions: a word list (words-en.js) and the words typed
-// before, counted (kept with QtCore Settings, at most 500; never a
+// before, counted (kept with QtCore Settings in ~/.config/playpex-keyboard.conf,
+// at most 500; never a
 // password's). No suggestions for passwords and addresses.
 import QtQuick
 import QtCore
@@ -16,13 +17,20 @@ QtObject {
     property var words: W.WORDS
     property var history: ({})
 
-    property Settings store: Settings {
-        category: "playpex-keyboard"
-        property string history: "{}"
+    // the history's own file (~/.config/playpex-keyboard.conf): not tied to
+    // the application's name, made only when persisting
+    property Settings store: null
+    property Component storeComponent: Component {
+        Settings {
+            location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/playpex-keyboard.conf"
+            category: "playpex-keyboard"
+            property string history: "{}"
+        }
     }
 
     Component.onCompleted: {
         if (!persist) return;
+        store = storeComponent.createObject(root);
         try {
             history = JSON.parse(store.history || "{}");
         } catch (e) {
@@ -46,6 +54,6 @@ QtObject {
         const trimmed = {};
         kept.forEach(word => { trimmed[word] = next[word]; });
         history = trimmed;
-        if (persist) store.history = JSON.stringify(trimmed);
+        if (persist && store) store.history = JSON.stringify(trimmed);
     }
 }
