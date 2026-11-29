@@ -29,14 +29,19 @@ Item {
         if (bridge && bridge.hasSurroundingText) kb.setText(bridge.surroundingText, bridge.cursor);
         else kb.setText("", 0);
     }
-    // a field gets focus, or another one does
+    // a field gets focus, or another one does: keys held in the old one are forgotten
     function begin() {
+        taken = {};
+        repeater.stop();
         shown = !!(bridge && bridge.active);
         if (shown) sync();
     }
 
     function imeKeyPressed(k, text, isAutoRepeat) {
         if (!shown) {
+            // the repeats of the key that closed it stay with it
+            if (isAutoRepeat && taken[k]) return true;
+            delete taken[k];
             const a = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Select;
             if (!a || isAutoRepeat || !bridge || !bridge.active) return false;
             shown = true;
@@ -44,22 +49,51 @@ Item {
             taken[k] = true;
             return true;
         }
+        if (isAutoRepeat) {
+            // the compositor repeats this key itself: no repeating of our own
+            if (repeater.key === k) repeater.stop();
+        } else if (repeater.repeatable(k)) {
+            repeater.begin(k);
+        }
         kb.handleKey(k, text, isAutoRepeat);
         taken[k] = true;
         return true;
     }
     function imeKeyReleased(k, isAutoRepeat) {
+        if (!isAutoRepeat && repeater.key === k) repeater.stop();
         if (shown) kb.handleRelease(k, isAutoRepeat);
         const mine = !!taken[k];
         if (!isAutoRepeat) delete taken[k];
         return mine;
     }
 
+    // KWin leaves repeating held keys to the input method for apps that repeat
+    // keys themselves (most): B, X, the d-pad and the shoulders repeat here
+    Timer {
+        id: repeater
+        property int key: 0
+        readonly property int delay: 400
+        readonly property int rate: 50
+        function repeatable(k) {
+            return [Qt.Key_Escape, Qt.Key_MenuKB, Qt.Key_Backspace, Qt.Key_Left, Qt.Key_Right,
+                    Qt.Key_Up, Qt.Key_Down, Qt.Key_Backtab, Qt.Key_Tab].indexOf(k) >= 0;
+        }
+        function begin(k) { key = k; interval = delay; restart(); }
+        repeat: true
+        onTriggered: {
+            interval = rate;
+            if (!root.shown) { stop(); key = 0; return; }
+            kb.handleKey(key, "", true);
+        }
+    }
+    onShownChanged: if (!shown) { repeater.stop(); repeater.key = 0; }
+
     Connections {
         target: root.bridge
         ignoreUnknownSignals: true
         function onActiveChanged() { root.begin(); }
-        function onReset() { root.begin(); }
+        // the app changed its state (text set by code): not a new field
+        function onReset() { if (root.shown) root.sync(); }
         function onSurroundingTextChanged() { root.follow(); }
         function onCursorChanged() { root.follow(); }
     }
@@ -80,6 +114,10 @@ Item {
         doneLabel: Ime.doneLabelFor(root.purpose)
         // the app holds the limit
         maxLength: 100000
+        // KWin sends the field's purpose after activating it: nothing typed
+        // yet, so it still opens on the right page and capitals
+        onStartPageChanged: if (visible && value.length === 0) page = startPage
+        onKindChanged: if (visible && value.length === 0) setText("", 0)
 
         onEdited: (before, after) => {
             const e = K.edits(before, after);

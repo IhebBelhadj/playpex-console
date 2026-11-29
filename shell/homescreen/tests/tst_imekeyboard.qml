@@ -179,8 +179,81 @@ Item {
             const ime = open({});
             press(ime, Qt.Key_Escape);
             verify(!ime.shown);
-            ime.bridge.reset();
+            ime.bridge.active = false;
+            ime.bridge.active = true;
             verify(ime.shown);
+        }
+
+        // review: an app's reset (its text set by code) isn't a new field
+        function test_reset_does_not_reopen() {
+            const ime = open({});
+            press(ime, Qt.Key_Escape);
+            verify(!ime.shown);
+            ime.bridge.reset();
+            verify(!ime.shown);
+        }
+
+        // review: a press the keyboard took whose release never came (RT
+        // submitted, the field lost focus) must not swallow a later release
+        function test_taken_cleared_when_hidden() {
+            const ime = open({});
+            ime.imeKeyPressed(Qt.Key_Forward, "", false);
+            verify(!ime.shown);
+            verify(!ime.imeKeyPressed(Qt.Key_Forward, "", false), "forwarded press");
+            verify(!ime.imeKeyReleased(Qt.Key_Forward, false), "its release goes to the app too");
+        }
+
+        // review: the repeats of the B that closed the keyboard stay with it
+        function test_repeats_of_closing_key_kept() {
+            const ime = open({});
+            verify(ime.imeKeyPressed(Qt.Key_Escape, "", false));
+            verify(!ime.shown);
+            verify(ime.imeKeyPressed(Qt.Key_Escape, "", true), "a repeat of our B");
+            verify(ime.imeKeyReleased(Qt.Key_Escape, false), "and its release");
+            verify(!ime.imeKeyPressed(Qt.Key_Escape, "", false), "a fresh B goes to the app");
+        }
+
+        // review: a new context forgets keys held in the old one
+        function test_new_context_forgets_keys() {
+            const ime = open({});
+            ime.imeKeyPressed(Qt.Key_MenuKB, "", false);
+            ime.bridge.active = false;
+            ime.bridge.active = true;
+            verify(!ime.imeKeyReleased(Qt.Key_MenuKB, false));
+        }
+
+        // review: KWin sends the purpose after activating; numbers still open on digits
+        function test_digits_page_after_content_type() {
+            const ime = open({});
+            compare(ime.keyboard.page, 0);
+            ime.bridge.purpose = 3;
+            compare(ime.keyboard.page, 1);
+        }
+
+        // review: KWin leaves repeating to the input method for most apps
+        function test_held_b_repeats_on_its_own() {
+            const ime = open({ hasSurroundingText: true, surroundingText: "abcdefghij", cursor: 10 });
+            ime.bridge.surroundingText = "abcdefghij";
+            ime.bridge.cursor = 10;
+            ime.imeKeyPressed(Qt.Key_Escape, "", false);
+            wait(800);
+            const erased = ime.bridge.log.filter(e => e === "erase:1").length;
+            verify(erased >= 4, "held B erased " + erased);
+            ime.imeKeyReleased(Qt.Key_Escape, false);
+            wait(200);
+            compare(ime.bridge.log.filter(e => e === "erase:1").length, erased);
+            verify(ime.shown);
+        }
+
+        function test_compositor_repeats_not_doubled() {
+            const ime = open({ hasSurroundingText: true, surroundingText: "abcdefghij", cursor: 10 });
+            ime.bridge.surroundingText = "abcdefghij";
+            ime.bridge.cursor = 10;
+            ime.imeKeyPressed(Qt.Key_Escape, "", false);
+            ime.imeKeyPressed(Qt.Key_Escape, "", true);
+            wait(800);
+            compare(ime.bridge.log.filter(e => e === "erase:1").length, 2);
+            ime.imeKeyReleased(Qt.Key_Escape, false);
         }
     }
 }

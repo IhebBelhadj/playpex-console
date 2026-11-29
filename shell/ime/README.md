@@ -10,6 +10,8 @@ KWin only gives `input-method-v1` to the program it starts itself (`kwinrc` `[Wa
 
 Build: `tools/build-console.sh`, or `cmake -S shell/ime -B shell/ime/build && cmake --build shell/ime/build && ctest --test-dir shell/ime/build`.
 
+**Rebuild it after every Qt update** (`npm run console:build`, then `sudo shell/install.sh`). It uses Qt's private Wayland and xkb headers, so a binary built against one Qt release can crash with the next one. KWin restarts a crashing input method only a few times, and then apps get no keyboard until the next login.
+
 ## Licence
 
 GPL-3.0-only ([LICENSE](LICENSE)), because `vendor/` is GPL-2.0-only/GPL-3.0-only and LGPL-2.1-only (each file says which). The keyboard QML it loads (`keyboard/`, `theme/` from the home) is licensed to this program under GPL-3.0-only too, by its author. The rest of the repo keeps its own licence.
