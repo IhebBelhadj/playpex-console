@@ -859,57 +859,21 @@ FocusScope {
         }
     }
 
-    // ── depth of field: a rack focus, as a camera pulls focus from the
-    // shelf to the top bar (the tabs, Search, Settings…). The shelf, its
-    // details and Watch recede: they sink a little and shrink towards the
-    // tabs, and only then go soft (the blur follows the move, as a lens
-    // racks); a veil of ink rises from the bottom, so the further from the
-    // tabs, the darker; a light comes up behind the tabs. Stepping back is
-    // slow and deep, coming forward quick and sharp. `recede` drives the
-    // move, `defocus` the blur (its layer only while there is blur) ──
+    // ── focus handed to the top bar (the tabs, Search, Settings…): the shelf
+    // stays as it is, sharp and in full colour (the tiles already drop their
+    // focus ring and the small ones fade), only what speaks for the focused
+    // app (its title, state, buttons) steps back; the tabs come forward
+    // (brandBar). No filter on the art: the focus moves, the screen doesn't ──
     function motion(ms) { return PlaypexTheme.reduceMotion ? 0 : ms; }
     Item {
         id: depth
         readonly property bool back: tabs.activeFocus || utilities.activeFocus || root.quickOpen
-        property real recede: 0
-        property real defocus: 0
+        // 0 on the shelf, 1 while the top bar has the focus
+        property real quiet: back ? 1 : 0
+        Behavior on quiet { NumberAnimation { duration: root.motion(depth.back ? 260 : 180); easing.type: Easing.OutCubic } }
         width: root.width
         height: root.height
-        opacity: 1 - 0.16 * recede
-        scale: 1 - 0.035 * recede
-        transformOrigin: Item.Top
-        transform: Translate { y: 26 * root.u * depth.recede + root.quickDrop }
-        states: State {
-            name: "back"
-            when: depth.back
-            PropertyChanges { target: depth; recede: 1; defocus: 1 }
-        }
-        transitions: [
-            Transition {
-                to: "back"
-                ParallelAnimation {
-                    NumberAnimation { target: depth; property: "recede"; duration: root.motion(560); easing.type: Easing.OutQuint }
-                    SequentialAnimation {
-                        PauseAnimation { duration: root.motion(90) }
-                        NumberAnimation { target: depth; property: "defocus"; duration: root.motion(460); easing.type: Easing.InOutSine }
-                    }
-                }
-            },
-            Transition {
-                from: "back"
-                ParallelAnimation {
-                    NumberAnimation { target: depth; property: "defocus"; duration: root.motion(170); easing.type: Easing.OutCubic }
-                    NumberAnimation { target: depth; property: "recede"; duration: root.motion(300); easing.type: Easing.OutCubic }
-                }
-            }
-        ]
-        layer.enabled: defocus > 0.01
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blur: 0.62 * depth.defocus
-            blurMax: 48
-            autoPaddingEnabled: false
-        }
+        transform: Translate { y: root.quickDrop }
 
         // ── the row ──
         FocusScope {
@@ -985,7 +949,7 @@ FocusScope {
                     poster: glyph ? "" : (modelData[root.shape.art] || modelData.poster || "")
                     glassSource: glassSource
                     glassBehind: backdrop
-                    glassRemap: x + y + row.x + row.y + root.quickDrop + depth.recede
+                    glassRemap: x + y + row.x + row.y + root.quickDrop
                     running: !!modelData.running
                     current: offset === 0 && row.activeFocus
                     tint: offset === 0 ? root.currentTint : Qt.rgba(1, 1, 1, 0.2)
@@ -1064,7 +1028,7 @@ FocusScope {
         Item {
             id: hero
             visible: !root.watching
-            opacity: library.open || root.loadingRow ? 0 : 1
+            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.65 * depth.quiet)
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: root.leftMargin
             y: row.y + row.height + 150 * root.u
@@ -1322,21 +1286,6 @@ FocusScope {
                 NumberAnimation { target: watch; property: "x"; from: rowSlide.from; to: 0; duration: 380; easing.type: Easing.OutQuint }
                 NumberAnimation { target: watch; property: "opacity"; from: 0; to: 1; duration: 280; easing.type: Easing.OutCubic }
             }
-        }
-    }
-
-    // the veil of the rack focus: ink rising from the bottom while the shelf
-    // is out of focus, so the further from the tabs, the darker
-    Rectangle {
-        y: brandBar.y + brandBar.height + 40 * root.u
-        width: root.width
-        height: root.height - y
-        opacity: depth.recede
-        visible: opacity > 0.01
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(PlaypexTheme.ink, 0) }
-            GradientStop { position: 0.55; color: Qt.alpha(PlaypexTheme.ink, 0.35) }
-            GradientStop { position: 1; color: Qt.alpha(PlaypexTheme.ink, 0.72) }
         }
     }
 
