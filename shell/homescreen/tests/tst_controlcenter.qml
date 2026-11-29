@@ -71,6 +71,18 @@ Item {
             compare(cc.trayTitle, "Brightness");
         }
 
+        // review: a download ending while Sound is being changed: still Sound
+        function test_focus_keeps_its_card_when_slots_change() {
+            const cc = open({ brightness: 0.5, downloadCount: 1, downloadTitle: "Dune", downloadProgress: 0.5 });
+            // the tray opens on Downloads; Right: Sound
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Return);          // adjusting the volume
+            cc.downloadCount = 0;              // Downloads leaves the tray
+            keyClick(Qt.Key_Right);
+            compare(volumeSpy.count, 1, "still the volume");
+            compare(brightSpy.count, 0);
+        }
+
         function test_no_brightness_card() {
             open({ brightness: -1 });
             keyClick(Qt.Key_Right);       // stays on Sound

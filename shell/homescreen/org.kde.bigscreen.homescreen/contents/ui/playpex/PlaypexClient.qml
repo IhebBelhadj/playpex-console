@@ -244,6 +244,12 @@ QtObject {
     property bool watchViewShown: false
     property bool titleShown: false
     property bool watchVisible: watchViewShown || titleShown
+    // progress changed while Watch was hidden: its rows asked once it shows
+    property bool watchDirty: false
+    onWatchVisibleChanged: if (watchVisible && watchDirty) {
+        watchDirty = false;
+        watchSoon.restart();
+    }
 
     function refreshWatch() {
         const p = client.profile;
@@ -335,13 +341,17 @@ QtObject {
     }
     // where the profile is in a movie ({positionS, durationS, ratio, finished}
     // or null), in a show's episodes (a list)
-    function movieProgress(tmdbId) {
+    // strict: only "not found" means no progress; a server that doesn't
+    // answer rejects (the caller keeps what it had)
+    function movieProgress(tmdbId, strict) {
         if (!client.profile) return Promise.resolve(null);
-        return get("/profiles/" + client.profile.id + "/progress/movie/" + tmdbId).catch(() => null);
+        return get("/profiles/" + client.profile.id + "/progress/movie/" + tmdbId)
+            .catch(e => { if (strict && e.status !== 404) throw e; return null; });
     }
-    function episodesProgress(tmdbId) {
+    function episodesProgress(tmdbId, strict) {
         if (!client.profile) return Promise.resolve([]);
-        return get("/profiles/" + client.profile.id + "/progress/tv/" + tmdbId + "/episodes").catch(() => []);
+        return get("/profiles/" + client.profile.id + "/progress/tv/" + tmdbId + "/episodes")
+            .catch(e => { if (strict && e.status !== 404) throw e; return []; });
     }
     function inWatchlist(mediaType, tmdbId) {
         if (!client.profile) return Promise.resolve(false);
@@ -473,7 +483,9 @@ QtObject {
         } else if (topic === "progress.changed") {
             // played, marked watched or forgotten: this profile's Watch again
             if (data && client.profile && data.profileId === client.profile.id) {
-                client.watchSoon.restart();
+                // while playing this comes every 15 s: the rows only when they show
+                if (client.watchVisible) client.watchSoon.restart();
+                else client.watchDirty = true;
                 client.progressChanged(data);
             }
         } else if (topic === "rows.changed" || topic === "session.ended" || topic === "plugin.changed"

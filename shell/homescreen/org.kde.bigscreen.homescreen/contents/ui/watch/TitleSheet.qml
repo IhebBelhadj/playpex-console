@@ -72,17 +72,17 @@ FocusScope {
         const r = root.request;
         const mine = () => r === root.request && root.title === t;
         if (t.mediaType === "movie") {
-            PlaypexClient.movieProgress(t.tmdbId).then(p => {
+            PlaypexClient.movieProgress(t.tmdbId, true).then(p => {
                 if (!mine()) return;
                 root.movieProgress = p;
                 root.freshProgress = true;
-            }).catch(() => {});
+            }).catch(() => {});     // no answer: what it showed stays
         } else {
-            PlaypexClient.episodesProgress(t.tmdbId).then(list => {
+            PlaypexClient.episodesProgress(t.tmdbId, true).then(list => {
                 if (!mine()) return;
                 root.episodesProgress = list || [];
                 root.freshProgress = true;
-            }).catch(() => {});
+            }).catch(() => {});     // no answer: what it showed stays
         }
     }
     Timer { running: root.launching; interval: 15000; onTriggered: root.launching = false }
@@ -115,14 +115,14 @@ FocusScope {
         }).catch(() => {});
         PlaypexClient.inWatchlist(t.mediaType, t.tmdbId).then(on => { if (mine()) root.inList = on; });
         if (t.mediaType === "movie") {
-            PlaypexClient.movieProgress(t.tmdbId).then(p => { if (mine()) { root.movieProgress = p; root.freshProgress = true; } });
+            PlaypexClient.movieProgress(t.tmdbId, true).then(p => { if (mine()) { root.movieProgress = p; root.freshProgress = true; } }).catch(() => {});
         } else {
-            PlaypexClient.episodesProgress(t.tmdbId).then(list => {
+            PlaypexClient.episodesProgress(t.tmdbId, true).then(list => {
                 if (!mine()) return;
                 root.episodesProgress = list || [];
                 root.freshProgress = true;
                 root.pickSeason();
-            });
+            }).catch(() => {});
         }
     }
 

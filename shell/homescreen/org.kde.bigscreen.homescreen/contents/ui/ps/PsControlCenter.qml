@@ -455,6 +455,16 @@ FocusScope {
                 .concat(hasSound ? ["sound"] : []).concat(hasBrightness ? ["brightness"] : [])
             property int index: 0
             readonly property string current: slots[Math.min(index, slots.length - 1)] || ""
+            // the card in focus stays in focus when another one comes or goes
+            // (a download ending while the sound is being changed)
+            property string held: ""
+            onCurrentChanged: if (current !== held && held !== "" && slots.indexOf(held) < 0) adjusting = false
+            onSlotsChanged: {
+                const i = slots.indexOf(held);
+                if (i >= 0) index = i;
+                else adjusting = false;
+            }
+            onIndexChanged: held = slots[Math.min(index, slots.length - 1)] || ""
             readonly property bool onDownloads: current === "downloads"
             // three cards: narrower, so the apps keep their room
             readonly property real cardWidth: (slots.length > 2 ? 340 : 420) * root.u

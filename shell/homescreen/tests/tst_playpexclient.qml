@@ -14,11 +14,14 @@ TestCase {
         PlaypexClient.baseUrl = "http://127.0.0.1:9";
         PlaypexClient.profile = { id: "p1", name: "Iheb" };
         PlaypexClient.watchSoon.stop();
-        PlaypexClient.watchVisible = false;
+        PlaypexClient.watchViewShown = false;
+        PlaypexClient.titleShown = false;
         progressSpy.clear();
     }
 
     function test_progress_refetches_watch() {
+        PlaypexClient.watchViewShown = true;
+        PlaypexClient.watchSoon.stop();
         PlaypexClient.handle("progress.changed", { profileId: "p1", mediaType: "tv", tmdbId: 1 });
         verify(PlaypexClient.watchSoon.running);
         compare(progressSpy.count, 1);
@@ -31,6 +34,27 @@ TestCase {
         compare(progressSpy.count, 0);
     }
 
+    // review: while playing, Watch hidden: no refetch every 15 s, one when it shows
+    function test_hidden_watch_refetches_when_shown() {
+        PlaypexClient.handle("progress.changed", { profileId: "p1", mediaType: "tv", tmdbId: 1 });
+        verify(!PlaypexClient.watchSoon.running, "Watch hidden: not now");
+        compare(progressSpy.count, 1, "the title page still hears it");
+        PlaypexClient.watchViewShown = true;
+        verify(PlaypexClient.watchSoon.running, "shown: once");
+    }
+
+    // review: a failed fetch isn't "no progress"
+    function test_strict_progress_rejects_on_failure() {
+        let failed = false, value = "unset";
+        PlaypexClient.movieProgress(550, true).then(v => { value = v; }, () => { failed = true; });
+        tryVerify(() => failed || value !== "unset", 5000);
+        verify(failed, "no answer: rejected, not null");
+        let loose = "unset";
+        PlaypexClient.movieProgress(550).then(v => { loose = v; });
+        tryVerify(() => loose !== "unset", 5000);
+        compare(loose, null);
+    }
+
     function test_reconnect_refetches() {
         PlaypexClient.socketOpened();
         verify(PlaypexClient.watchSoon.running);
@@ -38,10 +62,11 @@ TestCase {
 
     function test_polls_while_socket_down() {
         PlaypexClient.online = true;
-        PlaypexClient.watchVisible = true;
+        PlaypexClient.watchViewShown = true;
         verify(PlaypexClient.watchPoll.running);
         compare(PlaypexClient.watchPoll.interval, 30000);
-        PlaypexClient.watchVisible = false;
+        PlaypexClient.watchViewShown = false;
+        PlaypexClient.titleShown = false;
         verify(!PlaypexClient.watchPoll.running);
         PlaypexClient.online = false;
     }

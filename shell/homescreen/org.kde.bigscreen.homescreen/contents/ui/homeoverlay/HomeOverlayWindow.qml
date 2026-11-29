@@ -152,8 +152,9 @@ Window {
         filterByActivity: false
         filterNotMaximized: false
         filterByScreen: false
-        // hidden windows (helpers, the keyboard) get no card
-        filterHidden: true
+        // minimised apps are "hidden" too: listed (the keyboard is left out by
+        // Cards.skip)
+        filterHidden: false
         groupMode: TaskManager.TasksModel.GroupDisabled
     }
 

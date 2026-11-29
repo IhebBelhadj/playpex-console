@@ -3,6 +3,7 @@
 import QtQuick
 import QtTest
 import "../org.kde.bigscreen.homescreen/contents/ui/watch" as WatchUi
+import "../org.kde.bigscreen.homescreen/contents/ui/playpex"
 
 Item {
     id: stage
@@ -35,6 +36,20 @@ Item {
             compare(ts.next.season, 2);
             compare(ts.next.episode, 1);
             compare(ts.next.resume, false);
+        }
+
+        // review: the server not answering (back from Playpex TV during a
+        // restart) leaves Resume as it was
+        function test_failed_refresh_keeps_resume() {
+            PlaypexClient.eventsEnabled = false;
+            PlaypexClient.baseUrl = "http://127.0.0.1:9";
+            PlaypexClient.profile = { id: "p1", name: "Iheb" };
+            const ts = createTemporaryObject(sheetComponent, stage);
+            ts.title = { mediaType: "movie", tmdbId: 550, resume: { kind: "resume", positionS: 600, durationS: 3000 } };
+            ts.refreshProgress();
+            wait(1500);
+            verify(!ts.freshProgress);
+            verify(ts.next.resume, "still Resume");
         }
 
         function test_movie_fresh_progress() {
