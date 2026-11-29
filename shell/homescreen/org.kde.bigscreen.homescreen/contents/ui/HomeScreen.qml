@@ -45,6 +45,9 @@ Item {
     // read by main.qml: whether Back still has a step to take inside the home
     // (the profile picker takes Back itself)
     readonly property bool canGoBack: boot.running || home.canGoBack || picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active || addGame.active
+    // the screen's brightness, 0..1 (-1: none to change), for the Home overlay
+    readonly property real brightness: quickSys.brightness
+    function setBrightness(v) { quickSys.setBrightness(v); }
     readonly property bool overlaid: picker.active || downloads.active || titleSheet.active || watchSearch.active || settingsScreen.active || files.active || addGame.active
 
     // "Choose a profile": at start, and from the Home overlay

@@ -36,6 +36,8 @@ FocusScope {
     property var translate: function (s) { return s; }
     // the sound card in the tray: 0–1 (1 = 100%), below 0 when there is no output
     property real volume: -1
+    // the screen's brightness, 0..1 (-1: this screen has none to change)
+    property real brightness: -1
     property bool muted: false
     // the Downloads card (in the tray, left of Sound, while something downloads)
     property int downloadCount: 0
@@ -48,6 +50,7 @@ FocusScope {
     signal controlActivated(string key)
     signal closeRequested()
     signal volumeRequested(real volume)
+    signal brightnessRequested(real value)
     signal downloadsRequested()
 
     readonly property real u: height / 1080
@@ -95,12 +98,18 @@ FocusScope {
         cardRow.forceActiveFocus();
     }
 
+    // the tray card in focus, by name (what it changes)
+    readonly property string trayTitle: tray.current === "downloads" ? translate("Downloads")
+        : tray.current === "brightness" ? translate("Brightness") : translate("Sound")
+    readonly property string trayThing: tray.current === "brightness" ? "brightness" : "volume"
+
     // what the controller's buttons do here
     readonly property var hints: {
         const h = [];
         const t = translate;
         if (tray.activeFocus) {
-            h.push({ button: "A", label: tray.onDownloads ? t("Open downloads") : tray.adjusting ? t("Done") : t("Change volume") });
+            h.push({ button: "A", label: tray.onDownloads ? t("Open downloads") : tray.adjusting ? t("Done")
+                : root.trayThing === "brightness" ? t("Change brightness") : t("Change volume") });
             h.push({ button: "B", label: tray.adjusting ? t("Done") : t("Back") });
         } else if (options.activeFocus) {
             if (options.items.length) h.push({ button: "A", label: t("Close app") });
@@ -201,7 +210,7 @@ FocusScope {
                 id: cardName
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, root.width * 0.45)
-                text: tray.activeFocus ? root.translate("Sound") : root.currentCard ? root.currentCard.name : ""
+                text: tray.activeFocus ? root.trayTitle : root.currentCard ? root.currentCard.name : ""
                 onTextChanged: headerSwap.restart()
                 elide: Text.ElideRight
                 color: PlaypexTheme.white
@@ -214,11 +223,13 @@ FocusScope {
 
             // in the tray, what the buttons do instead of options
             Text {
-                visible: tray.activeFocus
                 anchors.verticalCenter: parent.verticalCenter
-                text: tray.adjusting
-                    ? root.translate("Left and right change the volume. Press A when you're done.")
-                    : root.translate("Press A to change the volume")
+                visible: tray.activeFocus && !tray.onDownloads
+                text: root.trayThing === "brightness"
+                    ? (tray.adjusting ? root.translate("Left and right change the brightness. Press A when you're done.")
+                                      : root.translate("Press A to change the brightness"))
+                    : (tray.adjusting ? root.translate("Left and right change the volume. Press A when you're done.")
+                                      : root.translate("Press A to change the volume"))
                 color: root.dim
                 font.family: PlaypexTheme.fontBook
                 font.pixelSize: Math.round(22 * root.u)
@@ -429,7 +440,7 @@ FocusScope {
         // them later.
         FocusScope {
             id: tray
-            visible: hasSound || hasDownloads
+            visible: slots.length > 0
             anchors.right: parent.right
             anchors.rightMargin: root.side
             y: cardRow.y
@@ -438,15 +449,32 @@ FocusScope {
 
             readonly property bool hasSound: root.volume >= 0
             readonly property bool hasDownloads: root.downloadCount > 0
-            // 0: Downloads (when shown), 1: Sound
+            readonly property bool hasBrightness: root.brightness >= 0
+            // the cards shown, in order
+            readonly property var slots: (hasDownloads ? ["downloads"] : [])
+                .concat(hasSound ? ["sound"] : []).concat(hasBrightness ? ["brightness"] : [])
             property int index: 0
-            readonly property bool onDownloads: hasDownloads && (index === 0 || !hasSound)
+            readonly property string current: slots[Math.min(index, slots.length - 1)] || ""
+            readonly property bool onDownloads: current === "downloads"
+            // three cards: narrower, so the apps keep their room
+            readonly property real cardWidth: (slots.length > 2 ? 340 : 420) * root.u
 
-            // A on the sound card: left and right then change the volume
+            // A on Sound or Brightness: left and right then change it
             property bool adjusting: false
             readonly property real step: 0.05
 
             function nudge(d) {
+                if (current === "brightness") {
+                    // never below 5%: a black screen can't be seen to be undone
+                    const b = Math.max(0.05, Math.min(1, Math.round(root.brightness / step + d) * step));
+                    if (Math.abs(b - root.brightness) < 0.001) {
+                        sounds.play(sounds.edge);
+                        return;
+                    }
+                    sounds.play(sounds.move);
+                    root.brightnessRequested(b);
+                    return;
+                }
                 const v = Math.max(0, Math.min(1, Math.round((root.muted ? 0 : root.volume) / step + d) * step));
                 if (v === root.volume && !root.muted) {
                     sounds.play(sounds.edge);
@@ -461,9 +489,9 @@ FocusScope {
             Keys.onLeftPressed: {
                 if (adjusting) {
                     nudge(-1);
-                } else if (!onDownloads && hasDownloads) {
+                } else if (index > 0) {
                     sounds.play(sounds.move);
-                    index = 0;
+                    index = index - 1;
                 } else {
                     sounds.play(sounds.move);
                     cardRow.forceActiveFocus();
@@ -472,9 +500,9 @@ FocusScope {
             Keys.onRightPressed: {
                 if (adjusting) {
                     nudge(1);
-                } else if (onDownloads && hasSound) {
+                } else if (index < slots.length - 1) {
                     sounds.play(sounds.move);
-                    index = 1;
+                    index = index + 1;
                 } else {
                     sounds.play(sounds.edge);
                 }
@@ -519,7 +547,7 @@ FocusScope {
                 id: downloadsCard
                 visible: tray.hasDownloads
                 readonly property bool focused: tray.activeFocus && tray.onDownloads
-                width: 420 * root.u
+                width: tray.cardWidth
                 height: parent.height
                 radius: 25 * root.u
                 color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
@@ -602,9 +630,9 @@ FocusScope {
             Rectangle {
                 id: soundCard
                 visible: tray.hasSound
-                readonly property bool focused: tray.activeFocus && !tray.onDownloads
+                readonly property bool focused: tray.activeFocus && tray.current === "sound"
                 readonly property real level: root.muted ? 0 : Math.max(0, Math.min(1, root.volume))
-                width: 420 * root.u
+                width: tray.cardWidth
                 height: parent.height
                 radius: 25 * root.u
                 color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
@@ -614,7 +642,7 @@ FocusScope {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { tray.index = 1; tray.forceActiveFocus(); }
+                    onClicked: { tray.index = tray.slots.indexOf("sound"); tray.forceActiveFocus(); }
                 }
 
                 Kirigami.Icon {
@@ -652,7 +680,7 @@ FocusScope {
                     width: parent.width - 64 * root.u
                     height: 24 * root.u
                     y: parent.height - height - 34 * root.u
-                    property real thickness: (tray.adjusting ? 10 : 6) * root.u
+                    property real thickness: (tray.adjusting && soundCard.focused ? 10 : 6) * root.u
                     Behavior on thickness { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
                     Rectangle {
@@ -672,9 +700,91 @@ FocusScope {
                         Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
                     Rectangle {
-                        visible: tray.adjusting
+                        visible: tray.adjusting && soundCard.focused
                         anchors.verticalCenter: parent.verticalCenter
                         x: parent.width * soundCard.level - width / 2
+                        width: 24 * root.u
+                        height: width
+                        radius: width / 2
+                        color: PlaypexTheme.white
+                        border.width: Math.max(2, Math.round(3 * root.u))
+                        border.color: root.ink
+                        Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+
+            // ── Brightness: the screen's, like the sound ──
+            Rectangle {
+                id: brightnessCard
+                visible: tray.hasBrightness
+                readonly property bool focused: tray.activeFocus && tray.current === "brightness"
+                readonly property real level: Math.max(0, Math.min(1, root.brightness))
+                width: tray.cardWidth
+                height: parent.height
+                radius: 25 * root.u
+                color: focused ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                border.width: focused ? Math.max(2, Math.round(3 * root.u)) : Math.max(1, Math.round(root.u))
+                border.color: focused ? PlaypexTheme.white : PlaypexTheme.surface1
+                Behavior on color { ColorAnimation { duration: 160 } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: { tray.index = tray.slots.indexOf("brightness"); tray.forceActiveFocus(); }
+                }
+
+                Image {
+                    x: 32 * root.u
+                    y: 30 * root.u
+                    width: 36 * root.u
+                    height: width
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    source: Qt.resolvedUrl("../../icons/ui/sys-brightness.svg")
+                }
+
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 32 * root.u
+                    y: 16 * root.u
+                    text: Math.round(brightnessCard.level * 100)
+                    color: PlaypexTheme.white
+                    font.family: ConsoleTheme.displayFont
+                    font.weight: Font.ExtraBold
+                    font.variableAxes: ({ "wght": 800 })
+                    font.pixelSize: Math.round(64 * root.u)
+                    font.letterSpacing: -0.03 * Math.round(64 * root.u)
+                    font.features: { "tnum": 1 }
+                }
+
+                Item {
+                    id: brightBar
+                    x: 32 * root.u
+                    width: parent.width - 64 * root.u
+                    height: 24 * root.u
+                    y: parent.height - height - 34 * root.u
+                    property real thickness: (tray.adjusting && brightnessCard.focused ? 10 : 6) * root.u
+                    Behavior on thickness { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: brightBar.thickness
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.16)
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(height, parent.width * brightnessCard.level)
+                        height: brightBar.thickness
+                        radius: height / 2
+                        color: PlaypexTheme.white
+                        Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+                    Rectangle {
+                        visible: tray.adjusting && brightnessCard.focused
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.width * brightnessCard.level - width / 2
                         width: 24 * root.u
                         height: width
                         radius: width / 2

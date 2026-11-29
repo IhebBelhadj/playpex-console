@@ -34,6 +34,9 @@ Window {
     LayerShell.Window.exclusionZone: -1
 
     signal minimizeAllTasksRequested()
+    // the screen's brightness (the home's), 0..1, -1 when there is none
+    property real brightness: -1
+    signal brightnessChangeRequested(real value)
     signal searchRequested()
     signal settingsRequested()
     signal switchProfileRequested()
@@ -323,6 +326,8 @@ Window {
         volume: window.hasOutput ? window.sink.volume / Volume.PulseAudio.NormalVolume : -1
         muted: window.hasOutput && window.sink.muted
         onVolumeRequested: (v) => window.setVolume(v)
+        brightness: window.brightness
+        onBrightnessRequested: (v) => window.brightnessChangeRequested(v)
         onControlActivated: (key) => window.control(key)
 
         // the Downloads card: the first one running, and how far they all are

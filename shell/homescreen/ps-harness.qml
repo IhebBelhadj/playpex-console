@@ -59,6 +59,7 @@ Window {
             downloadProgress: 0.62
             downloadTitle: "Dune: Part Two"
             downloadStatus: "and 1 more  ·  8.5 MB/s"
+            brightness: 0.7
             cards: [{ key: "home", name: "Home", icon: "go-home-symbolic" },
                     { key: "task:0", name: "Red Dead Redemption 2", icon: "applications-games", running: true, poster: w.pkg + "art/playpex-game-rdr2/poster.jpg", backdrop: w.pkg + "art/playpex-game-rdr2/backdrop.jpg" },
                     { key: "task:1", name: "Media Manager", icon: "playpex-tv", running: true, poster: w.pkg + "art/playpex-tv/poster.jpg", backdrop: w.pkg + "art/playpex-tv/backdrop.jpg" },
@@ -125,6 +126,8 @@ Window {
         () => shot("7-menu-options", go),
         () => { key(Qt.Key_Up); key(Qt.Key_Left); },
         () => shot("8-menu-home", go),
+        () => { for (let i = 0; i < 6; i++) key(Qt.Key_Right); },
+        () => shot("8b-menu-brightness", go),
         () => Qt.quit()
     ]
     property int step: 0

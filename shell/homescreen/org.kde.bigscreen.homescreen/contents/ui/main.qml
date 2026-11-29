@@ -384,6 +384,8 @@ ContainmentItem {
         id: homeOverlayWindow
         entries: (homeScreen.rows.games || []).concat(homeScreen.rows.apps || [])
         slugOf: root.gameSlugOf
+        brightness: homeScreen.brightness
+        onBrightnessChangeRequested: (v) => homeScreen.setBrightness(v)
 
         onMinimizeAllTasksRequested: tasksModel.minimizeAllTasks()
         onSearchRequested: Plasmoid.openSearch()
