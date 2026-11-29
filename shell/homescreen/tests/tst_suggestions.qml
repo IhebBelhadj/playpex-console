@@ -51,6 +51,13 @@ TestCase {
         compare(sugg.history["a"], undefined);
     }
 
+    // review: keys, secrets and launch options (address) must not be learnt
+    function test_address_not_recorded() {
+        sugg.history = {};
+        sugg.record("supersecretapikey", "address");
+        compare(Object.keys(sugg.history).length, 0);
+    }
+
     function test_for_prefix_by_kind() {
         sugg.history = { "thorn": 1 };
         verify(sugg.forPrefix("th", "text").length > 0);

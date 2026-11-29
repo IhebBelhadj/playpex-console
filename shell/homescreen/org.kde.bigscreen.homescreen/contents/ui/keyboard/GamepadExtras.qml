@@ -15,6 +15,8 @@ QtObject {
         function onPressed(name) { root.button(name); }
     }
 
-    Component.onCompleted: Gamepad.active = true
-    Component.onDestruction: Gamepad.active = false
+    // one hold per open keyboard: closing one doesn't switch the buttons off
+    // for another still open
+    Component.onCompleted: Gamepad.acquire()
+    Component.onDestruction: Gamepad.release()
 }

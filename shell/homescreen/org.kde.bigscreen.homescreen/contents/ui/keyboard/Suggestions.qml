@@ -43,9 +43,10 @@ QtObject {
         return K.suggest(prefix, history, words, limit);
     }
 
-    // Counts each word of `text` (2 letters or more); passwords never
+    // Counts each word of `text` (2 letters or more); never a password's, nor
+    // an address's (keys, secrets, links, launch options)
     function record(text, kind) {
-        if (kind === "password") return;
+        if (kind === "password" || kind === "address") return;
         const next = Object.assign({}, history);
         String(text).toLowerCase().split(/[^a-zÀ-ɏ']+/).forEach(word => {
             if (word.length >= 2) next[word] = (next[word] || 0) + 1;

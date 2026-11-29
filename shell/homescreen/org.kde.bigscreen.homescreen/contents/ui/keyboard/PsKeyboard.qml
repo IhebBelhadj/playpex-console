@@ -33,7 +33,8 @@ FocusScope {
     property var sounds: null
     property bool password: false
     property string kind: ""
-    property var suggestions: null
+    // the words typed before and the word list (one history for every keyboard)
+    property var suggestions: SharedSuggestions
     // Playpex.Gamepad's buttons (Y, L3, R3), through GamepadExtras.qml while
     // the keyboard is open; null when the module isn't installed
     property url extrasSource: Qt.resolvedUrl("GamepadExtras.qml")
@@ -97,7 +98,8 @@ FocusScope {
 
     function reset() {
         syncing = true;
-        const text = String(value).slice(0, maxLength);
+        // a value longer than maxLength is kept as it is: only growing is blocked
+        const text = String(value);
         const start = { text: text, cursor: text.length, shift: 0, maxLength: maxLength };
         start.shift = K.startShift(effectiveKind, start);
         st = start;
@@ -297,14 +299,16 @@ FocusScope {
         return key && key.id.length === 1 && K.accentsFor(key.id).length > 0;
     }
 
-    Keys.onPressed: (event) => {
-        const k = event.key;
+    Keys.onPressed: (event) => { event.accepted = handleKey(event.key, event.text, event.isAutoRepeat); }
+
+    // a key press (Keys.onPressed; tests call it to send repeats): true when handled
+    function handleKey(k, text, isAutoRepeat) {
         if (accentsOpen) {
             if (k === Qt.Key_Left || k === Qt.Key_Right) {
                 const i = accentIndex + (k === Qt.Key_Left ? -1 : 1);
                 if (i >= 0 && i < accentList.length) { accentIndex = i; play(sounds && sounds.move); }
                 else play(sounds && sounds.edge);
-            } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !event.isAutoRepeat) {
+            } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !isAutoRepeat) {
                 const accent = accentList[accentIndex];
                 accentsOpen = false;
                 apply(K.insert(Object.assign({}, st, { shift: 0 }), accent));
@@ -313,12 +317,11 @@ FocusScope {
                 accentsOpen = false;
                 play(sounds && sounds.back);
             }
-            event.accepted = true;
-            return;
+            return true;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Select) {
-            if (event.isAutoRepeat) { event.accepted = true; return; }
-            if (fRow === -1) { pickSuggestion(); event.accepted = true; return; }
+            if (isAutoRepeat) return true;
+            if (fRow === -1) { pickSuggestion(); return true; }
             const key = focusedKey();
             if (isLetterKey(key)) {
                 holdTimer.restart();      // typed on release, or accents when held
@@ -332,8 +335,10 @@ FocusScope {
         } else if (k === Qt.Key_Up || k === Qt.Key_Down) {
             move(0, k === Qt.Key_Up ? -1 : 1);
         } else if (k === Qt.Key_Escape) {
-            if (st.text.length === 0) cancel();
-            else backspace();
+            // B held clears the text; only a fresh press on an empty text
+            // cancels (repeats would carry on into the screen behind)
+            if (st.text.length > 0) backspace();
+            else if (!isAutoRepeat) cancel();
         } else if (k === Qt.Key_MenuKB || k === Qt.Key_Backspace) {
             backspace();
         } else if (k === Qt.Key_Backtab) {
@@ -344,14 +349,14 @@ FocusScope {
             cycleShift();
         } else if (k === Qt.Key_Forward) {
             finish();
-        } else if (event.text.length === 1 && event.text.charCodeAt(0) >= 32) {
+        } else if (text.length === 1 && text.charCodeAt(0) >= 32) {
             // a real keyboard: as typed
-            apply(K.insert(Object.assign({}, st, { shift: 0 }), event.text));
+            apply(K.insert(Object.assign({}, st, { shift: 0 }), text));
             play(sounds && sounds.select);
         } else {
-            return;
+            return false;
         }
-        event.accepted = true;
+        return true;
     }
     Keys.onReleased: (event) => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat && holdTimer.running) {

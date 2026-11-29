@@ -2,8 +2,9 @@
 // Bigscreen's input handler doesn't turn into key presses: Y ("y"), L3
 // ("leftstick"), R3 ("rightstick"). Only those: the others reach the shell as
 // keys already and must not arrive twice. SDL reads the controller without
-// grabbing it, so the input handler keeps working. Polls only while
-// `active` (the on-screen keyboard is open).
+// grabbing it (evdev only: SDL's HID drivers, which reconfigure pads, are
+// off), so the input handler keeps working. Polls only while someone uses it
+// (acquire / release: each open keyboard); with nobody, SDL is shut down.
 #pragma once
 
 #include <QHash>
@@ -18,15 +19,17 @@ class Gamepad : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
 
 public:
     explicit Gamepad(QObject *parent = nullptr);
     ~Gamepad() override;
 
-    bool active() const { return m_active; }
-    void setActive(bool active);
+    bool active() const { return m_users > 0; }
+    // one per user (an open keyboard): polling runs while any is held
+    Q_INVOKABLE void acquire();
+    Q_INVOKABLE void release();
     bool available() const { return !m_pads.isEmpty(); }
     // how many gamepads are open (a real one may be plugged in beside a test's)
     Q_INVOKABLE int count() const { return int(m_pads.size()); }
@@ -43,9 +46,10 @@ private:
     bool ensureSdl();
     void open(quint32 id);
     void close(quint32 id);
+    void shutdownSdl();
 
     QTimer m_timer;
-    bool m_active = false;
+    int m_users = 0;
     bool m_sdl = false;
     QHash<quint32, SDL_Gamepad *> m_pads;
 };

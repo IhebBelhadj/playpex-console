@@ -12,11 +12,20 @@ Gamepad::Gamepad(QObject *parent)
 
 Gamepad::~Gamepad()
 {
+    shutdownSdl();
+}
+
+void Gamepad::shutdownSdl()
+{
+    const bool had = available();
     for (SDL_Gamepad *pad : std::as_const(m_pads))
         SDL_CloseGamepad(pad);
     m_pads.clear();
     if (m_sdl)
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    m_sdl = false;
+    if (had)
+        Q_EMIT availableChanged();
 }
 
 bool Gamepad::ensureSdl()
@@ -25,6 +34,11 @@ bool Gamepad::ensureSdl()
         return true;
     // the shell's windows aren't SDL windows: read the pad anyway
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // evdev only: SDL's HID drivers set pads up (LEDs, report modes) under
+    // the input handler and games, which use the same pad
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+    // plasmashell's own signal handling stays as it is
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
         qWarning() << "Playpex.Gamepad: SDL gamepads unavailable:" << SDL_GetError();
         return false;
@@ -60,19 +74,25 @@ void Gamepad::close(quint32 id)
     }
 }
 
-void Gamepad::setActive(bool active)
+void Gamepad::acquire()
 {
-    if (m_active == active)
+    if (++m_users > 1)
         return;
-    m_active = active;
-    if (m_active && ensureSdl()) {
+    if (ensureSdl()) {
         // presses from while nobody listened don't count
         SDL_PumpEvents();
         SDL_FlushEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP);
         m_timer.start();
-    } else {
-        m_timer.stop();
     }
+    Q_EMIT activeChanged();
+}
+
+void Gamepad::release()
+{
+    if (m_users == 0 || --m_users > 0)
+        return;
+    m_timer.stop();
+    shutdownSdl();
     Q_EMIT activeChanged();
 }
 
@@ -94,7 +114,7 @@ void Gamepad::poll()
             close(event.jdevice.which);
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-            if (!m_active)
+            if (!active())
                 break;
             switch (event.gbutton.button) {
             case SDL_GAMEPAD_BUTTON_NORTH: Q_EMIT pressed(QStringLiteral("y")); break;

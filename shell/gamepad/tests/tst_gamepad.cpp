@@ -40,10 +40,21 @@ class TestGamepad : public QObject
     }
 
 private slots:
+    void initTestCase()
+    {
+        // the test's own hold on SDL: the virtual pad outlives the Gamepad's
+        QVERIFY2(SDL_InitSubSystem(SDL_INIT_GAMEPAD), SDL_GetError());
+    }
+
+    void cleanupTestCase()
+    {
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    }
+
     void init()
     {
         gamepad = new Gamepad;
-        gamepad->setActive(true);
+        gamepad->acquire();
         attach();
     }
 
@@ -53,6 +64,7 @@ private slots:
         joystick = nullptr;
         if (id) SDL_DetachVirtualJoystick(id);
         id = 0;
+        while (gamepad->active()) gamepad->release();
         delete gamepad;
         gamepad = nullptr;
     }
@@ -81,11 +93,34 @@ private slots:
     void nothingWhileInactive()
     {
         QSignalSpy spy(gamepad, &Gamepad::pressed);
-        gamepad->setActive(false);
+        gamepad->release();
         press(SDL_GAMEPAD_BUTTON_NORTH);
-        gamepad->setActive(true);
+        gamepad->acquire();
         gamepad->poll();
         QCOMPARE(spy.count(), 0);
+    }
+
+    // review: two keyboards open; the first to close must not switch the
+    // buttons off for the other
+    void activeWhileAnyoneUsesIt()
+    {
+        gamepad->acquire();
+        gamepad->release();
+        QVERIFY(gamepad->active());
+        QSignalSpy spy(gamepad, &Gamepad::pressed);
+        press(SDL_GAMEPAD_BUTTON_NORTH);
+        QCOMPARE(spy.count(), 1);
+    }
+
+    // review: SDL must not stay up in plasmashell, nor drive pads over HID
+    void letsGoOfSdlWhenUnused()
+    {
+        QCOMPARE(QString::fromUtf8(SDL_GetHint(SDL_HINT_JOYSTICK_HIDAPI)), QStringLiteral("0"));
+        QCOMPARE(QString::fromUtf8(SDL_GetHint(SDL_HINT_NO_SIGNAL_HANDLERS)), QStringLiteral("1"));
+        gamepad->release();
+        QVERIFY(!gamepad->active());
+        QCOMPARE(gamepad->count(), 0);
+        QVERIFY(!gamepad->available());
     }
 
     // the machine running the test may have a real pad plugged in too

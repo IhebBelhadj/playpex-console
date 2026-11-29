@@ -24,6 +24,11 @@ Item {
         QtObject { signal button(string name) }
     }
 
+    Component {
+        id: plainComponent
+        Kb.PsKeyboard { anchors.fill: parent }
+    }
+
     SignalSpy { id: doneSpy; signalName: "done" }
     SignalSpy { id: cancelSpy; signalName: "cancelled" }
 
@@ -188,6 +193,38 @@ Item {
             verify(kb.focusKey("page"));
             keyClick(Qt.Key_Return);
             compare(kb.page, 1);
+        }
+
+        // review: suggestions reached no real screen (none passed one)
+        function test_shared_suggestions_by_default() {
+            const a = createTemporaryObject(plainComponent, stage);
+            const b = createTemporaryObject(plainComponent, stage);
+            verify(a.suggestions, "a keyboard with no suggestions given has the shared ones");
+            verify(a.suggestions === b.suggestions, "one history for every keyboard");
+        }
+
+        // review: holding B to clear cancelled, and its repeats left the screen
+        function test_held_b_clears_but_does_not_cancel() {
+            const kb = open({ value: "ab" });
+            kb.handleKey(Qt.Key_Escape, "", false);
+            kb.handleKey(Qt.Key_Escape, "", true);
+            compare(kb.value, "");
+            kb.handleKey(Qt.Key_Escape, "", true);
+            kb.handleKey(Qt.Key_Escape, "", true);
+            compare(cancelSpy.count, 0);
+            kb.handleKey(Qt.Key_Escape, "", false);
+            compare(cancelSpy.count, 1);
+        }
+
+        // review: an existing value longer than maxLength was cut on save
+        function test_long_value_is_kept() {
+            const kb = open({ kind: "address", maxLength: 3, value: "abcdef" });
+            compare(kb.value, "abcdef");
+            verify(kb.focusKey("x"));
+            keyClick(Qt.Key_Return);
+            compare(kb.value, "abcdef");
+            keyClick(Qt.Key_Forward);
+            compare(doneSpy.signalArguments[0][0], "abcdef");
         }
 
         function test_real_keyboard() {
