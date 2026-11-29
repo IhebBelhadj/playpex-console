@@ -1,0 +1,22 @@
+#!/bin/bash
+# setup-tv-keyboard <home>: makes playpex-keyboard the on-screen keyboard of
+# the user whose home it is (KWin starts it as its input method and shows it
+# for any input, not only touch), and has Chrome ask for it (Chrome reads
+# ~/.config/chrome-flags.conf). Run by shell/install.sh for the TV user;
+# safe to run again. Takes effect at the next login.
+set -euo pipefail
+H="${1:?usage: setup-tv-keyboard <home>}"
+mkdir -p "$H/.config"
+
+KWINRC="$H/.config/kwinrc"
+kwriteconfig6 --file "$KWINRC" --group Wayland --key InputMethod /usr/share/applications/playpex-keyboard.desktop
+kwriteconfig6 --file "$KWINRC" --group Wayland --key VirtualKeyboardEnabled true
+kwriteconfig6 --file "$KWINRC" --group Wayland --key VirtualKeyboardMode 2
+
+FLAGS="$H/.config/chrome-flags.conf"
+touch "$FLAGS"
+# a last line without its newline would take our flag on the same line
+[ -s "$FLAGS" ] && [ -n "$(tail -c1 "$FLAGS")" ] && echo >> "$FLAGS"
+for flag in --enable-wayland-ime --wayland-text-input-version=3; do
+    grep -qx -- "$flag" "$FLAGS" || echo "$flag" >> "$FLAGS"
+done

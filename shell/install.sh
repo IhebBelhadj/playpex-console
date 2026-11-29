@@ -96,6 +96,26 @@ else
     echo "  not built (npm run console:build): the keyboard's on-screen keys do it all"
 fi
 
+step "The console's keyboard in every app (playpex-keyboard, KWin's input method)"
+IME_BIN="$HERE/ime/build/playpex-keyboard"
+if [ -x "$IME_BIN" ]; then
+    install -Dm755 "$IME_BIN" /usr/local/bin/playpex-keyboard
+    install -Dm644 "$HERE/ime/playpex-keyboard.desktop" /usr/share/applications/playpex-keyboard.desktop
+    # its window, beside the home's own keyboard and theme (the same files)
+    IME_QML=/usr/share/playpex-console/ime
+    rm -rf "$IME_QML"
+    install -d "$IME_QML/ime"
+    install -m644 "$HERE/ime/qml/main.qml" "$IME_QML/ime/main.qml"
+    cp -r "$HERE/homescreen/org.kde.bigscreen.homescreen/contents/ui/keyboard" "$IME_QML/keyboard"
+    cp -r "$HERE/homescreen/org.kde.bigscreen.homescreen/contents/ui/theme" "$IME_QML/theme"
+    chmod -R a+rX "$IME_QML"
+    "$HERE/ime/setup-tv-keyboard" "$TV_HOME"
+    chown "$TV_USER:$TV_USER" "$TV_HOME/.config/kwinrc" "$TV_HOME/.config/chrome-flags.conf"
+    echo "  any app's text field opens the keyboard (Chrome too); log the TV user in again"
+else
+    echo "  not built (npm run console:build): apps' text fields get no keyboard"
+fi
+
 step "YouTube (VacuumTube, YouTube's TV app; unpacked like Playpex TV)"
 VT_SRC="$OWNER_HOME/.local/opt/vacuumtube/VacuumTube.AppImage"
 if [ -f "$VT_SRC" ]; then
