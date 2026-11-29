@@ -42,11 +42,48 @@ FocusScope {
     property var episodesProgress: []
     property bool inList: false
     property int request: 0
+    // the profile's progress asked since the page opened: the card's
+    // snapshot (title.resume) no longer decides
+    property bool freshProgress: false
 
     readonly property bool isShow: !!title && title.mediaType === "tv"
     // Playpex TV starting at this title: a word over the page until it's up
     property bool launching: false
-    onActiveFocusChanged: if (activeFocus) launching = false
+    // back from Playpex TV (focus returns): where it was left, again
+    onActiveFocusChanged: if (activeFocus) {
+        launching = false;
+        if (root.active && root.title) root.refreshProgress();
+    }
+    // Playpex recorded progress on this title
+    Connections {
+        target: PlaypexClient
+        function onProgressChanged(data) {
+            const t = root.title;
+            if (root.active && t && data.mediaType === t.mediaType && Number(data.tmdbId) === Number(t.tmdbId))
+                root.refreshProgress();
+        }
+    }
+    onActiveChanged: PlaypexClient.titleShown = root.active
+
+    function refreshProgress() {
+        const t = root.title;
+        if (!t) return;
+        const r = root.request;
+        const mine = () => r === root.request && root.title === t;
+        if (t.mediaType === "movie") {
+            PlaypexClient.movieProgress(t.tmdbId).then(p => {
+                if (!mine()) return;
+                root.movieProgress = p;
+                root.freshProgress = true;
+            }).catch(() => {});
+        } else {
+            PlaypexClient.episodesProgress(t.tmdbId).then(list => {
+                if (!mine()) return;
+                root.episodesProgress = list || [];
+                root.freshProgress = true;
+            }).catch(() => {});
+        }
+    }
     Timer { running: root.launching; interval: 15000; onTriggered: root.launching = false }
 
     function open(t) {
@@ -56,6 +93,7 @@ FocusScope {
         root.movieProgress = null;
         root.episodesProgress = [];
         root.inList = false;
+        root.freshProgress = false;
         root.seasons = [];
         root.episodes = [];
         root.zone = 0;
@@ -76,11 +114,12 @@ FocusScope {
         }).catch(() => {});
         PlaypexClient.inWatchlist(t.mediaType, t.tmdbId).then(on => { if (mine()) root.inList = on; });
         if (t.mediaType === "movie") {
-            PlaypexClient.movieProgress(t.tmdbId).then(p => { if (mine()) root.movieProgress = p; });
+            PlaypexClient.movieProgress(t.tmdbId).then(p => { if (mine()) { root.movieProgress = p; root.freshProgress = true; } });
         } else {
             PlaypexClient.episodesProgress(t.tmdbId).then(list => {
                 if (!mine()) return;
                 root.episodesProgress = list || [];
+                root.freshProgress = true;
                 root.pickSeason();
             });
         }
@@ -106,10 +145,11 @@ FocusScope {
         const t = root.title;
         if (!t) return null;
         if (t.mediaType === "movie") {
-            const p = root.movieProgress || (t.resume && t.resume.kind === "resume" ? t.resume : null);
+            const p = root.freshProgress ? root.movieProgress
+                : root.movieProgress || (t.resume && t.resume.kind === "resume" ? t.resume : null);
             return { resume: !!p && p.positionS > 0 && !p.finished, progress: p };
         }
-        if (t.resume) {
+        if (t.resume && !root.freshProgress) {
             return { season: t.resume.season, episode: t.resume.episode, resume: t.resume.kind === "resume", progress: t.resume };
         }
         const list = root.episodesProgress.slice().sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));

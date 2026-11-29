@@ -236,6 +236,14 @@ QtObject {
     property bool watchLoading: false
     // anything that changes them: asked again (a little later, once)
     signal watchChanged()
+    // the current profile's progress on a title changed (Playpex recorded it):
+    // { profileId, mediaType, tmdbId, season, episode, positionS, durationS,
+    // ratio, finished, removed }; an open title page refreshes on it
+    signal progressChanged(var data)
+    // Watch or a title page is showing (polled while the events socket is down)
+    property bool watchViewShown: false
+    property bool titleShown: false
+    property bool watchVisible: watchViewShown || titleShown
 
     function refreshWatch() {
         const p = client.profile;
@@ -289,6 +297,14 @@ QtObject {
     onProfileChanged: {
         client.watchRows = [];
         watchSoon.restart();
+    }
+    // without the events socket (the server restarting, an older one): Watch
+    // asked again every 30 s while it shows
+    readonly property Timer watchPoll: Timer {
+        interval: 30000
+        repeat: true
+        running: client.online && client.socket.status !== WebSocket.Open && client.watchVisible
+        onTriggered: client.watchSoon.restart()
     }
 
     // TMDB's pictures, at a size that covers `width` pixels (never the
@@ -410,9 +426,7 @@ QtObject {
         }
         onStatusChanged: status => {
             if (status === WebSocket.Open) {
-                client.attempt = 0;
-                client.refreshProfiles();
-                client.refreshDownloads();
+                client.socketOpened();
             } else if (status === WebSocket.Closed || status === WebSocket.Error) {
                 client.socket.active = false;
                 if (client.online && client.eventsEnabled) {
@@ -434,6 +448,14 @@ QtObject {
         socket.active = socketWanted;
     }
 
+    // the socket (re)opened: what may have changed while it was down, again
+    function socketOpened() {
+        client.attempt = 0;
+        client.refreshProfiles();
+        client.refreshDownloads();
+        client.watchSoon.restart();
+    }
+
     // what the client keeps up to date itself. Profiles are also asked again
     // whenever the socket (re)opens, so a restart of the server is caught up
     function handle(topic, data) {
@@ -448,6 +470,12 @@ QtObject {
             merge(data);
         } else if (topic === "download.removed") {
             client.downloads = client.downloads.filter(d => d.infoHash !== data.infoHash);
+        } else if (topic === "progress.changed") {
+            // played, marked watched or forgotten: this profile's Watch again
+            if (data && client.profile && data.profileId === client.profile.id) {
+                client.watchSoon.restart();
+                client.progressChanged(data);
+            }
         } else if (topic === "rows.changed" || topic === "session.ended" || topic === "plugin.changed"
                    || topic === "library.changed") {
             // something watched, a row edited, a plugin on or off: Watch's rows again

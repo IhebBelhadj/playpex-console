@@ -48,7 +48,10 @@ FocusScope {
     }
 
     // shown again (the tab chosen): where the profile is now
-    onVisibleChanged: if (visible) PlaypexClient.watchSoon.restart()
+    onVisibleChanged: {
+        PlaypexClient.watchViewShown = visible;
+        if (visible) PlaypexClient.watchSoon.restart();
+    }
 
     function play(s) {
         if (root.sounds && s) root.sounds.play(s);
