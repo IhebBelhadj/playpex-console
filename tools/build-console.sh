@@ -4,7 +4,8 @@
 # /tv/, which the player shows), Playpex TV's AppImage, put where
 # shell/install.sh takes it (~/.local/opt/playpex-tv/Playpex-TV.AppImage), and
 # playpex-player (apps/player/build; libmpv, mpvqt, Qt WebEngine) and
-# Playpex.Gamepad (shell/gamepad/build; SDL3: the on-screen keyboard's Y, L3, R3).
+# Playpex.Gamepad (shell/gamepad/build; SDL3: the on-screen keyboard's Y, L3, R3),
+# playpex-keyboard (shell/ime/build: the keyboard as KWin's input method).
 # Run as yourself (not root), after npm install.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,6 +21,10 @@ echo "==> Playpex.Gamepad (the keyboard's Y, L3, R3)"
 cmake -S shell/gamepad -B shell/gamepad/build -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build shell/gamepad/build -j"$(nproc)"
 QT_QPA_PLATFORM=offscreen ctest --test-dir shell/gamepad/build --output-on-failure
+echo "==> playpex-keyboard (the console's keyboard in every app)"
+cmake -S shell/ime -B shell/ime/build -DCMAKE_BUILD_TYPE=Release -DQT_NO_PRIVATE_MODULE_WARNING=ON >/dev/null
+cmake --build shell/ime/build -j"$(nproc)"
+QT_QPA_PLATFORM=offscreen ctest --test-dir shell/ime/build --output-on-failure
 echo "==> Playpex TV"
 (cd apps/tv && rm -rf release && npx ng build --base-href ./ && npx electron-builder --linux AppImage)
 mkdir -p ~/.local/opt/playpex-tv

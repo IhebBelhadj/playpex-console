@@ -75,3 +75,4 @@ shots/
 shell/local.env
 .superpowers/
 shell/gamepad/build/
+shell/ime/build/

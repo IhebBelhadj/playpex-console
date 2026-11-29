@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Playpex Keyboard
+Comment=The console's on-screen keyboard, for every app
+Exec=/usr/local/bin/playpex-keyboard
+Type=Application
+X-KDE-Wayland-VirtualKeyboard=true
+Icon=input-keyboard-virtual
+NoDisplay=true
