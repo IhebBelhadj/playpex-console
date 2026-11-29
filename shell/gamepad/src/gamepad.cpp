@@ -1,0 +1,110 @@
+#include "gamepad.h"
+
+#include <QDebug>
+#include <SDL3/SDL.h>
+
+Gamepad::Gamepad(QObject *parent)
+    : QObject(parent)
+{
+    m_timer.setInterval(16);
+    connect(&m_timer, &QTimer::timeout, this, &Gamepad::poll);
+}
+
+Gamepad::~Gamepad()
+{
+    for (SDL_Gamepad *pad : std::as_const(m_pads))
+        SDL_CloseGamepad(pad);
+    m_pads.clear();
+    if (m_sdl)
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+}
+
+bool Gamepad::ensureSdl()
+{
+    if (m_sdl)
+        return true;
+    // the shell's windows aren't SDL windows: read the pad anyway
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        qWarning() << "Playpex.Gamepad: SDL gamepads unavailable:" << SDL_GetError();
+        return false;
+    }
+    m_sdl = true;
+    int count = 0;
+    if (SDL_JoystickID *ids = SDL_GetGamepads(&count)) {
+        for (int i = 0; i < count; ++i)
+            open(ids[i]);
+        SDL_free(ids);
+    }
+    return true;
+}
+
+void Gamepad::open(quint32 id)
+{
+    if (m_pads.contains(id))
+        return;
+    if (SDL_Gamepad *pad = SDL_OpenGamepad(id)) {
+        const bool was = available();
+        m_pads.insert(id, pad);
+        if (!was)
+            Q_EMIT availableChanged();
+    }
+}
+
+void Gamepad::close(quint32 id)
+{
+    if (SDL_Gamepad *pad = m_pads.take(id)) {
+        SDL_CloseGamepad(pad);
+        if (!available())
+            Q_EMIT availableChanged();
+    }
+}
+
+void Gamepad::setActive(bool active)
+{
+    if (m_active == active)
+        return;
+    m_active = active;
+    if (m_active && ensureSdl()) {
+        // presses from while nobody listened don't count
+        SDL_PumpEvents();
+        SDL_FlushEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP);
+        m_timer.start();
+    } else {
+        m_timer.stop();
+    }
+    Q_EMIT activeChanged();
+}
+
+void Gamepad::poll()
+{
+    if (!m_sdl)
+        return;
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_GAMEPAD_ADDED:
+            open(event.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            close(event.gdevice.which);
+            break;
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            // some removals come as the joystick's only
+            close(event.jdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (!m_active)
+                break;
+            switch (event.gbutton.button) {
+            case SDL_GAMEPAD_BUTTON_NORTH: Q_EMIT pressed(QStringLiteral("y")); break;
+            case SDL_GAMEPAD_BUTTON_LEFT_STICK: Q_EMIT pressed(QStringLiteral("leftstick")); break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_STICK: Q_EMIT pressed(QStringLiteral("rightstick")); break;
+            default: break;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+}

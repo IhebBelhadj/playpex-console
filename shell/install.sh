@@ -85,6 +85,17 @@ else
     echo "  not built (npm run console:build): Media Manager keeps its own player"
 fi
 
+step "Playpex.Gamepad (the on-screen keyboard's Y, L3 and R3)"
+GAMEPAD_SRC="$HERE/gamepad/build/Playpex/Gamepad"
+if [ -f "$GAMEPAD_SRC/qmldir" ]; then
+    rm -rf /usr/lib/qt6/qml/Playpex/Gamepad
+    install -d /usr/lib/qt6/qml/Playpex/Gamepad
+    cp "$GAMEPAD_SRC"/qmldir "$GAMEPAD_SRC"/*.so "$GAMEPAD_SRC"/*.qmltypes /usr/lib/qt6/qml/Playpex/Gamepad/
+    echo "  Y types a space, L3 changes page, R3 picks a suggestion"
+else
+    echo "  not built (npm run console:build): the keyboard's on-screen keys do it all"
+fi
+
 step "YouTube (VacuumTube, YouTube's TV app; unpacked like Playpex TV)"
 VT_SRC="$OWNER_HOME/.local/opt/vacuumtube/VacuumTube.AppImage"
 if [ -f "$VT_SRC" ]; then
