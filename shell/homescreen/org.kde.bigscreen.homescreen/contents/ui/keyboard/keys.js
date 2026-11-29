@@ -103,6 +103,6 @@ function accentsFor(ch) {
 // The word being typed: letters, digits and ' just before the cursor
 function currentWord(state) {
     let start = state.cursor;
-    while (start > 0 && /[\p{L}\p{N}']/u.test(state.text.charAt(start - 1))) start--;
+    while (start > 0 && /[A-Za-z0-9'\u00C0-\u024F]/.test(state.text.charAt(start - 1))) start--;
     return { start: start, word: state.text.slice(start, state.cursor) };
 }
