@@ -23,8 +23,8 @@ Item {
         function cleanup() { PlaypexTheme.reduceMotion = false; }
 
         // the plan
-        function test_picture_to_world() { compare(M.plan("file:///a.jpg", "", false), { kind: "morph-out", duration: 1000 }); }
-        function test_world_to_picture() { compare(M.plan("", "file:///a.jpg", false), { kind: "morph-in", duration: 800 }); }
+        function test_picture_to_world() { compare(M.plan("file:///a.jpg", "", false), { kind: "morph-out", duration: 450 }); }
+        function test_world_to_picture() { compare(M.plan("", "file:///a.jpg", false), { kind: "morph-in", duration: 350 }); }
         function test_picture_to_picture() { compare(M.plan("file:///a.jpg", "file:///b.jpg", false), { kind: "fade", duration: 1000 }); }
         function test_reduced_motion_fades() { compare(M.plan("file:///a.jpg", "", true), { kind: "fade", duration: 300 }); }
         function test_nothing_to_nothing() { compare(M.plan("", "", false).kind, "none"); }
@@ -56,12 +56,22 @@ Item {
             compare(old.opacity, 0, "and the picture is gone");
         }
 
+        function test_landing_sends_a_ripple() {
+            const bd = createTemporaryObject(backdropComponent, stage);
+            compare(bd.wake, 1, "no ripple at rest");
+            bd.source = stage.a;
+            tryVerify(() => !bd.handing && bd.cover === 0, 4000);
+            bd.source = "";
+            tryVerify(() => bd.cover === 1 && bd.wake < 0.5, 1000, "the ripple starts as the horizon lands");
+            tryVerify(() => bd.wake === 1, 1000, "and has spread by 700 ms");
+        }
+
         function test_latest_request_wins() {
             const bd = createTemporaryObject(backdropComponent, stage);
             bd.source = stage.a;
             tryVerify(() => !bd.handing && bd.cover === 0, 4000);
             bd.source = "";
-            wait(300);
+            wait(150);
             const mid = bd.cover;
             verify(mid > 0 && mid < 1, "mid-way: " + mid);
             bd.source = stage.b;

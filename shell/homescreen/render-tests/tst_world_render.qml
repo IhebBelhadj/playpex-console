@@ -101,6 +101,34 @@ Item {
             verify(brightest > 60, "a bright horizon mid-handover: " + brightest.toFixed(1));
         }
 
+        function test_landing_ripple() {
+            const w = createTemporaryObject(worldComponent, stage, { wake: 1 });
+            wait(300);
+            const still = grabImage(stage);
+            w.wake = 0.3;
+            wait(100);
+            const rippled = grabImage(stage);
+            const d = stage.changed(still, rippled, 0.0, 0.0, 0.6, 1.0);
+            console.warn("ripple ring changed", d.toFixed(4));
+            verify(d > 0.01, "a ring travels out across the room: " + d.toFixed(4));
+        }
+
+        function test_horizon_echo_rings() {
+            const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.5 });
+            wait(300);
+            const img = grabImage(stage);
+            // along the lower room (no picture), the light peaks: the horizon and its echoes
+            let peaks = 0, prev = 0, rising = false;
+            const y = Math.floor(img.height * 0.85);
+            for (let x = 2; x < img.width - 2; x += 1) {
+                const p = img.pixel(x, y), v = (p.r + p.g + p.b) / 3 * 255;
+                if (v > prev + 0.3) rising = true;
+                else if (rising && v < prev - 0.3) { if (prev > 26) peaks++; rising = false; }
+                prev = v;
+            }
+            verify(peaks >= 2, "the horizon and at least one echo ring: " + peaks);
+        }
+
         function test_rim_leans_to_focus() {
             const w = createTemporaryObject(worldComponent, stage);
             w.focusRect = Qt.rect(0.85, 0.0, 0.1, 0.05);

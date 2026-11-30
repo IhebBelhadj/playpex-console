@@ -25,6 +25,8 @@ Item {
     property Item artSource: null
     property rect artRect: Qt.rect(0, 0, 0, 0)
     property bool handing: false
+    // the ripple after the black hole lands: 0 → 1 as it spreads; 1: none
+    property real wake: 1
     property rect focusRect: Qt.rect(0, 0, 0, 0)
     property real focusGlow: 1
     property point pulseOrigin: Qt.point(0.5, 0.5)
@@ -96,7 +98,7 @@ Item {
         property vector4d uiRect: Qt.vector4d(0, 0, 0, 0)
         property vector4d artRect: Qt.vector4d(root.artRect.x, root.artRect.y, root.artRect.width, root.artRect.height)
         property real morph: root.cover
-        property real morphDir: 1
+        property real wake: root.wake
         property real hasArt: root.handing && root.artSource ? 1 : 0
         property var ui: blank
         property var art: root.handing && root.artSource ? artTex : blank

@@ -54,6 +54,9 @@ Item {
     // (morph.js). Between two pictures, the usual fade; the world stays out.
     property real cover: 1
     property bool handing: false
+    // the ripple after the black hole lands (0 → 1 over 700 ms; 1: none)
+    property real wake: 1
+    NumberAnimation { id: wakeAnim; target: root; property: "wake"; from: 0; to: 1; duration: 700; easing.type: Easing.OutCubic }
     readonly property bool morphing: handing
     readonly property var slots: [slotA, slotB]
     // the picture being taken (drawn until the world has it)
@@ -66,6 +69,8 @@ Item {
         onFinished: root.handed()
     }
     function handed() {
+        // the black hole has it back: the landing sends its ripple out
+        if (root.handing && root.cover === 1 && !root.reduceMotion) wakeAnim.restart();
         root.handing = false;
         if (root.leaving && root.leaving !== root.front) root.leaving.clear();
         root.leaving = null;
@@ -120,7 +125,7 @@ Item {
             old.z = 1;
             old.freeze();
             root.leaving = old;
-            root.hand(1, how.duration, Easing.InOutCubic, true);
+            root.hand(1, how.duration, Easing.InQuad, true);
         } else if (how.kind === "morph-in") {
             // the picture emerges from the black hole
             if (old && old !== slot) old.clear();

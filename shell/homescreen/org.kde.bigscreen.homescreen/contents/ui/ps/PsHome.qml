@@ -502,6 +502,7 @@ FocusScope {
         // between the two, it draws the art through its horizon
         cover: art.cover
         handing: art.handing
+        wake: art.wake
         artSource: art
         artRect: root.width > 0 && root.height > 0
             ? Qt.rect(backdrop.x / root.width, backdrop.y / root.height, backdrop.width / root.width, backdrop.height / root.height)
