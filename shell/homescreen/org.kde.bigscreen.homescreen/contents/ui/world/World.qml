@@ -10,6 +10,13 @@
 //   pulseAt(p, s)      a move (1) or a launch (2): the rim brightens a little
 //   engulf             0 at rest; 1: grown over the whole screen (an app with
 //                      no art opening from inside it)
+//   placed             the boot and "Choose a profile" place the black hole
+//                      themselves: holeCentre (px) and holeRadius (px);
+//                      otherwise it rests half off the right edge
+//   markSource, markRect, markFall, eat
+//                      the boot's mark, as it is eaten (0 → 1; 1: none):
+//                      drawn here, falling into the black hole (markRect in
+//                      px, markFall: how far it falls, px)
 //   zone               where the focus is: "content" (close up), "tabs" (one
 //                      step back), "quick" (quick settings: two); the black
 //                      hole recedes and comes back like a camera moving
@@ -38,6 +45,14 @@ Item {
     property real pulse: 0
     property string zone: "content"
     property real engulf: 0
+    property bool placed: false
+    property point holeCentre: Qt.point(0, 0)
+    property real holeRadius: 0
+    property Item markSource: null
+    property rect markRect: Qt.rect(0, 0, 0, 0)
+    property real markFall: 0
+    property real eat: 1
+    readonly property bool eating: !!markSource && eat < 1
     readonly property real depthTarget: zone === "quick" ? 2 : zone === "tabs" ? 1 : 0
     // eased: pulling back glides (450 ms), coming forward arrives a little longer (550 ms)
     property real depth: depthTarget
@@ -92,6 +107,16 @@ Item {
         live: true
         smooth: true
     }
+    // the mark while it's eaten, drawn here only
+    ShaderEffectSource {
+        id: markTex
+        visible: false
+        sourceItem: root.eating ? root.markSource : null
+        hideSource: true
+        live: true
+        smooth: true
+        mipmap: true
+    }
     // nothing (transparent), for the samplers not in use
     Item { id: nothing; width: 1; height: 1; visible: false }
     ShaderEffectSource { id: blank; sourceItem: nothing; textureSize: Qt.size(1, 1); hideSource: true; visible: false }
@@ -115,6 +140,16 @@ Item {
         property real wake: root.wake
         property real hasArt: root.handing && root.artSource ? 1 : 0
         property real engulf: root.engulf
+        readonly property real h: Math.max(1, root.height)
+        property vector4d hole: root.placed
+            ? Qt.vector4d(root.holeCentre.x / Math.max(1, root.width), root.holeCentre.y / h, root.holeRadius / h, 1)
+            : Qt.vector4d(0, 0, 0, 0)
+        property real eat: root.eat
+        property real markFall: root.markFall / h
+        property vector4d markRect: Qt.vector4d(root.markRect.x / Math.max(1, root.width), root.markRect.y / h,
+                                                root.markRect.width / Math.max(1, root.width), root.markRect.height / h)
+        property real hasMark: root.eating ? 1 : 0
+        property var mark: root.eating ? markTex : blank
         property var ui: blank
         property var art: root.handing && root.artSource ? artTex : blank
         fragmentShader: Qt.resolvedUrl("../../shaders/world.frag.qsb")

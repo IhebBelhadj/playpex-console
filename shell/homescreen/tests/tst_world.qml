@@ -117,6 +117,29 @@ Item {
             compare(w.effect.depth, 2);
         }
 
+        function test_placed_hole_feeds_the_shader() {
+            const w = createTemporaryObject(worldComponent, stage);
+            compare(w.effect.hole.w, 0, "at rest by default: half off the right edge");
+            w.placed = true;
+            w.holeCentre = Qt.point(320, 180);
+            w.holeRadius = 36;
+            compare(w.effect.hole, Qt.vector4d(0.5, 0.5, 0.1, 1), "uv centre, radius in screen heights");
+        }
+
+        function test_mark_feeds_the_shader_only_while_eaten() {
+            const w = createTemporaryObject(worldComponent, stage);
+            compare(w.effect.hasMark, 0);
+            w.markSource = stage;
+            w.markRect = Qt.rect(160, 90, 320, 180);
+            w.markFall = 72;
+            w.eat = 0.5;
+            compare(w.effect.hasMark, 1);
+            compare(w.effect.markRect, Qt.vector4d(0.25, 0.25, 0.5, 0.5));
+            fuzzyCompare(w.effect.markFall, 0.2, 1e-6);
+            w.eat = 1;
+            compare(w.effect.hasMark, 0, "nothing left to draw");
+        }
+
         function test_engulf_feeds_the_shader() {
             const w = createTemporaryObject(worldComponent, stage);
             compare(w.effect.engulf, 0, "at rest it stays half off the edge");

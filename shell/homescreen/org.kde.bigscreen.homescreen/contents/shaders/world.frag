@@ -18,6 +18,11 @@
 // camera pulls back a step at a time (`depth`), and comes back with it.
 // When an app with no art opens, it grows over the whole screen (`engulf`)
 // and the app starts from inside it.
+// The boot and "Choose a profile" place it themselves (`hole`): born at the
+// mark's heart, it eats the mark (`mark`, `eat`): the mark falls in, turning a
+// little, heats to white near the edge and dissolves, the rim burning while
+// it feeds; then it sits behind the focused profile, and leans back to the
+// right edge as a profile is chosen.
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -43,10 +48,16 @@ layout(std140, binding = 0) uniform buf {
     float wake;        // the gulp after the black hole lands: 0 → 1, linear; 1 none
     float hasArt;      // 1 while the picture is handed over here
     float engulf;      // 0 at rest, 1: it has grown over the whole screen (an app with no art opening)
+    vec4 hole;         // placed: xy its centre (screen uv), z its radius (of the screen's height), w 1; w 0: at rest
+    float eat;         // the mark falling in: 0 → 1; 1 none
+    float markFall;    // how far it falls (of the screen's height)
+    vec4 markRect;     // the mark's box, screen uv
+    float hasMark;     // 1 while the mark is drawn here
 };
 
 layout(binding = 1) uniform sampler2D ui;
 layout(binding = 2) uniform sampler2D art;
+layout(binding = 3) uniform sampler2D mark;
 
 const vec3 INK = vec3(0.0784);               // #141414
 const vec3 RIM = vec3(0.949, 0.808, 0.522);  // #F2CE85
@@ -77,6 +88,11 @@ void main() {
     // engulf: it grows until its face covers the farthest corner
     float reach = max(length(toPlane(vec2(0.0, 0.0), asp) - c), length(toPlane(vec2(0.0, 1.0), asp) - c)) * 1.03;
     R = mix(R, reach, clamp(engulf, 0.0, 1.0));
+    // placed by the boot or the picker
+    if (hole.w > 0.5) {
+        c = toPlane(hole.xy, asp);
+        R = hole.z * (1.0 + 0.07 * gulp);
+    }
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);
@@ -94,7 +110,9 @@ void main() {
     float sweep = 0.5 + 0.5 * cos(a - (glide + lean));
     sweep = sweep * sweep * sweep;
     float breathe = 1.0 + 0.06 * sin(time * 0.7);
-    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 1.2 * gulp;
+    // feeding: the rim burns hotter while the mark crosses it
+    float feed = hasMark > 0.5 ? sin(3.14159 * pow(clamp(eat, 0.0, 1.0), 1.4)) : 0.0;
+    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 1.2 * gulp + 1.6 * feed;
 
     // the rim: one thin line, sharp at any resolution; the corona: soft, no texture
     float lineW = max(1.1 * px, 0.0012);
@@ -102,10 +120,12 @@ void main() {
     float corona = exp(-max(edge, 0.0) * 10.0) * step(0.0, edge) * (0.05 + 0.95 * sweep) * 0.30 * breathe;
     float halo = exp(-max(edge, 0.0) * 3.0) * step(0.0, edge) * (0.3 + 0.7 * sweep) * 0.05 * breathe;
 
-    vec3 col = INK + mix(RIM, glow.rgb, sweep * 0.6) * (rimLine * 0.95 + corona + halo) * light * lift;
+    // born from a point: no light until it has a size
+    float born = smoothstep(0.0, 0.004, R);
+    vec3 col = INK + mix(RIM, glow.rgb, sweep * 0.6) * (rimLine * 0.95 + corona + halo) * light * lift * born;
 
     // its face: a shade under the room (only where it shows)
-    float inside = 1.0 - smoothstep(R - px, R + px, d);
+    float inside = (1.0 - smoothstep(R - px, R + px, d)) * step(0.0005, R);
     float faceShade = mix(1.0, 0.55, presence * intro);
     col = mix(col, INK * faceShade, inside);
 
@@ -149,6 +169,33 @@ void main() {
             hzLine += exp(-off * off / (ew * ew)) * 0.7 / float(i);
         }
         col += mix(RIM, glow.rgb, 0.5) * hzLine * bright * intro;
+    }
+
+    // ── the mark, falling in ──
+    // each pixel traced back to where its matter started: further out (it has
+    // fallen), and a little behind in its orbit (the closer in, the faster it
+    // turns); it heats near the edge, dissolves as it falls, and is gone
+    // behind the edge
+    if (hasMark > 0.5) {
+        float e = clamp(eat, 0.0, 1.0);
+        float ap = atan(v.y, v.x + 1e-5);
+        float fallen = markFall * pow(e, 2.6);
+        float r0 = d + fallen * (1.0 + 0.35 * e * exp(-d / 0.25));
+        float spin = 1.6 * pow(e, 1.3) * pow(0.12 / max(d, 0.04), 0.9);
+        float a0 = ap + spin;
+        vec2 src = toScreen(c + r0 * vec2(cos(a0), sin(a0)), asp);
+        vec2 muv = (src - markRect.xy) / markRect.zw;
+        float inBox = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
+        vec4 m = texture(mark, clamp(muv, 0.0, 1.0)) * inBox;     // premultiplied
+        float near = exp(-max(edge, 0.0) / 0.045);
+        float heat = clamp(smoothstep(0.1, 0.6, e) * near * 1.1, 0.0, 1.0);
+        m.rgb = mix(m.rgb, vec3(1.0, 0.95, 0.86) * m.a * (1.15 + 0.6 * sweep), heat);
+        m.rgb *= 1.0 + 0.5 * e;
+        m *= 1.0 - smoothstep(0.2, 0.95, e);
+        m *= smoothstep(R - 1.5 * px, R + px, d);
+        col = col * (1.0 - m.a) + m.rgb;
+        // the rim stays in front of what crosses it
+        col += mix(RIM, glow.rgb, 0.6) * rimLine * light * lift * 0.8 * m.a;
     }
 
     // a whisper of grain, fixed per pixel (no banding; it never crawls)

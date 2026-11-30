@@ -816,7 +816,7 @@ Item {
         id: boot
         z: 100
         soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
-        onFinished: picker.open()
+        onFinished: picker.open(boot.handoff)
     }
 
     // ── what the controller's buttons do, bottom right, on every screen of
