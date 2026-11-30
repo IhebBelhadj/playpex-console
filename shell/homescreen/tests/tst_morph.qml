@@ -56,14 +56,14 @@ Item {
             compare(old.opacity, 0, "and the picture is gone");
         }
 
-        function test_landing_sends_a_ripple() {
+        function test_landing_flashes_the_rim() {
             const bd = createTemporaryObject(backdropComponent, stage);
-            compare(bd.wake, 1, "no ripple at rest");
+            compare(bd.wake, 1, "no flash at rest");
             bd.source = stage.a;
             tryVerify(() => !bd.handing && bd.cover === 0, 4000);
             bd.source = "";
-            tryVerify(() => bd.cover === 1 && bd.wake < 0.5, 1000, "the ripple starts as the horizon lands");
-            tryVerify(() => bd.wake === 1, 640, "and has spread by 550 ms");
+            tryVerify(() => bd.cover === 1 && bd.wake < 0.5, 1000, "the flash starts as the horizon lands");
+            tryVerify(() => bd.wake === 1, 640, "and has faded by 550 ms");
         }
 
         function test_latest_request_wins() {

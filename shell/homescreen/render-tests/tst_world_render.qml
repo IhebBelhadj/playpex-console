@@ -102,30 +102,15 @@ Item {
             verify(brightest > 60, "a bright horizon mid-handover: " + brightest.toFixed(1));
         }
 
-        function test_landing_ripple() {
+        function test_landing_leaves_the_room_still() {
             const w = createTemporaryObject(worldComponent, stage, { wake: 1 });
             wait(300);
             const still = grabImage(stage);
-            w.wake = 0.3;
+            w.wake = 0.5;
             wait(100);
-            const rippled = grabImage(stage);
-            const d = stage.changed(still, rippled, 0.0, 0.0, 0.6, 1.0);
-            console.warn("ripple ring changed", d.toFixed(4));
-            verify(d > 0.01, "a ring travels out across the room: " + d.toFixed(4));
-        }
-
-        function test_landing_ring_is_bold() {
-            const w = createTemporaryObject(worldComponent, stage, { wake: 0.3 });
-            wait(300);
-            const img = grabImage(stage);
-            let brightest = 0;
-            for (let y = 0; y < img.height; y += 2)
-                for (let x = 0; x < Math.floor(img.width * 0.6); x += 2) {
-                    const p = img.pixel(x, y);
-                    brightest = Math.max(brightest, (p.r + p.g + p.b) / 3 * 255);
-                }
-            console.warn("landing ring peak", brightest.toFixed(1));
-            verify(brightest > 85, "the ring reads across the room: " + brightest.toFixed(1));
+            const landed = grabImage(stage);
+            const d = stage.changed(still, landed, 0.0, 0.0, 0.45, 1.0);
+            verify(d < 0.002, "no ring travels out across the room: " + d.toFixed(4));
         }
 
         function test_horizon_echo_rings() {

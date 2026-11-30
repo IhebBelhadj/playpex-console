@@ -1,6 +1,6 @@
 // How the home's backdrop changes hands (ui/world): a picture leaving for
 // nothing is taken into the black hole (the world takes the background back,
-// 300 ms, sucked in; a ripple follows it out); a picture arriving where there
+// 300 ms, sucked in; its rim flashes as it lands); a picture arriving where there
 // was none bursts out of it (240 ms); between two pictures, the usual fade,
 // the world stays out.
 // Reduced motion: a short fade.

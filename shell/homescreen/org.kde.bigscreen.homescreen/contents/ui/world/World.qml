@@ -25,7 +25,7 @@ Item {
     property Item artSource: null
     property rect artRect: Qt.rect(0, 0, 0, 0)
     property bool handing: false
-    // the ripple after the black hole lands: 0 → 1 as it spreads; 1: none
+    // the rim's flash after the black hole lands: 0 → 1 as it fades; 1: none
     property real wake: 1
     property rect focusRect: Qt.rect(0, 0, 0, 0)
     property real focusGlow: 1

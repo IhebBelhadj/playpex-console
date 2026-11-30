@@ -12,8 +12,7 @@
 // black hole takes the background back (the picture inside squeezed toward it,
 // spiralling, dimming, gone), and opens out of it as a picture takes it. The
 // horizon ripples as it moves: the picture rings like water near it, and three
-// echoes trail it; when the black hole lands, its rim flashes and two
-// rings of light travel out across the room (`wake`).
+// echoes trail it; when the black hole lands, its rim flashes (`wake`).
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -36,7 +35,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 uiRect;       // unused
     vec4 artRect;      // the backdrop picture, screen uv
     float morph;       // the cover: 1 the black hole owns, 0 it yields
-    float wake;        // the ripple after the black hole lands: 0 → 1; 1 none
+    float wake;        // the rim's flash after the black hole lands: 0 → 1; 1 none
     float hasArt;      // 1 while the picture is handed over here
 };
 
@@ -97,18 +96,6 @@ void main() {
     // soft roll-off of the highlights
     vec3 base = INK * mix(1.0, faceShade, inside);
     col = base + (1.0 - exp(-max(col - base, vec3(0.0)) * 1.5)) * (vec3(1.0) - base);
-
-    // the landing's ring of light, travelling out across the room
-    if (wake < 1.0) {
-        // a bold front, and a fainter second ring following it
-        float rw = R + wake * 1.9;
-        float width = 0.010 + 0.05 * wake;
-        float front = exp(-pow((d - rw) / width, 2.0));
-        float rw2 = R + wake * 1.35;
-        float width2 = 0.006 + 0.03 * wake;
-        float trail = exp(-pow((d - rw2) / width2, 2.0)) * 0.45;
-        col += mix(RIM, glow.rgb, 0.5) * (front + trail) * landing * landing * 0.9 * intro;
-    }
 
     // ── the handover: the picture through the event horizon ──
     if (hasArt > 0.5) {
