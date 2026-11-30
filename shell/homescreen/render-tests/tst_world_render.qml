@@ -113,6 +113,20 @@ Item {
             verify(d < 0.002, "no ring travels out across the room: " + d.toFixed(4));
         }
 
+        function test_hole_is_big_at_rest() {
+            const w = createTemporaryObject(worldComponent, stage);
+            wait(300);
+            const img = grabImage(stage);
+            let n = 0;
+            const y = Math.floor(img.height * 0.52);
+            for (let x = 0; x < img.width; x++) {
+                const p = img.pixel(x, y);
+                if ((p.r + p.g + p.b) / 3 * 255 < 15) n++;
+            }
+            console.warn("face share at rest", (n / img.width).toFixed(3));
+            verify(n / img.width > 0.27, "the hole takes over a quarter of the row: " + (n / img.width).toFixed(3));
+        }
+
         function test_landing_swells_the_hole() {
             // the sphere's face (darker than the room) along its middle row
             function face(img) {

@@ -70,7 +70,7 @@ void main() {
     // the gulp: up to +7% in ~80 ms, then a long, heavy settle (no wobble)
     float wk = clamp(wake, 0.0, 1.0);
     float gulp = (1.0 - exp(-wk * 25.0)) * pow(1.0 - wk, 2.5) / 0.705;
-    float R = 0.5 * zoom * (1.0 + 0.07 * gulp) * (1.0 + 0.006 * sin(time * 0.57));
+    float R = 0.62 * zoom * (1.0 + 0.07 * gulp) * (1.0 + 0.006 * sin(time * 0.57));
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);
