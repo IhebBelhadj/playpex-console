@@ -1,7 +1,7 @@
 // Tries "Choose a profile" without Plasma, against tools/fake-server.py:
 //
 //   tools/fake-server.py &
-//   /usr/lib/qt6/bin/qml homescreen/profiles-harness.qml -- <dir for screenshots>
+//   QML_XHR_ALLOW_FILE_READ=1 /usr/lib/qt6/bin/qml homescreen/profiles-harness.qml -- <dir for screenshots> [eclipse|classic]
 //
 // Walks through: the profiles, a wrong then a right PIN, Add Profile with
 // the keyboard and the icons, going on with a profile.
@@ -11,6 +11,8 @@ import QtQuick.Window
 import QtTest
 import "org.kde.bigscreen.homescreen/contents/ui/profiles"
 import "org.kde.bigscreen.homescreen/contents/ui/playpex"
+import "org.kde.bigscreen.homescreen/contents/ui/theme"
+import "harness-theme.js" as HarnessTheme
 
 Window {
     id: w
@@ -20,7 +22,9 @@ Window {
         return i >= 0 && a[i + 1] ? a[i + 1] : "shots";
     }
 
+    readonly property string themeId: { const a = Qt.application.arguments, i = a.indexOf("--"); return i >= 0 && a[i + 2] ? a[i + 2] : "eclipse"; }
     Component.onCompleted: {
+        HarnessTheme.load(Themes, Qt.resolvedUrl("org.kde.bigscreen.homescreen/contents/"), w.themeId);
         PlaypexClient.baseUrl = "http://127.0.0.1:28479";
         PlaypexClient.eventsEnabled = false;
         PlaypexClient.connect();
