@@ -22,6 +22,7 @@ mk "$T/user/broken" '{"version":1,"id":'
 mk "$T/user/noshader" '{"version":1,"id":"noshader","name":"No shader","ground":{"shader":"ground.frag.qsb"}}'
 mk "$T/user/pic" '{"version":1,"id":"pic","name":"Picture","ground":{"kind":"image","image":"bg.jpg"}}'
 touch "$T/user/pic/bg.jpg"
+mkdir -p "$T/user/pic/icons"; touch "$T/user/pic/icons/games.svg" "$T/user/pic/icons/sys-globe.svg" "$T/user/pic/icons/notes.txt" "$T/user/pic/icons/Bad Name.svg"
 mk "$T/user/novideo" '{"version":1,"id":"novideo","name":"No video","ground":{"kind":"video","video":"loop.webm"}}'
 mk "$T/user/nomusic" '{"version":1,"id":"nomusic","name":"No music","music":"music/loop.ogg"}'
 mkdir -p "$T/system"
@@ -35,6 +36,9 @@ assert ids == ["classic", "eclipse", "mine", "pic"], ids
 ecl = [t for t in r["themes"] if t["manifest"]["id"] == "eclipse"][0]
 assert ecl["dir"] == "file://" + T + "/user/eclipse/", ecl["dir"]
 assert ecl["origin"] == "user", ecl
+pic = [t for t in r["themes"] if t["manifest"]["id"] == "pic"][0]
+assert pic["manifest"]["icons"] == ["games", "sys-globe"], pic["manifest"]["icons"]
+assert ecl["manifest"]["icons"] == [], ecl["manifest"]["icons"]
 bad = sorted(i["dir"].rstrip("/").rsplit("/", 1)[1] for i in r["invalid"])
 assert bad == ["broken", "nomusic", "noshader", "novideo"], bad
 assert all(i["reason"] for i in r["invalid"])

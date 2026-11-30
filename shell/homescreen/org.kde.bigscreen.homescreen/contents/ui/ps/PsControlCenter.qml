@@ -600,7 +600,7 @@ FocusScope {
                     height: width
                     isMask: true
                     color: PlaypexTheme.white
-                    source: Qt.resolvedUrl("../../icons/download.svg")
+                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), "download")
                 }
                 Text {
                     anchors.right: parent.right
@@ -773,7 +773,7 @@ FocusScope {
                     height: width
                     sourceSize.width: width
                     sourceSize.height: height
-                    source: Qt.resolvedUrl("../../icons/ui/sys-brightness.svg")
+                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-brightness")
                 }
 
                 Text {
@@ -903,7 +903,8 @@ FocusScope {
                                 visible: !control.modelData.avatar
                                 width: 28 * root.u
                                 height: width
-                                source: control.modelData.icon || ""
+                                // a theme's icons/ctl-<key>.svg, else the system's icon
+                                source: Themes.icon("ctl-" + control.modelData.key, control.modelData.icon || "")
                                 isMask: true
                                 color: control.focused ? root.ink : PlaypexTheme.white
                             }

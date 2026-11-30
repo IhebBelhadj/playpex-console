@@ -60,7 +60,7 @@ Item {
                 height: width
                 sourceSize.width: 64
                 sourceSize.height: 64
-                source: root.icon ? Qt.resolvedUrl("../../icons/ui/" + root.icon + (root.focused ? "-ink" : "") + ".svg") : ""
+                source: root.icon ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), root.icon + (root.focused ? "-ink" : "")) : ""
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter

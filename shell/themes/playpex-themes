@@ -23,6 +23,8 @@ RESERVED = {"time", "intro", "resolution", "focusAt", "tab", "pulse", "source"}
 COLOR_KEYS = ("ground", "accent", "glow", "glass")
 
 
+ICON = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
 def system_dir():
     return os.environ.get("PLAYPEX_THEMES_SYSTEM", "/usr/local/share/playpex-console/themes")
 
@@ -112,6 +114,11 @@ def scan(root, origin, themes, invalid):
         except Invalid as e:
             invalid.append({"dir": url, "reason": str(e)})
             continue
+        # the icons it brings: QML can't list a folder, so the list goes with it
+        icons_dir = os.path.join(folder, "icons")
+        m["icons"] = sorted(f[:-4] for f in os.listdir(icons_dir)
+                            if f.endswith(".svg") and ICON.match(f[:-4])
+                            and os.path.isfile(os.path.join(icons_dir, f))) if os.path.isdir(icons_dir) else []
         entry = {"dir": url, "origin": origin, "manifest": m}
         for i, t in enumerate(themes):
             if t["manifest"]["id"] == m["id"]:

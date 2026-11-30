@@ -92,6 +92,18 @@ Item {
             Themes.musicVolume = 0.4;
         }
 
+        function test_icon_override() {
+            Themes.load({ themes: stage.reply.themes.concat([{ dir: "file:///t/ico/", origin: "user",
+                manifest: { version: 1, id: "ico", name: "Icons", icons: ["games", "sys-globe", "../evil", "Bad Name"] } }]), invalid: [] });
+            Themes.chosenId = "ico";
+            compare(Themes.icon("games", "file:///x/games.svg"), "file:///t/ico/icons/games.svg");
+            compare(Themes.icon("sys-globe", "file:///x/g.svg"), "file:///t/ico/icons/sys-globe.svg");
+            compare(Themes.icon("watch", "file:///x/watch.svg"), "file:///x/watch.svg");
+            compare(Themes.current.icons, ["games", "sys-globe"], "names that aren't plain are dropped");
+            Themes.chosenId = "eclipse";
+            compare(Themes.icon("games", "file:///x/games.svg"), "file:///x/games.svg");
+        }
+
         function test_nudge_decays() {
             Themes.nudge();
             compare(Themes.pulse, 1);

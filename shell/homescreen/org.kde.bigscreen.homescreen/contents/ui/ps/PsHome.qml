@@ -700,7 +700,7 @@ FocusScope {
                                     height: width
                                     sourceSize.width: 64
                                     sourceSize.height: 64
-                                    source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
+                                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), tab.modelData.key + (tab.lit ? "-ink" : ""))
                                     opacity: tab.lit || tab.selected ? 1 : 0.62
                                 }
                                 Text {
@@ -739,7 +739,7 @@ FocusScope {
 
         property int index: 0
         readonly property var items: (root.downloadCount > 0 ? [
-            { key: "downloads", icon: Qt.resolvedUrl("../../icons/download.svg"), name: root.translate("Downloads") }
+            { key: "downloads", icon: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), "download"), name: root.translate("Downloads") }
         ] : []).concat([
             { key: "search", icon: "system-search-symbolic", name: root.translate("Search") },
             { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") },
@@ -1112,7 +1112,7 @@ FocusScope {
                         height: width
                         sourceSize.width: 168
                         sourceSize.height: 168
-                        source: glyph ? Qt.resolvedUrl("../../icons/ui/sys-" + glyph + ".svg") : ""
+                        source: glyph ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + glyph) : ""
                     }
                     Text {
                         id: title

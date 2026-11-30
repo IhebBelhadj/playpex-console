@@ -231,7 +231,7 @@ FocusScope {
                         height: width
                         sourceSize.width: 96
                         sourceSize.height: 96
-                        source: Qt.resolvedUrl("../../icons/ui/sys-" + tile.modelData.icon + (tile.focused ? "-ink" : "") + ".svg")
+                        source: Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + tile.modelData.icon + (tile.focused ? "-ink" : ""))
                     }
                     Text {
                         x: 26 * root.u
@@ -346,7 +346,7 @@ FocusScope {
                 height: width
                 sourceSize.width: 64
                 sourceSize.height: 64
-                source: Qt.resolvedUrl("../../icons/ui/up.svg")
+                source: Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "up")
                 transform: Translate { id: arrowLift }
             }
             Rectangle {
@@ -370,7 +370,7 @@ FocusScope {
                     sourceSize.width: 64
                     sourceSize.height: 64
                     opacity: modelData.on ? 0.92 : 0.38
-                    source: Qt.resolvedUrl("../../icons/ui/sys-" + modelData.icon + ".svg")
+                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + modelData.icon)
                 }
             }
         }

@@ -31,6 +31,18 @@ QtObject {
         onTriggered: themes.time += frameTime * (themes.current.ground ? themes.current.ground.speed : 1)
     }
 
+    // an icon of the console's (docs/themes.md, "Icon sets"): the theme's
+    // icons/<name>.svg when it has one, else the console's own
+    function icon(name, fallback) {
+        const t = themes.current;
+        return t.icons && t.icons.indexOf(name) >= 0 ? t.dir + "icons/" + name + ".svg" : fallback;
+    }
+
+    // the same, for a console icon at <dir><name>.svg
+    function iconFrom(dir, name) {
+        return themes.icon(name, dir + name + ".svg");
+    }
+
     // what the home tells the ground (docs/themes.md, "Reactive grounds"):
     // the focused item's centre (0 to 1 of the screen, y down), the tab's
     // index, and a pulse on each focus move; ThemeGround eases focusAt and tab

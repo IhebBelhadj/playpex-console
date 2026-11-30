@@ -91,7 +91,7 @@ Item {
                 height: width
                 sourceSize.width: 128
                 sourceSize.height: 128
-                source: root.system ? Qt.resolvedUrl("../../icons/ui/sys-" + root.glyph + (root.current ? "-ink" : "") + ".svg") : ""
+                source: root.system ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + root.glyph + (root.current ? "-ink" : "")) : ""
             }
             Text {
                 visible: root.labelled

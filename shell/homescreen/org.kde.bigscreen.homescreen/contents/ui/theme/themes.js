@@ -110,6 +110,9 @@ function normalize(manifest, dir) {
         theme.music = inside(folder, manifest.music);
         if (!theme.music) return fail("music must be a file inside the theme's folder");
     }
+    // the icons it brings (icons/<name>.svg; the helper lists them): plain names only
+    if (Array.isArray(manifest.icons))
+        theme.icons = manifest.icons.filter(n => typeof n === "string" && /^[a-z0-9][a-z0-9-]*$/.test(n));
     const sounds = manifest.sounds || {};
     for (const k of Object.keys(sounds)) {
         const url = inside(folder, sounds[k]);

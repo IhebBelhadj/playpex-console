@@ -42,7 +42,7 @@ FocusScope {
             height: width
             sourceSize.width: 64
             sourceSize.height: 64
-            source: root.icon ? Qt.resolvedUrl("../../icons/ui/" + root.icon + (root.activeFocus ? "-ink" : "") + ".svg") : ""
+            source: root.icon ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), root.icon + (root.activeFocus ? "-ink" : "")) : ""
         }
         Text {
             id: label
