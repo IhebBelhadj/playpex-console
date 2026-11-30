@@ -1,5 +1,5 @@
-// The world's pixels (console world plan): "the lacquer". Calm at rest, alive
-// in its floor; the UI on top is mirrored in it, lights it, ripples it.
+// The world's pixels (console world plan): the black hole, calm but alive; it
+// yields to a picture and takes the background back through its horizon.
 import QtQuick
 import QtTest
 import "../org.kde.bigscreen.homescreen/contents/ui/world"
@@ -9,43 +9,11 @@ Item {
     width: 960
     height: 540
 
-    // a stand-in for the home's content: a white tile at the left of the row
-    Item {
-        id: content
-        width: stage.width; height: 200
-        // drawn (a hidden item gives an empty texture); the world covers it
-        Rectangle { id: tile; x: 60; y: 130; width: 200; height: 120; radius: 12; color: whiteTile ? "white" : "black" }
-    }
-    property bool whiteTile: true
+    // a stand-in for the backdrop: a red band at the top (drawn; the world covers it)
+    Rectangle { id: band; width: stage.width; height: stage.height * 0.55; color: "#E01010" }
 
-    Component {
-        id: worldComponent
-        World {
-            width: stage.width; height: stage.height
-            uiSource: content
-            uiRect: Qt.rect(0, 0.1, 1, 200 / stage.height)
-        }
-    }
+    Component { id: worldComponent; World { width: stage.width; height: stage.height } }
 
-    // mean of r+g+b (0..255) over a region of an image, fractions of its size
-    function mean(img, x0, y0, x1, y1) {
-        let s = 0, n = 0;
-        for (let y = Math.floor(img.height * y0) + 1; y < img.height * y1 - 1; y += 5)
-            for (let x = Math.floor(img.width * x0) + 1; x < img.width * x1 - 1; x += 5) {
-                const p = img.pixel(x, y); s += (p.r + p.g + p.b) / 3 * 255; n++;
-            }
-        return n ? s / n : 0;
-    }
-    function diff(a, b, x0, y0, x1, y1) {
-        let s = 0, n = 0;
-        for (let y = Math.floor(a.height * y0) + 1; y < a.height * y1 - 1; y += 3)
-            for (let x = Math.floor(a.width * x0) + 1; x < a.width * x1 - 1; x += 3) {
-                const p = a.pixel(x, y), q = b.pixel(x, y);
-                s += (Math.abs(p.r - q.r) + Math.abs(p.g - q.g) + Math.abs(p.b - q.b)) / 3 * 255; n++;
-            }
-        return n ? s / n : 0;
-    }
-    // the share of pixels (0..1) that changed by at least 2/255 between two grabs
     function changed(a, b, x0, y0, x1, y1) {
         let c = 0, n = 0;
         for (let y = Math.floor(a.height * y0) + 1; y < a.height * y1 - 1; y += 2)
@@ -56,75 +24,93 @@ Item {
             }
         return n ? c / n : 0;
     }
-    // the floor starts under the content (uiRect's foot + 0.035)
-    readonly property real floorTop: 0.1 + 200 / stage.height + 0.04
+    function mean(img, x0, y0, x1, y1) {
+        let s = 0, n = 0;
+        for (let y = Math.floor(img.height * y0) + 1; y < img.height * y1 - 1; y += 4)
+            for (let x = Math.floor(img.width * x0) + 1; x < img.width * x1 - 1; x += 4) {
+                const p = img.pixel(x, y); s += (p.r + p.g + p.b) / 3 * 255; n++;
+            }
+        return n ? s / n : 0;
+    }
+    // the share of the band's pixels that are clearly the red picture
+    function red(img) {
+        let c = 0, n = 0;
+        for (let y = 2; y < img.height * 0.55 - 2; y += 4)
+            for (let x = 2; x < img.width - 2; x += 4) {
+                const p = img.pixel(x, y);
+                if (p.r > 0.35 && p.g < 0.2) c++;
+                n++;
+            }
+        return n ? c / n : 0;
+    }
 
     TestCase {
         name: "WorldRender"
         when: windowShown
 
-        function init() { stage.whiteTile = true; }
-
-        function test_calm_wall_alive_floor() {
+        function test_calm_but_alive() {
             const w = createTemporaryObject(worldComponent, stage);
             wait(400);
             const a = grabImage(stage);
-            wait(1000);
+            wait(1500);
             const b = grabImage(stage);
-            const wall = stage.diff(a, b, 0.0, 0.0, 0.5, 0.1);
-            const floor = stage.changed(a, b, 0.0, stage.floorTop, 0.35, stage.floorTop + 0.12);
-            const room = stage.changed(a, b, 0.0, 0.0, 0.5, 0.1);
-            console.warn("motion: wall", wall.toFixed(3), "room changed", room.toFixed(4), "floor changed", floor.toFixed(4));
-            verify(wall < 0.15, "the room stays still: " + wall.toFixed(3));
-            verify(room < 0.002, "nothing moves in the room: " + room.toFixed(4));
-            verify(floor > 0.005, "the reflection shimmers: " + floor.toFixed(4));
+            const room = stage.changed(a, b, 0.0, 0.0, 0.4, 1.0);
+            const rim = stage.changed(a, b, 0.55, 0.0, 1.0, 1.0);
+            console.warn("changed: room", room.toFixed(4), "rim", rim.toFixed(4));
+            verify(room < 0.002, "the room is still: " + room.toFixed(4));
+            verify(rim > 0.02, "the rim's light moves: " + rim.toFixed(4));
         }
 
         function test_intro_dark() {
             const w = createTemporaryObject(worldComponent, stage, { intro: 0 });
             wait(300);
+            const m = stage.mean(grabImage(stage), 0, 0, 1, 1);
+            verify(Math.abs(m - 0x14) <= 1.5, "ink before the light: " + m.toFixed(2));
+        }
+
+        function test_yields_to_a_picture() {
+            const w = createTemporaryObject(worldComponent, stage, { cover: 0 });
+            wait(300);
+            const m = stage.mean(grabImage(stage), 0.6, 0, 1, 1);
+            verify(Math.abs(m - 0x14) <= 1.5, "no black hole under a picture: " + m.toFixed(2));
+        }
+
+        function test_horizon_takes_the_picture() {
+            const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.02 });
+            wait(300);
+            const start = stage.red(grabImage(stage));
+            w.cover = 0.5;
+            wait(200);
+            const mid = stage.red(grabImage(stage));
+            w.cover = 0.98;
+            wait(200);
+            const end = stage.red(grabImage(stage));
+            console.warn("red share: start", start.toFixed(3), "mid", mid.toFixed(3), "end", end.toFixed(3));
+            verify(start >= 0.85, "the picture whole: " + start.toFixed(3));
+            verify(mid > 0.05 && mid < 0.7, "half taken: " + mid.toFixed(3));
+            verify(end <= 0.03, "gone into the hole: " + end.toFixed(3));
+        }
+
+        function test_horizon_line_shows() {
+            const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.5 });
+            wait(300);
             const img = grabImage(stage);
-            const wall = stage.mean(img, 0, 0, 1, 0.3);
-            verify(Math.abs(wall - 0x14) <= 1.5, "ink before the light: " + wall.toFixed(2));
+            // somewhere below the band (no picture), the horizon's light crosses the room
+            let brightest = 0;
+            for (let x = 2; x < img.width - 2; x += 2) { const p = img.pixel(x, Math.floor(img.height * 0.8)); brightest = Math.max(brightest, (p.r + p.g + p.b) / 3 * 255); }
+            verify(brightest > 60, "a bright horizon mid-handover: " + brightest.toFixed(1));
         }
 
-        function test_reflection_visible() {
+        function test_rim_leans_to_focus() {
             const w = createTemporaryObject(worldComponent, stage);
-            wait(300);
-            const g0 = grabImage(stage);
-            const lit = stage.mean(g0, 0.08, stage.floorTop, 0.24, stage.floorTop + 0.08);
-            stage.whiteTile = false;
-            wait(300);
-            const dark = stage.mean(grabImage(stage), 0.08, stage.floorTop, 0.24, stage.floorTop + 0.08);
-            console.warn("reflection", lit.toFixed(2), "vs", dark.toFixed(2));
-            verify(lit - dark >= 8, "the tile shows in the floor: " + (lit - dark).toFixed(2));
-        }
-
-        function test_spill_follows_focus() {
-            const w = createTemporaryObject(worldComponent, stage);
-            stage.whiteTile = false;
-            w.focusGlow = 1;
-            w.focusRect = Qt.rect(0.1, 0.15, 0.1, 0.2);
-            wait(500);
-            const a = grabImage(stage);
-            w.focusRect = Qt.rect(0.75, 0.15, 0.1, 0.2);
-            wait(500);
-            const b = grabImage(stage);
-            const y0 = stage.floorTop + 0.02, y1 = stage.floorTop + 0.1;
-            verify(stage.mean(a, 0.1, y0, 0.2, y1) > stage.mean(b, 0.1, y0, 0.2, y1) + 2, "the pool under the left tile");
-            verify(stage.mean(b, 0.75, y0, 0.85, y1) > stage.mean(a, 0.75, y0, 0.85, y1) + 2, "then under the right one");
-        }
-
-        function test_ripple() {
-            const w = createTemporaryObject(worldComponent, stage);
-            wait(400);
-            const still = grabImage(stage);
-            w.pulseAt(Qt.point(0.5, 0.3), 1);
-            wait(150);
-            const rippled = grabImage(stage);
-            const d = stage.changed(still, rippled, 0.3, stage.floorTop, 0.7, stage.floorTop + 0.15);
-            console.warn("ripple changed", d.toFixed(4));
-            verify(d > 0.02, "a ring crosses the floor: " + d.toFixed(4));
+            w.focusRect = Qt.rect(0.85, 0.0, 0.1, 0.05);
+            wait(700);
+            const up = grabImage(stage);
+            w.focusRect = Qt.rect(0.85, 0.95, 0.1, 0.05);
+            wait(700);
+            const down = grabImage(stage);
+            const upTop = stage.mean(up, 0.7, 0.0, 1.0, 0.25), downTop = stage.mean(down, 0.7, 0.0, 1.0, 0.25);
+            verify(upTop > downTop + 0.5, "brighter above when the focus is above: " + upTop.toFixed(2) + " vs " + downTop.toFixed(2));
         }
     }
 }

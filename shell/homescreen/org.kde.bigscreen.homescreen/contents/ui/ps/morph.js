@@ -1,19 +1,20 @@
-// How the home's backdrop changes picture (docs/themes.md): a picture leaving
-// for the theme's ground is pulled into the theme's point (its morph: the
-// eclipse's sphere), one coming back grows out of it; between two pictures,
-// and with Classic, the usual fade. Reduced motion: a short fade.
+// How the home's backdrop changes hands (ui/world): a picture leaving for
+// nothing is taken into the black hole (the world takes the background back,
+// 1000 ms, the bigger moment); a picture arriving where there was none emerges
+// from it (800 ms); between two pictures, the usual fade, the world stays out.
+// Reduced motion: a short fade.
 .pragma library
 
-const MORPH = 900;
+const TAKE = 1000;
+const YIELD = 800;
 const FADE = 1000;
 const QUICK = 300;
 
-function plan(fromUrl, toUrl, theme, reducedMotion) {
+function plan(fromUrl, toUrl, reducedMotion) {
     const from = String(fromUrl || ""), to = String(toUrl || "");
     if (!from && !to) return { kind: "none", duration: 0 };
     if (reducedMotion) return { kind: "fade", duration: QUICK };
-    const morphs = !!(theme && theme.morph);
-    if (morphs && from && !to) return { kind: "morph-out", duration: MORPH };
-    if (morphs && !from && to) return { kind: "morph-in", duration: MORPH };
+    if (from && !to) return { kind: "morph-out", duration: TAKE };
+    if (!from && to) return { kind: "morph-in", duration: YIELD };
     return { kind: "fade", duration: FADE };
 }

@@ -1,12 +1,18 @@
 #version 440
-// The console's world (docs/superpowers/specs/2026-11-30-console-world-design.md),
-// "the lacquer": a dark room, and the home standing on a still, polished black
-// floor. The room has one soft warm key light, high on the right, breathing
-// slowly. The UI touches the floor: the row and its buttons are mirrored in
-// it, the focused tile pools light on it, each move sends one ripple across
-// it, a tab change glides the key light. At rest the only motion is a faint
-// shimmer in the reflection, as on still water. Drawn at the window's own
-// resolution, every frame. Compiled to world.frag.qsb with tools/build-shaders.sh.
+// The console's world (docs/superpowers/specs/2026-11-30-console-world-design.md):
+// the black hole. A dark world half off the right edge, a thin warm rim light
+// gliding slowly along its edge, a soft corona breathing. Calm: no noise, no
+// rays. It answers the UI a little: the rim's light leans toward the focus and
+// brightens on each move.
+//
+// It owns the background when nothing else has a picture (`morph`, the cover:
+// 1 it owns, 0 it yields completely: plain ink under a game's picture). Between
+// the two, the picture (`art`) is drawn here, through the event horizon: a
+// bright line that closes from beyond the screen onto the sphere as the
+// black hole takes the background back (the picture inside squeezed toward it,
+// spiralling, dimming, gone), and opens out of it as a picture takes it.
+// Drawn at the window's own resolution, every frame.
+// Compiled to world.frag.qsb with tools/build-shaders.sh.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -17,120 +23,105 @@ layout(std140, binding = 0) uniform buf {
     float time;        // seconds
     float intro;       // 0: the room dark, 1: lit
     vec2 resolution;   // pixels
-    vec4 accent;       // the theme's accent (the focus pool's tint)
-    vec4 glow;         // the key light's hottest colour
+    vec4 accent;       // the theme's accent
+    vec4 glow;         // the rim's hottest light
     vec4 focusRect;    // the focused item, screen uv (x, y, w, h), y down
-    float focusGlow;   // 0..1
+    float focusGlow;   // 0..1: how much the light leans
     vec2 pulseOrigin;  // screen uv, y down
     float pulse;       // 1 on a move (2 on a launch), decaying to 0
-    float tab;         // the tab's index, eased
-    vec4 uiRect;       // the home's content (row to buttons), screen uv; w 0: none
+    float tab;         // the tab's index, eased (unused)
+    vec4 uiRect;       // unused
     vec4 artRect;      // the backdrop picture, screen uv
-    float morph;       // 0..1
-    float morphDir;    // 1: into the world, -1: out of it
-    float hasArt;      // 1 when `art` holds a picture
+    float morph;       // the cover: 1 the black hole owns, 0 it yields
+    float morphDir;    // unused
+    float hasArt;      // 1 while the picture is handed over here
 };
 
 layout(binding = 1) uniform sampler2D ui;
 layout(binding = 2) uniform sampler2D art;
 
-const vec3 INK = vec3(0.0784);            // #141414
-const vec3 LACQUER = vec3(0.059, 0.059, 0.067);
-const vec3 KEY = vec3(0.949, 0.808, 0.522); // #F2CE85
+const vec3 INK = vec3(0.0784);               // #141414
+const vec3 RIM = vec3(0.949, 0.808, 0.522);  // #F2CE85
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-}
 
-// the key light on the wall: a wide soft glow, high on the right, gliding with the tab
-float keyLight(vec2 s, float asp) {
-    vec2 at = vec2(0.86 - tab * 0.11, -0.08);
-    vec2 d = (s - at) * vec2(asp, 1.0);
-    float breathe = 1.0 + 0.07 * sin(time * 0.45);
-    return exp(-dot(d, d) * 1.6) * breathe;
-}
+// screen uv (y down) → the shader's plane (y up, height 1, centred), and back
+vec2 toPlane(vec2 s, float asp) { return vec2((s.x - 0.5) * asp, 0.5 - s.y); }
+vec2 toScreen(vec2 p, float asp) { return vec2(p.x / asp + 0.5, 0.5 - p.y); }
 
 void main() {
-    vec2 s = qt_TexCoord0;                         // screen uv, y down
+    vec2 s = qt_TexCoord0;
     float asp = resolution.x / resolution.y;
     float px = 1.0 / resolution.y;
-    bool hasUi = uiRect.z > 0.0;
-    float foot = hasUi ? uiRect.y + uiRect.w : 0.70; // where the home stands
-    float horizon = foot + 0.035;                  // where the floor begins
+    vec2 p = toPlane(s, asp);
 
-    float light = intro;
-    vec3 tint = mix(vec3(1.0), accent.rgb, 0.25);
-    vec2 fc = focusRect.xy + focusRect.zw * 0.5;   // the focused tile's centre
+    // the world, half off the right edge
+    vec2 c = vec2(asp * 0.5 + 0.12, 0.02);
+    float R = 0.5;
+    vec2 v = p - c;
+    float d = length(v);
+    float a = atan(v.y, v.x);
+    float edge = d - R;
 
-    vec3 col;
-    if (s.y < horizon) {
-        // ── the wall ──
-        col = INK + KEY * keyLight(s, asp) * 0.075 * light;
-        // a faint warmth behind the focused tile
-        vec2 dh = (s - fc) * vec2(asp, 1.0);
-        col += tint * exp(-dot(dh, dh) * 14.0) * 0.022 * focusGlow * light;
-        // the floor's far edge catching the key light
-        float edge = exp(-abs(s.y - horizon) / (2.5 * px)) * keyLight(vec2(s.x, 0.0), asp);
-        col += mix(KEY, glow.rgb, 0.5) * edge * 0.10 * light;
-    } else {
-        // ── the floor: polished black, a still surface ──
-        float depth = s.y - horizon;               // 0 at the edge, growing toward the viewer
-        float fresnel = exp(-depth * 5.5);
+    float cover = clamp(morph, 0.0, 1.0);
+    float presence = smoothstep(0.0, 1.0, cover);   // how much of the black hole shows
+    float light = intro * presence;
 
-        // the ripple: one ring from where the focused tile stands, flattened by perspective
-        // pulse decays as (1 − t)² (OutQuad): its root is the time left, linear,
-        // so the ring travels at a steady pace and fades as it goes
-        float norm = sqrt(clamp(pulse > 1.0 ? pulse * 0.5 : pulse, 0.0, 1.0));
-        float amp = pulse > 1.0 ? 1.8 : 1.0;
-        vec2 o = vec2(pulseOrigin.x, horizon);
-        vec2 q = vec2((s.x - o.x) * asp, depth * 3.4);
-        float r = length(q);
-        float radius = (1.0 - norm) * 0.9;
-        float ring = exp(-pow((r - radius) / 0.05, 2.0)) * norm * amp;
-        vec2 wave = (r > 1e-4 ? q / r : vec2(0.0)) * sin((r - radius) * 110.0) * ring * 0.010;
+    // the rim's light: gliding to and fro (±0.5 rad, ~18 s), leaning toward the focus
+    float glide = 2.6 + 0.5 * sin(time * 0.35);
+    vec2 fc = toPlane(focusRect.xy + focusRect.zw * 0.5, asp) - c;
+    float toward = atan(fc.y, fc.x);
+    float lean = clamp(atan(sin(toward - glide), cos(toward - glide)), -0.45, 0.45) * focusGlow * step(1e-4, focusRect.z);
+    float sweep = 0.5 + 0.5 * cos(a - (glide + lean));
+    sweep = sweep * sweep * sweep;
+    float breathe = 1.0 + 0.06 * sin(time * 0.7);
+    float lift = 1.0 + 0.15 * min(pulse, 1.0);
 
-        // the shimmer of a still surface (slow, faint: alive, never a pattern)
-        vec2 sh = vec2(vnoise(vec2(s.x * 14.0, depth * 60.0 + time * 0.45)),
-                       vnoise(vec2(s.x * 14.0 + 7.3, depth * 60.0 - time * 0.36))) - 0.5;
-        vec2 shimmer = sh * vec2(0.003, 0.0055) * min(1.0, depth * 25.0);
+    // the rim: one thin line, sharp at any resolution; the corona: soft, no texture
+    float lineW = max(1.1 * px, 0.0012);
+    float rimLine = exp(-edge * edge / (lineW * lineW)) * (0.22 + 0.78 * sweep);
+    float corona = exp(-max(edge, 0.0) * 10.0) * step(0.0, edge) * (0.05 + 0.95 * sweep) * 0.30 * breathe;
+    float halo = exp(-max(edge, 0.0) * 3.0) * step(0.0, edge) * (0.3 + 0.7 * sweep) * 0.05 * breathe;
 
-        vec2 disp = shimmer + vec2(wave.x / asp, wave.y);
+    vec3 col = INK + mix(RIM, glow.rgb, sweep * 0.6) * (rimLine * 0.95 + corona + halo) * light * lift;
 
-        col = LACQUER;
-        // the wall's light, mirrored
-        vec2 mw = vec2(s.x + disp.x, horizon - depth * 1.1 + disp.y);
-        col += KEY * keyLight(mw, asp) * 0.075 * fresnel * 0.9 * light;
+    // its face: a shade under the room (only where it shows)
+    float inside = 1.0 - smoothstep(R - px, R + px, d);
+    float faceShade = mix(1.0, 0.55, presence * intro);
+    col = mix(col, INK * faceShade, inside);
 
-        // the home, mirrored: softer as it goes, a few taps down the surface
-        if (hasUi) {
-            float my = foot - (s.y - foot);
-            vec2 base = vec2((s.x + disp.x - uiRect.x) / uiRect.z, (my + disp.y - uiRect.y) / uiRect.w);
-            float spread = 0.004 + depth * 0.05;
-            vec3 refl = vec3(0.0);
-            float wsum = 0.0;
-            for (int i = -2; i <= 2; i++) {
-                float w = 1.0 - abs(float(i)) * 0.3;
-                vec2 uv = base + vec2(0.0, float(i) * spread);
-                float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-                vec4 t = texture(ui, clamp(uv, 0.0, 1.0)) * inside;
-                refl += t.rgb * w;                  // premultiplied
-                wsum += w;
-            }
-            col += refl / wsum * 0.20 * fresnel * light;
+    // soft roll-off of the highlights
+    vec3 base = INK * mix(1.0, faceShade, inside);
+    col = base + (1.0 - exp(-max(col - base, vec3(0.0)) * 1.5)) * (vec3(1.0) - base);
+
+    // ── the handover: the picture through the event horizon ──
+    if (hasArt > 0.5) {
+        // the horizon closes from beyond the farthest corner onto the rim
+        float far = length(toPlane(vec2(0.0, 0.0), asp) - c) * 1.04;
+        float k = cover * cover * (3.0 - 2.0 * cover);
+        float Rh = mix(far, R, k);
+        if (d < Rh) {
+            // inside it, the picture: squeezed toward the sphere, spiralling as it falls
+            float t = d / Rh;
+            float swirl = 2.4 * k * (1.0 - t) * (1.0 - t);
+            float cs = cos(swirl), sn = sin(swirl);
+            vec2 w = vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y) * (far / Rh);
+            vec2 src = toScreen(c + w, asp);
+            vec2 uv = (src - artRect.xy) / artRect.zw;
+            float inArt = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+            vec4 pic = texture(art, clamp(uv, 0.0, 1.0)) * inArt;      // premultiplied
+            pic *= (1.0 - 0.55 * k) * (1.0 - smoothstep(0.82, 1.0, cover));
+            // the picture over the room (the sphere's own face shows only once it's swallowed)
+            col = pic.rgb + (inside > 0.5 ? col : INK) * (1.0 - pic.a);
         }
-
-        // the focused tile's light, pooled on the floor below it
-        vec2 dp = vec2((s.x - fc.x) * asp, depth * 2.6);
-        col += tint * exp(-dot(dp, dp) * 9.0) * 0.065 * focusGlow * light;
-
-        // the ripple's crest catches the light
-        col += mix(KEY, glow.rgb, 0.6) * ring * max(0.0, sin((r - radius) * 110.0)) * 0.09 * light;
+        // the horizon's line: brightest mid-way, a soft glow either side
+        float hz = d - Rh;
+        float bright = sin(3.14159 * k);
+        float hzLine = exp(-hz * hz / (lineW * lineW * 2.5)) * 0.9 + exp(-abs(hz) * 60.0) * 0.18;
+        col += mix(RIM, glow.rgb, 0.5) * hzLine * bright * intro;
     }
 
-    // a whisper of grain, fixed (no banding in the dark gradients; it never crawls)
+    // a whisper of grain, fixed per pixel (no banding; it never crawls)
     col += (hash(floor(s * resolution)) - 0.5) * 0.006;
     fragColor = vec4(max(col, vec3(0.0)), 1.0) * qt_Opacity;
 }

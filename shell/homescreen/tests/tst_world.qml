@@ -50,6 +50,20 @@ Item {
             verify(w.sleeping);
         }
     
+        function test_owns_by_default() {
+            const w = createTemporaryObject(worldComponent, stage);
+            compare(w.cover, 1, "the black hole owns the background until a picture takes it");
+            compare(w.effect.morph, 1);
+            compare(w.effect.hasArt, 0);
+        }
+
+        function test_handing_feeds_the_shader() {
+            const w = createTemporaryObject(worldComponent, stage, { artSource: stage, artRect: Qt.rect(0, 0, 1, 0.5), handing: true, cover: 0.4 });
+            compare(w.effect.hasArt, 1);
+            compare(w.effect.morph, 0.4);
+            compare(w.effect.artRect, Qt.vector4d(0, 0, 1, 0.5));
+        }
+
         function test_pulse_decays() {
             const w = createTemporaryObject(worldComponent, stage);
             w.pulseAt(Qt.point(0.3, 0.4), 1);
@@ -74,20 +88,6 @@ Item {
             w.focusRect = Qt.rect(0.7, 0.1, 0.1, 0.1);
             verify(w.effect.focusRect.x < 0.2, "not there at once");
             tryVerify(() => Math.abs(w.effect.focusRect.x - 0.7) < 0.01, 350, "there within 350 ms");
-        }
-
-        function test_tab_eases() {
-            const w = createTemporaryObject(worldComponent, stage);
-            w.tab = 2;
-            verify(w.effect.tab < 0.5);
-            tryVerify(() => Math.abs(w.effect.tab - 2) < 0.01, 700);
-        }
-
-        function test_reflection_scales_with_window() {
-            const w = createTemporaryObject(freeWorldComponent, stage, { uiSource: stage, uiRect: Qt.rect(0, 0, 1, 0.5) });
-            compare(w.uiTexture.textureSize, Qt.size(Math.round(stage.width / 4), Math.round(stage.height * 0.5 / 4)));
-            w.width = 3840; w.height = 2160;
-            compare(w.uiTexture.textureSize, Qt.size(960, 270));
         }
 
         function test_reduced_motion_no_ripple() {

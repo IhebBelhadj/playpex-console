@@ -47,15 +47,40 @@ Item {
     // where the next picture comes from: -1 the left, 1 the right, 0 still
     // (set it before changing `source`; it's used once)
     property real travel: 0
-    // the theme (docs/themes.md): a picture leaving for its ground is pulled
-    // into its morph point, one coming back grows out of it (morph.js)
-    property var theme: null
-    // the morph point and circle in this item (0 to 1, y down; item heights),
-    // the home maps the theme's screen point onto the backdrop
-    property point morphPoint: Qt.point(0.93, 0.5)
-    property real morphRadius: 0.3
-    readonly property color morphAccent: theme && theme.colors ? theme.colors.accent : "#FFC107"
-    readonly property bool morphing: slotA.morphRunning || slotB.morphRunning
+    // who owns the background (ui/world): 1 the world's black hole (no
+    // picture here), 0 this picture; between, the handover, which the world
+    // draws (it takes this item as a texture while `handing`): a picture leaving
+    // for nothing is taken into the black hole, one arriving emerges from it
+    // (morph.js). Between two pictures, the usual fade; the world stays out.
+    property real cover: 1
+    property bool handing: false
+    readonly property bool morphing: handing
+    readonly property var slots: [slotA, slotB]
+    // the picture being taken (drawn until the world has it)
+    property Item leaving: null
+
+    NumberAnimation {
+        id: coverAnim
+        target: root
+        property: "cover"
+        onFinished: root.handed()
+    }
+    function handed() {
+        root.handing = false;
+        if (root.leaving && root.leaving !== root.front) root.leaving.clear();
+        root.leaving = null;
+    }
+    // the world takes the background back (to 1) or gives it (to 0)
+    function hand(to, duration, easing, viaWorld) {
+        coverAnim.stop();
+        root.handing = viaWorld && root.cover !== to;
+        coverAnim.from = root.cover;
+        coverAnim.to = to;
+        // from where an interrupted handover left it
+        coverAnim.duration = Math.max(1, duration * Math.abs(to - root.cover));
+        coverAnim.easing.type = easing;
+        coverAnim.start();
+    }
 
     readonly property string depthDir: String(StandardPaths.writableLocation(StandardPaths.GenericCacheLocation)) + "/playpex-console/depth/"
     function depthFor(url) {
@@ -79,18 +104,34 @@ Item {
     // called by a slot once its image is ready (or failed, or empty)
     function promote(slot) {
         const old = front;
-        const how = MorphPlan.plan(old && old !== slot ? old.wanted : "", slot.wanted, root.theme, root.reduceMotion);
+        // a handover cut short: the picture it was taking goes at once
+        if (root.leaving && root.leaving !== slot) root.leaving.clear();
+        root.leaving = null;
+        const shown = old && old !== slot && old.opacity > 0 ? old.wanted : "";
+        const how = MorphPlan.plan(shown, slot.wanted, root.reduceMotion);
+        const picture = slot.wanted.toString() !== "";
         front = slot;
         slot.z = 0;
         slot.opacity = 1;
         slot.startZoom(root.travel);
         root.travel = 0;
-        if (how.kind === "morph-in") slot.morphIn(how.duration);
-        else slot.settle();
-        if (old && old !== slot) {
+        if (how.kind === "morph-out") {
+            // the black hole takes it: the picture stays drawn (by the world) until it's gone
             old.z = 1;
-            if (how.kind === "morph-out") old.morphOut(how.duration);
-            else old.fadeOut(how.duration || ConsoleTheme.backdropFadeDuration);
+            old.freeze();
+            root.leaving = old;
+            root.hand(1, how.duration, Easing.InOutCubic, true);
+        } else if (how.kind === "morph-in") {
+            // the picture emerges from the black hole
+            if (old && old !== slot) old.clear();
+            root.hand(0, how.duration, Easing.OutCubic, true);
+        } else {
+            if (old && old !== slot) {
+                old.z = 1;
+                old.fadeOut(how.duration || ConsoleTheme.backdropFadeDuration);
+            }
+            // a short fade (reduced motion) or a picture to a picture: no horizon
+            root.hand(picture ? 0 : 1, how.duration || 300, Easing.InOutQuad, false);
         }
         if (slot.wanted.toString() !== "" && slot.depthMix === 0 && root.depth) askLater.restart();
     }
@@ -140,53 +181,24 @@ Item {
         property real glide: 0
         // 0: flat, 1: in depth (fades in when the map comes late)
         property real depthMix: 0
-        // 0: the picture; 1: pulled into the theme's point (morph.frag)
-        property real morph: 0
-        readonly property bool morphRunning: morphAnim.running
-
-        layer.enabled: slot.morph > 0.001
-        layer.effect: ShaderEffect {
-            property real progress: slot.morph
-            property point point: slot.backdrop.morphPoint
-            property real radius: slot.backdrop.morphRadius
-            property real aspect: height > 0 ? width / height : 1
-            property color accent: slot.backdrop.morphAccent
-            fragmentShader: Qt.resolvedUrl("../../shaders/morph.frag.qsb")
-        }
-
-        // pulled into the point, then unloaded
-        function morphOut(duration) {
+        // held still while the world takes it
+        function freeze() {
             zoom.stop();
             arrive.stop();
-            morphAnim.stop();
-            morphAnim.from = slot.morph;
-            morphAnim.to = 1;
-            morphAnim.duration = duration * (1 - slot.morph);
-            morphAnim.easing.type = Easing.InOutCubic;
-            morphAnim.leaving = true;
-            morphAnim.start();
+            fade.stop();
         }
-        // grown out of the point (from where a morph left it, else from the point)
-        function morphIn(duration) {
-            morphAnim.stop();
-            const from = slot.morph > 0.001 ? slot.morph : 1;
-            slot.morph = from;
-            morphAnim.from = from;
-            morphAnim.to = 0;
-            morphAnim.duration = duration * from;
-            morphAnim.easing.type = Easing.OutCubic;
-            morphAnim.leaving = false;
-            morphAnim.start();
-        }
-        // shown as it is (a fade brought it)
-        function settle() {
-            morphAnim.stop();
-            slot.morph = 0;
+        // gone, unloaded
+        function clear() {
+            freeze();
+            slot.opacity = 0;
+            if (slot.backdrop.front !== slot) {
+                image.source = "";
+                depthImage.source = "";
+            }
         }
 
         function load(url) {
             fade.stop();
-            morphAnim.stop();
             zoom.stop();
             arrive.stop();
             mix.stop();
@@ -236,7 +248,6 @@ Item {
         function fadeOut(duration) {
             zoom.stop();              // frozen where it was, as in Playpex
             arrive.stop();
-            morphAnim.stop();
             fade.duration = duration;
             fade.restart();
         }
@@ -322,20 +333,6 @@ Item {
             to: 1
             duration: 900
             easing.type: Easing.InOutQuad
-        }
-
-        NumberAnimation {
-            id: morphAnim
-            property bool leaving: false
-            target: slot
-            property: "morph"
-            onFinished: {
-                if (!leaving || slot.backdrop.front === slot) return;
-                slot.opacity = 0;
-                slot.morph = 0;
-                image.source = "";
-                depthImage.source = "";
-            }
         }
 
         NumberAnimation {

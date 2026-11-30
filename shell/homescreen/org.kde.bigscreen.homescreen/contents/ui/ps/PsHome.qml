@@ -395,19 +395,10 @@ FocusScope {
     property string currentId: ""
     onCurrentIndexChanged: { currentId = current ? current.id : ""; leanLater.restart(); }
 
-    // ── the world answers the UI (ui/world): what stands on its floor (the row
-    // down to the buttons), the focused item's light, a ripple on each move,
-    // the tab gliding its light ──
-    Binding { target: world; property: "tab"; value: Math.max(0, root.categoryIndex) }
+    // ── the world answers the UI (ui/world): the rim's light leans toward
+    // what has the focus, and brightens a little on each move ──
     function uv(r) {
         return Qt.rect(r.x / root.width, r.y / root.height, r.width / root.width, r.height / root.height);
-    }
-    // the row down to the buttons stands on the floor (follows the layout)
-    Binding {
-        target: world
-        property: "uiRect"
-        value: root.height > 0 ? Qt.rect(0, row.y / root.height, 1,
-            Math.max(1, hero.y + heroContent.height + 24 * root.u - row.y) / root.height) : Qt.rect(0, 0, 0, 0)
     }
     function lean(ripple) {
         const w = root.Window.window;
@@ -507,8 +498,14 @@ FocusScope {
         id: world
         anchors.fill: parent
         running: root.visible && root.Window.active
-        // the home's content stands on the floor and is mirrored in it
-        uiSource: depth
+        // the black hole owns the background unless the art has a picture;
+        // between the two, it draws the art through its horizon
+        cover: art.cover
+        handing: art.handing
+        artSource: art
+        artRect: root.width > 0 && root.height > 0
+            ? Qt.rect(backdrop.x / root.width, backdrop.y / root.height, backdrop.width / root.width, backdrop.height / root.height)
+            : Qt.rect(0, 0, 0, 0)
     }
 
     // ── the focused app's wide art, behind the top of the home ──
@@ -535,12 +532,6 @@ FocusScope {
             anchors.fill: parent
             source: backdrop.source
             mask: fade
-            // the theme's morph point is on the screen; the backdrop is the top band
-            theme: Themes.current
-            morphPoint: Themes.current.morph
-                ? Qt.point(Themes.current.morph.x, Themes.current.morph.y * root.height / Math.max(1, backdrop.height))
-                : Qt.point(0.9, 0.5)
-            morphRadius: Themes.current.morph ? Themes.current.morph.radius * root.height / Math.max(1, backdrop.height) : 0.3
         }
 
         // the fade: a left-to-right ramp, cut by a top-to-bottom one

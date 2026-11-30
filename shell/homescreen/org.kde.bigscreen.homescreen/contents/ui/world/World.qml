@@ -1,12 +1,13 @@
-// The console's world (docs/superpowers/specs/2026-11-30-console-world-design.md),
-// "the lacquer": world.frag over the whole item, at the window's own resolution
-// (no layer), alive while it's seen. Behind the home, "Choose a profile" and
-// the start. The home tells it about the UI on top:
-//   uiSource, uiRect   what stands on the floor (an item laid over the world at
-//                      its origin) and where, in uv: mirrored in the floor
-//   focusRect          the focused item, in uv: its light pools on the floor
-//   pulseAt(p, s)      a ripple from p (uv), strength 1 a move, 2 a launch
-//   tab                the tab's index: the key light glides
+// The console's world (docs/superpowers/specs/2026-11-30-console-world-design.md):
+// the black hole, world.frag over the whole item at the window's own
+// resolution (no layer), alive while it's seen. Behind the home, "Choose a
+// profile" and the start. What it's told:
+//   cover              1: it owns the background; 0: it yields (a picture has
+//                      it); between: the handover
+//   artSource, artRect while `handing`, the picture it draws through its
+//                      horizon (an item, and where it sits, in uv)
+//   focusRect          the focused item, in uv: the rim's light leans to it
+//   pulseAt(p, s)      a move (1) or a launch (2): the rim brightens a little
 import QtQuick
 import "../theme"
 
@@ -20,14 +21,14 @@ Item {
     property color accent: Themes.current.colors.accent
     property color glow: Themes.current.colors.glow
 
-    property Item uiSource: null
-    property rect uiRect: Qt.rect(0, 0, 0, 0)
+    property real cover: 1
+    property Item artSource: null
+    property rect artRect: Qt.rect(0, 0, 0, 0)
+    property bool handing: false
     property rect focusRect: Qt.rect(0, 0, 0, 0)
     property real focusGlow: 1
-    property real tab: 0
     property point pulseOrigin: Qt.point(0.5, 0.5)
     property real pulse: 0
-    readonly property alias uiTexture: uiTex
 
     function pulseAt(p, strength) {
         if (PlaypexTheme.reduceMotion) return;
@@ -38,34 +39,17 @@ Item {
         root.pulse = strength;
         pulseDecay.start();
     }
-    // OutQuad: the shader takes its root, a steady travel and fade
     NumberAnimation { id: pulseDecay; target: root; property: "pulse"; to: 0; easing.type: Easing.OutQuad }
 
-    // the UI's answers, eased (the focus 300 ms, the tab 600 ms)
+    // the focus, eased (400 ms): the light glides to it
     property real fx: focusRect.x
     property real fy: focusRect.y
     property real fw: focusRect.width
     property real fh: focusRect.height
-    property real easedTab: tab
-    Behavior on fx { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on fy { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on fw { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on fh { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-    Behavior on easedTab { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 600; easing.type: Easing.InOutCubic } }
-
-    // what stands on the floor, at a quarter of the window
-    ShaderEffectSource {
-        id: uiTex
-        visible: false
-        sourceItem: root.uiSource
-        hideSource: false
-        live: true
-        sourceRect: Qt.rect(root.uiRect.x * root.width, root.uiRect.y * root.height,
-                            root.uiRect.width * root.width, root.uiRect.height * root.height)
-        textureSize: Qt.size(Math.max(1, Math.round(root.uiRect.width * root.width / 4)),
-                             Math.max(1, Math.round(root.uiRect.height * root.height / 4)))
-        smooth: true
-    }
+    Behavior on fx { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on fy { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on fw { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on fh { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
 
     readonly property real time: WorldClock.time
     readonly property bool sleeping: !(running && visible && !PlaypexTheme.reduceMotion)
@@ -82,7 +66,17 @@ Item {
     Component.onCompleted: count()
     Component.onDestruction: if (root.counted) WorldClock.awake -= 1
 
-    // the textures Tasks 2 and 3 feed; until then, nothing (transparent)
+    // the picture during a handover, as the art item draws it
+    ShaderEffectSource {
+        id: artTex
+        visible: false
+        sourceItem: root.handing ? root.artSource : null
+        // the picture is drawn here only, never twice
+        hideSource: true
+        live: true
+        smooth: true
+    }
+    // nothing (transparent), for the samplers not in use
     Item { id: nothing; width: 1; height: 1; visible: false }
     ShaderEffectSource { id: blank; sourceItem: nothing; textureSize: Qt.size(1, 1); hideSource: true; visible: false }
 
@@ -98,15 +92,14 @@ Item {
         property real focusGlow: root.focusGlow
         property point pulseOrigin: root.pulseOrigin
         property real pulse: root.pulse
-        property real tab: root.easedTab
-        property vector4d uiRect: root.uiSource ? Qt.vector4d(root.uiRect.x, root.uiRect.y, root.uiRect.width, root.uiRect.height)
-                                                : Qt.vector4d(0, 0, 0, 0)
-        property vector4d artRect: Qt.vector4d(0, 0, 0, 0)
-        property real morph: 0
+        property real tab: 0
+        property vector4d uiRect: Qt.vector4d(0, 0, 0, 0)
+        property vector4d artRect: Qt.vector4d(root.artRect.x, root.artRect.y, root.artRect.width, root.artRect.height)
+        property real morph: root.cover
         property real morphDir: 1
-        property real hasArt: 0
-        property var ui: root.uiSource ? uiTex : blank
-        property var art: blank
+        property real hasArt: root.handing && root.artSource ? 1 : 0
+        property var ui: blank
+        property var art: root.handing && root.artSource ? artTex : blank
         fragmentShader: Qt.resolvedUrl("../../shaders/world.frag.qsb")
     }
 }
