@@ -920,7 +920,8 @@ FocusScope {
             id: row
             focus: true
             visible: !root.watching
-            opacity: library.open || root.loadingRow ? 0 : 1
+            // on the tabs it waits, toned down: the tabs lead
+            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.6 * depth.quiet)
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: 0
             y: 180 * root.u
@@ -1068,7 +1069,7 @@ FocusScope {
         Item {
             id: hero
             visible: !root.watching
-            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.65 * depth.quiet)
+            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.8 * depth.quiet)
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: root.leftMargin
             y: row.y + row.height + 150 * root.u
@@ -1390,6 +1391,7 @@ FocusScope {
         u: root.u
         translate: root.translate
         displayFont: root.displayFont
+        focusRect: world.focusRect
     }
 
     // More: how an app looks, off the home, added to its row

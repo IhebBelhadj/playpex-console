@@ -116,5 +116,12 @@ Item {
             w.zone = "quick";
             compare(w.effect.depth, 2);
         }
+
+        function test_engulf_feeds_the_shader() {
+            const w = createTemporaryObject(worldComponent, stage);
+            compare(w.effect.engulf, 0, "at rest it stays half off the edge");
+            w.engulf = 0.5;
+            compare(w.effect.engulf, 0.5);
+        }
     }
 }

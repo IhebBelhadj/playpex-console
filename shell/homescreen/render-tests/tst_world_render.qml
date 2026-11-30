@@ -171,6 +171,20 @@ Item {
             verify(near > back * 1.08 && back > far * 1.08, "smaller each step back: " + near + " " + back + " " + far);
         }
 
+        function test_engulf_takes_the_screen() {
+            const w = createTemporaryObject(worldComponent, stage, { engulf: 1 });
+            wait(300);
+            const img = grabImage(stage);
+            let dark = 0, n = 0;
+            for (let y = 0; y < img.height; y += 4)
+                for (let x = 0; x < img.width; x += 4) {
+                    const p = img.pixel(x, y);
+                    if ((p.r + p.g + p.b) / 3 * 255 < 15) dark++;
+                    n++;
+                }
+            verify(dark / n > 0.97, "the black hole's face fills the screen: " + (dark / n).toFixed(3));
+        }
+
         function test_horizon_echo_rings() {
             const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.5 });
             wait(300);

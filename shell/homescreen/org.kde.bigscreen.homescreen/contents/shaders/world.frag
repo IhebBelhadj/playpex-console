@@ -16,6 +16,8 @@
 // fast, its rim flashing, and settles back slowly.
 // It has depth: as the focus moves up to the tabs and quick settings, the
 // camera pulls back a step at a time (`depth`), and comes back with it.
+// When an app with no art opens, it grows over the whole screen (`engulf`)
+// and the app starts from inside it.
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -40,6 +42,7 @@ layout(std140, binding = 0) uniform buf {
     float morph;       // the cover: 1 the black hole owns, 0 it yields
     float wake;        // the gulp after the black hole lands: 0 → 1, linear; 1 none
     float hasArt;      // 1 while the picture is handed over here
+    float engulf;      // 0 at rest, 1: it has grown over the whole screen (an app with no art opening)
 };
 
 layout(binding = 1) uniform sampler2D ui;
@@ -71,6 +74,9 @@ void main() {
     float wk = clamp(wake, 0.0, 1.0);
     float gulp = (1.0 - exp(-wk * 25.0)) * pow(1.0 - wk, 2.5) / 0.705;
     float R = 0.62 * zoom * (1.0 + 0.07 * gulp) * (1.0 + 0.006 * sin(time * 0.57));
+    // engulf: it grows until its face covers the farthest corner
+    float reach = max(length(toPlane(vec2(0.0, 0.0), asp) - c), length(toPlane(vec2(0.0, 1.0), asp) - c)) * 1.03;
+    R = mix(R, reach, clamp(engulf, 0.0, 1.0));
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);

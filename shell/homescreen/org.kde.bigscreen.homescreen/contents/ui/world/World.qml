@@ -8,6 +8,8 @@
 //                      horizon (an item, and where it sits, in uv)
 //   focusRect          the focused item, in uv: the rim's light leans to it
 //   pulseAt(p, s)      a move (1) or a launch (2): the rim brightens a little
+//   engulf             0 at rest; 1: grown over the whole screen (an app with
+//                      no art opening from inside it)
 //   zone               where the focus is: "content" (close up), "tabs" (one
 //                      step back), "quick" (quick settings: two); the black
 //                      hole recedes and comes back like a camera moving
@@ -35,6 +37,7 @@ Item {
     property point pulseOrigin: Qt.point(0.5, 0.5)
     property real pulse: 0
     property string zone: "content"
+    property real engulf: 0
     readonly property real depthTarget: zone === "quick" ? 2 : zone === "tabs" ? 1 : 0
     // eased: pulling back glides (450 ms), coming forward arrives a little longer (550 ms)
     property real depth: depthTarget
@@ -111,6 +114,7 @@ Item {
         property real morph: root.cover
         property real wake: root.wake
         property real hasArt: root.handing && root.artSource ? 1 : 0
+        property real engulf: root.engulf
         property var ui: blank
         property var art: root.handing && root.artSource ? artTex : blank
         fragmentShader: Qt.resolvedUrl("../../shaders/world.frag.qsb")

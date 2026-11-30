@@ -2,11 +2,12 @@
 // plan, the approval gates):
 //
 //   QT_QPA_PLATFORM=xcb QML_XHR_ALLOW_FILE_READ=1 /usr/lib/qt6/bin/qml \
-//       shell/homescreen/tools/record-world.qml -- <frames dir> <world|home|steps> <seconds>
+//       shell/homescreen/tools/record-world.qml -- <frames dir> <world|home|steps|launch> <seconds>
 //   ffmpeg -framerate <fps it prints> -i <frames dir>/%04d.png -pix_fmt yuv420p out.mp4
 //
 // world: the world alone; home: the home on Apps, still; steps: the home
-// stepping along Apps and across the tabs (the UI and the world together).
+// stepping along Apps and across the tabs (the UI and the world together);
+// launch: Chrome (no art) opening from inside the black hole.
 import QtQuick
 import QtQuick.Window
 import "../org.kde.bigscreen.homescreen/contents/ui/world" as World
@@ -40,6 +41,8 @@ Window {
                              { id: "files", name: "Files", icon: "folder", category: "apps" },
                              { id: "library", name: "Library", icon: "folder", category: "apps" }] })
             Component.onCompleted: setCategory(2)
+            // launch: Chrome opens after a moment
+            Timer { interval: 300; running: w.mode === "launch" && w.started; onTriggered: home.launch(home.current, null) }
             // steps: one move a second (right along Apps, then the tabs)
             Timer {
                 interval: 1000; repeat: true; running: w.mode === "steps" && w.started
