@@ -269,6 +269,11 @@ fi
 install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
 # the games added on the console (Games › Add a game): their files, their art
 install -m755 "$HERE/games/playpex-games" /usr/local/bin/playpex-games
+
+step "Themes (playpex-themes; the console's in the home, others in the system and the TV user's folders)"
+install -m755 "$HERE/themes/playpex-themes" /usr/local/bin/playpex-themes
+install -d /usr/local/share/playpex-console/themes
+install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.local/share/playpex-console" "$TV_HOME/.local/share/playpex-console/themes"
 # backdrops in depth: playpex-depth makes a depth map per picture (once, in the
 # background, as art is added or first shown) with Depth Anything V2 Small
 # (Apache-2.0, int8 ONNX) on ONNX Runtime. Without them the home shows its

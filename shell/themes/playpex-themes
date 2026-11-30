@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""playpex-themes: the console's themes (docs/themes.md).
+
+  playpex-themes list <built-in dir>   every theme, built in, then system, then
+                                       the user's (a later one wins an id), as
+                                       one JSON line {"themes": [...], "invalid": [...]}
+  playpex-themes check <dir>           exit 0 if the theme in <dir> is valid,
+                                       else 1 and the reason on stderr
+
+The rules are the same as ui/theme/themes.js normalize(), plus: the files a
+theme names must exist. One bad theme never fails the list.
+"""
+import json
+import os
+import re
+import sys
+
+VERSION = 1
+ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+COLOR = re.compile(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+GLSL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+RESERVED = {"time", "intro", "resolution", "focus", "tab", "pulse", "source"}
+COLOR_KEYS = ("ground", "accent", "glow", "glass")
+
+
+def system_dir():
+    return os.environ.get("PLAYPEX_THEMES_SYSTEM", "/usr/local/share/playpex-console/themes")
+
+
+def user_dir():
+    if os.environ.get("PLAYPEX_THEMES_USER"):
+        return os.environ["PLAYPEX_THEMES_USER"]
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data, "playpex-console", "themes")
+
+
+class Invalid(Exception):
+    pass
+
+
+def inside(folder, path, what):
+    """a file named by the theme, inside its folder, that exists"""
+    p = str(path or "")
+    if not p or p.startswith("/") or "\\" in p or re.match(r"^[a-z]+:", p, re.I) \
+            or any(part in ("..", "") for part in p.split("/")):
+        raise Invalid(what + " must be a file inside the theme's folder")
+    full = os.path.join(folder, p)
+    if not os.path.isfile(full):
+        raise Invalid(what + " (" + p + ") is missing")
+    if not os.path.realpath(full).startswith(os.path.realpath(folder) + os.sep):
+        raise Invalid(what + " leaves the theme's folder")
+    return full
+
+
+def check(folder):
+    """the manifest of the theme in folder, or Invalid"""
+    try:
+        with open(os.path.join(folder, "theme.json"), encoding="utf-8") as f:
+            m = json.load(f)
+    except FileNotFoundError:
+        raise Invalid("no theme.json")
+    except (ValueError, UnicodeDecodeError) as e:
+        raise Invalid("theme.json is not JSON: " + str(e))
+    if not isinstance(m, dict):
+        raise Invalid("theme.json is not an object")
+    if m.get("version") != VERSION:
+        raise Invalid("unknown version %r (this console reads version %d)" % (m.get("version"), VERSION))
+    if not isinstance(m.get("id"), str) or not ID.match(m["id"]):
+        raise Invalid("id must be lower-case letters, digits and dashes")
+    for k, v in (m.get("colors") or {}).items():
+        if k in COLOR_KEYS and not (isinstance(v, str) and COLOR.match(v)):
+            raise Invalid("colors.%s is not a #rrggbb colour" % k)
+    g = m.get("ground")
+    if g is not None:
+        if not isinstance(g, dict):
+            raise Invalid("ground must be an object or null")
+        kind = g.get("kind") or ("shader" if g.get("shader") else "")
+        if kind != "shader":
+            raise Invalid('ground.kind must be "shader"')
+        inside(folder, g.get("shader"), "ground.shader")
+        for name, v in (g.get("uniforms") or {}).items():
+            if name in RESERVED or name.startswith("qt_"):
+                raise Invalid("uniform %s is the console's own" % name)
+            if not GLSL_NAME.match(name):
+                raise Invalid("uniform %s is not a GLSL name" % name)
+            ok = (isinstance(v, str) and COLOR.match(v)) or (isinstance(v, (int, float)) and not isinstance(v, bool))
+            if not ok:
+                raise Invalid("uniform %s must be a #rrggbb colour or a number" % name)
+    mo = m.get("morph")
+    if mo is not None:
+        if not (isinstance(mo, dict) and all(isinstance(mo.get(k), (int, float)) and 0 <= mo[k] <= 1 for k in ("x", "y", "radius"))):
+            raise Invalid("morph needs x, y and radius between 0 and 1")
+    for k, v in (m.get("sounds") or {}).items():
+        inside(folder, v, "sounds." + k)
+    return m
+
+
+def scan(root, origin, themes, invalid):
+    if not os.path.isdir(root):
+        return
+    for name in sorted(os.listdir(root)):
+        folder = os.path.join(root, name)
+        if not os.path.isdir(folder):
+            continue
+        url = "file://" + os.path.abspath(folder) + "/"
+        try:
+            m = check(folder)
+        except Invalid as e:
+            invalid.append({"dir": url, "reason": str(e)})
+            continue
+        entry = {"dir": url, "origin": origin, "manifest": m}
+        for i, t in enumerate(themes):
+            if t["manifest"]["id"] == m["id"]:
+                themes[i] = entry
+                break
+        else:
+            themes.append(entry)
+
+
+def main(argv):
+    if len(argv) >= 3 and argv[1] == "list":
+        themes, invalid = [], []
+        scan(argv[2], "builtin", themes, invalid)
+        scan(system_dir(), "system", themes, invalid)
+        scan(user_dir(), "user", themes, invalid)
+        print(json.dumps({"themes": themes, "invalid": invalid}))
+        return 0
+    if len(argv) >= 3 and argv[1] == "check":
+        try:
+            m = check(argv[2])
+        except Invalid as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        print(m["id"])
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

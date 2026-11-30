@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "template",
+  "name": "Template",
+  "author": "You",
+  "colors": { "ground": "#141414", "accent": "#FFC107", "glow": "#FFFFFF" },
+  "ground": {
+    "shader": "ground.frag.qsb",
+    "speed": 1.0,
+    "uniforms": { "tint": "#FFC107", "strength": 1.0 }
+  }
+}
