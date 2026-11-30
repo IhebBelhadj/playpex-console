@@ -359,6 +359,8 @@ FocusScope {
 
     // a running app is switched to at once; another opens through the launch screen
     function launch(app, rect) {
+        // a launch: the strongest ripple, from the tile
+        if (rect) world.pulseAt(Qt.point((rect.x + rect.width / 2) / root.width, (rect.y + rect.height) / root.height), 2);
         // the console's own apps (Downloads, Files) are screens of the home
         if (app.builtin) {
             sounds.play(sounds.select);
@@ -393,19 +395,33 @@ FocusScope {
     property string currentId: ""
     onCurrentIndexChanged: { currentId = current ? current.id : ""; leanLater.restart(); }
 
-    // ── the theme's ground answers the controller (docs/themes.md): the
-    // light leans toward what has the focus, with a small pulse on each move ──
-    Binding { target: Themes; property: "tab"; value: Math.max(0, root.categoryIndex); when: root.visible }
-    function lean() {
+    // ── the world answers the UI (ui/world): what stands on its floor (the row
+    // down to the buttons), the focused item's light, a ripple on each move,
+    // the tab gliding its light ──
+    Binding { target: world; property: "tab"; value: Math.max(0, root.categoryIndex) }
+    function uv(r) {
+        return Qt.rect(r.x / root.width, r.y / root.height, r.width / root.width, r.height / root.height);
+    }
+    // the row down to the buttons stands on the floor (follows the layout)
+    Binding {
+        target: world
+        property: "uiRect"
+        value: root.height > 0 ? Qt.rect(0, row.y / root.height, 1,
+            Math.max(1, hero.y + heroContent.height + 24 * root.u - row.y) / root.height) : Qt.rect(0, 0, 0, 0)
+    }
+    function lean(ripple) {
         const w = root.Window.window;
         let item = w ? w.activeFocusItem : null;
         // in the row the focus stays on the row: the current tile is the one
         if (item && (item === row || row.activeFocus) && !root.watching) item = tileRepeater.itemAt(root.currentIndex) || item;
         if (!item || !root.visible || root.width <= 0) return;
-        const c = item.mapToItem(root, item.width / 2, item.height / 2);
-        Themes.focusAt = Qt.point(Math.max(0, Math.min(1, c.x / root.width)), Math.max(0, Math.min(1, c.y / root.height)));
-        Themes.nudge();
+        const r = item.mapToItem(root, 0, 0, item.width, item.height);
+        world.focusRect = root.uv(r);
+        if (ripple !== false) world.pulseAt(Qt.point((r.x + r.width / 2) / root.width, (r.y + r.height) / root.height), 1);
     }
+    onWidthChanged: leanQuiet.restart()
+    onHeightChanged: leanQuiet.restart()
+    Timer { id: leanQuiet; interval: 16; onTriggered: root.lean(false) }
     // after the layout has moved (the row slides as the focus moves)
     Timer { id: leanLater; interval: 16; onTriggered: root.lean() }
     Connections {
@@ -491,6 +507,8 @@ FocusScope {
         id: world
         anchors.fill: parent
         running: root.visible && root.Window.active
+        // the home's content stands on the floor and is mirrored in it
+        uiSource: depth
     }
 
     // ── the focused app's wide art, behind the top of the home ──
