@@ -8,6 +8,9 @@
 //                      horizon (an item, and where it sits, in uv)
 //   focusRect          the focused item, in uv: the rim's light leans to it
 //   pulseAt(p, s)      a move (1) or a launch (2): the rim brightens a little
+//   zone               where the focus is: "content" (close up), "tabs" (one
+//                      step back), "quick" (quick settings: two); the black
+//                      hole recedes and comes back like a camera moving
 import QtQuick
 import "../theme"
 
@@ -31,6 +34,14 @@ Item {
     property real focusGlow: 1
     property point pulseOrigin: Qt.point(0.5, 0.5)
     property real pulse: 0
+    property string zone: "content"
+    readonly property real depthTarget: zone === "quick" ? 2 : zone === "tabs" ? 1 : 0
+    // eased: pulling back glides (450 ms), coming forward arrives a little longer (550 ms)
+    property real depth: depthTarget
+    Behavior on depth {
+        enabled: !PlaypexTheme.reduceMotion
+        NumberAnimation { duration: root.depthTarget < root.depth ? 550 : 450; easing.type: Easing.OutCubic }
+    }
 
     function pulseAt(p, strength) {
         if (PlaypexTheme.reduceMotion) return;
@@ -94,7 +105,7 @@ Item {
         property real focusGlow: root.focusGlow
         property point pulseOrigin: root.pulseOrigin
         property real pulse: root.pulse
-        property real tab: 0
+        property real depth: root.depth
         property vector4d uiRect: Qt.vector4d(0, 0, 0, 0)
         property vector4d artRect: Qt.vector4d(root.artRect.x, root.artRect.y, root.artRect.width, root.artRect.height)
         property real morph: root.cover

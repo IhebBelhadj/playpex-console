@@ -504,6 +504,8 @@ FocusScope {
         handing: art.handing
         wake: art.wake
         artSource: art
+        // depth: a step back on the tabs, two in quick settings
+        zone: root.quickOpen ? "quick" : (tabs.activeFocus || utilities.activeFocus) ? "tabs" : "content"
         artRect: root.width > 0 && root.height > 0
             ? Qt.rect(backdrop.x / root.width, backdrop.y / root.height, backdrop.width / root.width, backdrop.height / root.height)
             : Qt.rect(0, 0, 0, 0)

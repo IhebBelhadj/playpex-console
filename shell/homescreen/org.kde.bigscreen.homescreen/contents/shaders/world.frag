@@ -14,6 +14,8 @@
 // horizon ripples as it moves: the picture rings like water near it, and three
 // echoes trail it. When the black hole lands it gulps (`wake`): it swells
 // fast, its rim flashing, and settles back slowly.
+// It has depth: as the focus moves up to the tabs and quick settings, the
+// camera pulls back a step at a time (`depth`), and comes back with it.
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -32,7 +34,7 @@ layout(std140, binding = 0) uniform buf {
     float focusGlow;   // 0..1: how much the light leans
     vec2 pulseOrigin;  // screen uv, y down
     float pulse;       // 1 on a move (2 on a launch), decaying to 0
-    float tab;         // the tab's index, eased (unused)
+    float depth;       // how far the camera has pulled back: 0 a section, 1 the tabs, 2 quick settings
     vec4 uiRect;       // unused
     vec4 artRect;      // the backdrop picture, screen uv
     float morph;       // the cover: 1 the black hole owns, 0 it yields
@@ -59,11 +61,16 @@ void main() {
     vec2 p = toPlane(s, asp);
 
     // the world, half off the right edge
-    vec2 c = vec2(asp * 0.5 + 0.12, 0.02);
+    // depth: the camera pulls back, so the world shrinks into the right edge it
+    // sits on (less of it shows each step); life: it floats (a slow drift) and
+    // breathes (its size, ±0.6%, ~11 s)
+    float zoom = 1.0 - 0.09 * depth;
+    vec2 edgeMid = vec2(asp * 0.5, 0.0);
+    vec2 c = edgeMid + (vec2(0.12, 0.02 + 0.006 * sin(time * 0.37))) * zoom;
     // the gulp: up to +7% in ~80 ms, then a long, heavy settle (no wobble)
     float wk = clamp(wake, 0.0, 1.0);
     float gulp = (1.0 - exp(-wk * 25.0)) * pow(1.0 - wk, 2.5) / 0.705;
-    float R = 0.5 * (1.0 + 0.07 * gulp);
+    float R = 0.5 * zoom * (1.0 + 0.07 * gulp) * (1.0 + 0.006 * sin(time * 0.57));
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);

@@ -2,8 +2,9 @@
 //
 //   QML_XHR_ALLOW_FILE_READ=1 /usr/lib/qt6/bin/qml shell/homescreen/tools/world-live.qml
 //
-// Space: the world alone / the home over it. Left / Right: along the row.
-// Tab: the next tab. F: full screen. Esc: quit.
+// Space: the world alone / the home over it. The arrows drive the home as on
+// the TV (Up: the tabs, then quick settings; Down: back). Tab: the next tab.
+// F: full screen. Esc: quit.
 import QtQuick
 import QtQuick.Window
 import "../org.kde.bigscreen.homescreen/contents/ui/world" as World
@@ -25,6 +26,7 @@ Window {
         id: homeLoader
         anchors.fill: parent
         active: w.withHome
+        focus: true
         sourceComponent: Ps.PsHome {
             id: home
             soundsEnabled: false
@@ -35,21 +37,12 @@ Window {
                              { id: "konsole", name: "Konsole", icon: "konsole", category: "apps" },
                              { id: "files", name: "Files", icon: "folder", category: "apps" },
                              { id: "library", name: "Library", icon: "folder", category: "apps" }] })
-            Component.onCompleted: setCategory(2)
+            focus: true
+            Component.onCompleted: { setCategory(2); Qt.callLater(focusMain); }
         }
     }
-    Item {
-        focus: true
-        Keys.onPressed: (e) => {
-            const h = homeLoader.item;
-            if (e.key === Qt.Key_Escape) Qt.quit();
-            else if (e.key === Qt.Key_Space) w.withHome = !w.withHome;
-            else if (e.key === Qt.Key_F) w.visibility = w.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen;
-            else if (h && e.key === Qt.Key_Tab) h.setCategory((h.categoryIndex + 1) % 3);
-            else if (h && e.key === Qt.Key_Right) h.currentIndex = Math.min(h.currentIndex + 1, h.tiles.length - 1);
-            else if (h && e.key === Qt.Key_Left) h.currentIndex = Math.max(h.currentIndex - 1, 0);
-            else return;
-            e.accepted = true;
-        }
-    }
+    Shortcut { sequence: "Esc"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
+    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: w.withHome = !w.withHome }
+    Shortcut { sequence: "F"; context: Qt.ApplicationShortcut; onActivated: w.visibility = w.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
+    Shortcut { sequence: "Tab"; context: Qt.ApplicationShortcut; onActivated: if (homeLoader.item) homeLoader.item.setCategory((homeLoader.item.categoryIndex + 1) % 3) }
 }

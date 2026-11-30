@@ -96,5 +96,25 @@ Item {
             w.pulseAt(Qt.point(0.3, 0.4), 1);
             compare(w.pulse, 0);
         }
+
+        function test_depth_by_zone() {
+            const w = createTemporaryObject(worldComponent, stage);
+            compare(w.zone, "content");
+            compare(w.effect.depth, 0, "close up in a section");
+            w.zone = "tabs";
+            verify(w.effect.depth < 1, "it pulls back, not jumps");
+            tryVerify(() => w.effect.depth === 1, 600, "one step back on the tabs");
+            w.zone = "quick";
+            tryVerify(() => w.effect.depth === 2, 600, "two in quick settings");
+            w.zone = "content";
+            tryVerify(() => w.effect.depth === 0, 700, "and back");
+        }
+
+        function test_depth_reduced_motion_jumps() {
+            PlaypexTheme.reduceMotion = true;
+            const w = createTemporaryObject(worldComponent, stage);
+            w.zone = "quick";
+            compare(w.effect.depth, 2);
+        }
     }
 }

@@ -134,6 +134,29 @@ Item {
             verify(swollen > rest + 0.015, "the hole swells after it swallows: " + rest.toFixed(3) + " → " + swollen.toFixed(3));
         }
 
+        function test_depth_recedes() {
+            function face(img) {
+                let n = 0;
+                for (let y = 0; y < img.height; y += 4)
+                    for (let x = 0; x < img.width; x += 4) {
+                        const p = img.pixel(x, y);
+                        if ((p.r + p.g + p.b) / 3 * 255 < 15) n++;
+                    }
+                return n;
+            }
+            const w = createTemporaryObject(worldComponent, stage);
+            wait(300);
+            const near = face(grabImage(stage));
+            w.zone = "tabs";
+            wait(700);
+            const back = face(grabImage(stage));
+            w.zone = "quick";
+            wait(700);
+            const far = face(grabImage(stage));
+            console.warn("depth face", near, back, far);
+            verify(near > back * 1.08 && back > far * 1.08, "smaller each step back: " + near + " " + back + " " + far);
+        }
+
         function test_horizon_echo_rings() {
             const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.5 });
             wait(300);
