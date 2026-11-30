@@ -59,4 +59,68 @@ cp -r "$ROOT/shell/themes/template" "$T/template"
 res="$("$ROOT/tools/make-theme.sh" "$T/template")"
 [ "$res" = "ok template" ] || fail "make-theme said '$res'"
 [ -s "$T/template/ground.frag.qsb" ] || fail "no ground.frag.qsb"
+res="$(cd "$T" && "$ROOT/tools/make-theme.sh" --pack "$T/template")"
+[ "$res" = "ok template (template.playpex-theme)" ] && [ -s "$T/template.playpex-theme" ] || fail "make-theme --pack said '$res'"
+
+# ── one-file themes (Task 14) ──
+U2="$T/u2"; mkdir -p "$U2"
+I() { PLAYPEX_THEMES_SYSTEM="$T/system" PLAYPEX_THEMES_USER="$U2" "$CLI" "$@"; }
+"$CLI" pack "$T/template" "$T/template.playpex-theme" >/dev/null || fail "pack"
+r="$(I install "$T/template.playpex-theme")"
+python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"] and r["id"]=="template", r' "$r" || fail "install: $r"
+[ -f "$U2/template/theme.json" ] && [ -f "$U2/template/ground.frag.qsb" ] || fail "installed files"
+I list "$T/builtin" | python3 -c 'import json,sys; r=json.load(sys.stdin); t=[x for x in r["themes"] if x["manifest"]["id"]=="template"]; assert t and t[0]["origin"]=="user", r' || fail "listed as the user's"
+# reinstalling replaces it
+echo stale > "$U2/template/stale.txt"
+I install "$T/template.playpex-theme" | grep -q '"ok": true' || fail "reinstall"
+[ ! -e "$U2/template/stale.txt" ] || fail "reinstall kept the old folder"
+
+bad() {  # bad <name> <python that writes zip at sys.argv[1]>
+    python3 - "$T/$1.playpex-theme" "$T/template" <<PY
+import sys, zipfile, os
+z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED)
+t = sys.argv[2]
+def good():
+    for f in os.listdir(t): z.write(os.path.join(t, f), f)
+$2
+z.close()
+PY
+    r="$(I install "$T/$1.playpex-theme" || true)"
+    python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"] is False and r["reason"], r' "$r" || fail "$1 not refused: $r"
+}
+bad slip 'good(); z.writestr("../evil", "x")'
+[ ! -e "$T/evil" ] && [ ! -e "$U2/evil" ] || fail "zip-slip wrote outside"
+bad abs 'good(); z.writestr("/tmp/evil-abs", "x")'
+bad link 'good()
+i = zipfile.ZipInfo("icons/games.svg"); i.external_attr = (0o120777 << 16); z.writestr(i, "/etc/passwd")'
+bad big 'good()
+with z.open("big.bin", "w", force_zip64=True) as f:
+    chunk = bytes(1 << 20)
+    for _ in range(201): f.write(chunk)'
+bad nojson 'z.writestr("ground.frag.qsb", "x")'
+bad invalid 'z.writestr("theme.json", "{\"version\": 1, \"id\": \"../x\"}")'
+# a damaged file: refused with a reason, not a crash
+python3 - "$T/template.playpex-theme" "$T/corrupt.playpex-theme" <<'PY'
+import sys
+b = bytearray(open(sys.argv[1], "rb").read())
+i = b.find(b"theme.json") + len("theme.json") + 8   # inside the first member's data
+b[i] ^= 0xFF; b[i + 1] ^= 0xFF
+open(sys.argv[2], "wb").write(bytes(b))
+PY
+r="$(I install "$T/corrupt.playpex-theme" || true)"
+python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"] is False, r' "$r" || fail "a damaged file: $r"
+# a work folder left by a crash isn't a theme
+mkdir -p "$U2/.install-crash/theme"
+I list "$T/builtin" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not any(".install-" in i["dir"] for i in r["invalid"]), r["invalid"]' || fail "listed a work folder"
+rm -rf "$U2/.install-crash"
+# one top folder is fine
+python3 - "$T/nested.playpex-theme" "$T/template" <<'PY'
+import sys, zipfile, os
+z = zipfile.ZipFile(sys.argv[1], "w")
+for f in os.listdir(sys.argv[2]): z.write(os.path.join(sys.argv[2], f), "template/" + f)
+z.close()
+PY
+I install "$T/nested.playpex-theme" | grep -q '"ok": true' || fail "a zip with one top folder"
+[ -z "$(ls -A "$U2" | grep '^\.install-')" ] || fail "an install left its work folder"
+[ "$(ls "$U2")" = "template" ] || fail "only the template installed: $(ls "$U2")"
 echo ok

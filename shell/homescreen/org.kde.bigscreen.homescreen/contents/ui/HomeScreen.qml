@@ -738,6 +738,11 @@ Item {
         z: active ? 8 : 0
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
+        // a .playpex-theme: installed for the TV user, then the list read again
+        installTheme: (path, done) => themeHelper.call(["install", path], (reply) => {
+            if (reply && reply.ok) root.loadThemes();
+            done(reply);
+        })
         // back to what had the focus (a picker's screen), else the home
         onDone: Qt.callLater(() => {
             if (settingsScreen.active) settingsScreen.forceActiveFocus();

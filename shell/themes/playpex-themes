@@ -6,12 +6,22 @@
                                        one JSON line {"themes": [...], "invalid": [...]}
   playpex-themes check <dir>           exit 0 if the theme in <dir> is valid,
                                        else 1 and the reason on stderr
+  playpex-themes install <file>        a .playpex-theme (a zip of a theme folder)
+                                       into the user's themes, replacing one of
+                                       the same id: {"ok": true, "id", "name"}
+                                       or {"ok": false, "reason"}
+  playpex-themes pack <dir> <file>     a theme folder into one .playpex-theme
+  playpex-themes remove <id>           deletes a theme the user installed
 
 The rules are the same as ui/theme/themes.js normalize(), plus: the files a
 theme names must exist. One bad theme never fails the list.
 """
 import json
 import shutil
+import stat
+import tempfile
+import zipfile
+import zlib
 import os
 import re
 import sys
@@ -107,7 +117,8 @@ def scan(root, origin, themes, invalid):
         return
     for name in sorted(os.listdir(root)):
         folder = os.path.join(root, name)
-        if not os.path.isdir(folder):
+        # hidden folders: an install's work folder (.install-*), left by a crash
+        if name.startswith(".") or not os.path.isdir(folder):
             continue
         url = "file://" + os.path.abspath(folder) + "/"
         try:
@@ -131,6 +142,107 @@ def scan(root, origin, themes, invalid):
             themes.append(entry)
 
 
+MAX_TOTAL = 200 * 1024 * 1024
+MAX_MEMBERS = 4096
+
+
+def unsafe_name(name):
+    """a member path that could land outside the folder it's unpacked in"""
+    return (not name or name.startswith("/") or "\\" in name or ":" in name.split("/")[0]
+            or any(part == ".." for part in name.split("/")) or "\0" in name)
+
+
+def install(path):
+    """the theme in the zip at path, into the user's folder; its manifest, or Invalid"""
+    try:
+        z = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as e:
+        raise Invalid("not a theme file: " + str(e))
+    with z:
+        infos = z.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise Invalid("too many files in it")
+        total = 0
+        for i in infos:
+            if unsafe_name(i.filename):
+                raise Invalid("a file in it leaves its folder: " + i.filename)
+            mode = (i.external_attr >> 16) & 0o170000
+            if mode and mode not in (stat.S_IFREG, stat.S_IFDIR):
+                raise Invalid("a link or a special file in it: " + i.filename)
+            total += i.file_size
+            if total > MAX_TOTAL:
+                raise Invalid("over 200 MB unpacked")
+        names = [i.filename for i in infos]
+        # theme.json at the root, or in one top folder holding everything
+        if "theme.json" in names:
+            top = ""
+        else:
+            tops = {n.split("/")[0] for n in names}
+            if len(tops) != 1 or (next(iter(tops)) + "/theme.json") not in names:
+                raise Invalid("no theme.json in it")
+            top = next(iter(tops)) + "/"
+        root = os.path.realpath(user_dir())
+        os.makedirs(root, exist_ok=True)
+        work = tempfile.mkdtemp(prefix=".install-", dir=root)
+        try:
+            dest = os.path.join(work, "theme")
+            os.mkdir(dest)
+            for i in infos:
+                rel = i.filename[len(top):]
+                if not rel:
+                    continue
+                target = os.path.realpath(os.path.join(dest, rel))
+                if not target.startswith(dest + os.sep):
+                    raise Invalid("a file in it leaves its folder: " + i.filename)
+                if i.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with z.open(i) as src, open(target, "xb") as out:
+                    left = i.file_size
+                    while True:
+                        chunk = src.read(1 << 20)
+                        if not chunk:
+                            break
+                        left -= len(chunk)
+                        if left < 0:
+                            raise Invalid("a file in it is bigger than it says")
+                        out.write(chunk)
+            m = check(dest)
+            final = os.path.join(root, m["id"])
+            old = None
+            if os.path.lexists(final):
+                old = os.path.join(work, "old")
+                os.rename(final, old)
+            try:
+                os.rename(dest, final)
+            except OSError:
+                # the one installed before stays
+                if old:
+                    os.rename(old, final)
+                raise
+            return m
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, ValueError) as e:
+            # damaged, encrypted, or packed in a way Python can't read
+            raise Invalid("the file can't be read: " + str(e))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def pack(folder, out):
+    """a theme folder into one zip, after checking it"""
+    m = check(folder)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for base, dirs, files in os.walk(folder):
+            dirs.sort()
+            for f in sorted(files):
+                full = os.path.join(base, f)
+                if os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                z.write(full, os.path.relpath(full, folder))
+    return m
+
+
 def main(argv):
     if len(argv) >= 3 and argv[1] == "list":
         themes, invalid = [], []
@@ -138,6 +250,25 @@ def main(argv):
         scan(system_dir(), "system", themes, invalid)
         scan(user_dir(), "user", themes, invalid)
         print(json.dumps({"themes": themes, "invalid": invalid}))
+        return 0
+    if len(argv) >= 3 and argv[1] == "install":
+        try:
+            m = install(argv[2])
+        except Invalid as e:
+            print(json.dumps({"ok": False, "reason": str(e)}))
+            return 1
+        except OSError as e:
+            print(json.dumps({"ok": False, "reason": "couldn't install it: " + e.strerror}))
+            return 1
+        print(json.dumps({"ok": True, "id": m["id"], "name": m.get("name") or m["id"]}))
+        return 0
+    if len(argv) >= 4 and argv[1] == "pack":
+        try:
+            m = pack(argv[2], argv[3])
+        except Invalid as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        print(m["id"])
         return 0
     if len(argv) >= 3 and argv[1] == "remove":
         # only a theme the TV user installed, never the console's or the system's

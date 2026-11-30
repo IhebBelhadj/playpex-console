@@ -41,6 +41,14 @@ FocusScope {
     property string title: ""
     property var filters: []
     property var callback: null
+    // a .playpex-theme opened here is installed, not opened: HomeScreen hands
+    // the installer (playpex-themes install): installTheme(path, (reply) => ...)
+    property var installTheme: null
+    // a short word after something done here ("Mine installed"), for a while
+    property string message: ""
+    Timer { id: messageTimer; interval: 4000; onTriggered: root.message = "" }
+    onMessageChanged: if (message) messageTimer.restart()
+    property string pendingTheme: ""
 
     readonly property string home: String(StandardPaths.writableLocation(StandardPaths.HomeLocation)).replace(/^file:\/\//, "")
 
@@ -164,6 +172,15 @@ FocusScope {
         } else if (mode === "file") {
             sounds.play(sounds.select);
             finish(focusedPath);
+        } else if (mode === "browse" && /\.playpex-theme$/i.test(focusedPath) && root.installTheme) {
+            // a theme: asked first, then installed for this console's user
+            sounds.play(sounds.select);
+            root.pendingTheme = focusedPath;
+            const name = focusedName.replace(/\.playpex-theme$/i, "");
+            menu.open(list.currentItem || header, [
+                { key: "install", label: t("Install the theme %1").replace("%1", name), icon: "check" },
+                { key: "keep", label: t("Cancel"), icon: "trash" }
+            ]);
         } else if (mode === "browse") {
             sounds.play(sounds.launch);
             Qt.openUrlExternally("file://" + focusedPath);
@@ -492,6 +509,38 @@ FocusScope {
             else if (key === "hidden") root.showHidden = !root.showHidden;
             else if (key === "sort") root.sortByDate = !root.sortByDate;
             else if (key === "cancel") root.close();
+            else if (key === "install") {
+                const path = root.pendingTheme;
+                root.message = t("Installing…");
+                root.installTheme(path, (r) => {
+                    root.message = r && r.ok ? t("%1 installed").replace("%1", r.name)
+                                             : t("Not installed: %1").replace("%1", r && r.reason ? r.reason : t("the file couldn't be read"));
+                });
+            }
+        }
+    }
+
+    // ── what was just done (a theme installed) ──
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 120 * root.u
+        visible: opacity > 0
+        opacity: root.message ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        width: note.implicitWidth + 64 * root.u
+        height: 64 * root.u
+        radius: height / 2
+        color: Qt.rgba(0.11, 0.11, 0.11, 0.94)
+        border.width: Math.max(1, root.u)
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+        Text {
+            id: note
+            anchors.centerIn: parent
+            text: root.message
+            color: PlaypexTheme.white
+            font.family: ConsoleTheme.displayFont
+            font.pixelSize: Math.round(26 * root.u)
         }
     }
 }
