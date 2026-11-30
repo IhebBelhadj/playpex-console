@@ -50,7 +50,7 @@ Status: 2026-11-30. Iheb's requests; the design calls are Claude's unless marked
 
    Unknown keys are ignored, and missing keys take the defaults of the built-in "Classic" theme.
 
-2. **The ground shader contract** is the only code a theme has. It's a Qt `.qsb` fragment shader whose uniform block is `qt_Matrix, qt_Opacity, float time, float intro, vec2 resolution, vec2 focus, float tab, float pulse` (the last three: point 13), followed by the names in `ground.uniforms` in the order the manifest gives them.
+2. **The ground shader contract** is the only code a theme has. It's a Qt `.qsb` fragment shader whose uniform block is `qt_Matrix, qt_Opacity, float time, float intro, vec2 resolution, vec2 focusAt, float tab, float pulse` (the last three: point 13), followed by the names in `ground.uniforms` in the order the manifest gives them.
    - Colours arrive as `vec4`; numbers arrive as `float`.
    - `time` is seconds at the theme's `speed`. It stands still with reduced motion.
    - `intro` goes 0→1 during the start animation, then stays at 1.
@@ -92,7 +92,7 @@ Status: 2026-11-30. Iheb's requests; the design calls are Claude's unless marked
     - Videos: H.264 or VP9 in MP4/WebM, played through QtMultimedia (FFmpeg backend, installed).
     - The morph point applies to all three kinds.
 13. **Reactive grounds.** The shader contract grows three uniforms after `resolution`:
-    - `vec2 focus`: the focused tile's centre, 0..1, y down, eased over 400 ms;
+    - `vec2 focusAt`: the focused tile's centre, 0..1, y down, eased over 400 ms;
     - `float tab`: the tab index, eased;
     - `float pulse`: 1 on each focus move, decaying to 0 over 600 ms.
 

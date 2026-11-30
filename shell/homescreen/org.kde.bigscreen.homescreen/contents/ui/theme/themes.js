@@ -7,7 +7,7 @@
 const VERSION = 1;
 const ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 // set by the console itself, never by a theme
-const RESERVED = ["time", "intro", "resolution", "focus", "tab", "pulse", "source"];
+const RESERVED = ["time", "intro", "resolution", "focusAt", "tab", "pulse", "source"];
 
 // Classic: the console as it was, the fallback for anything broken
 const CLASSIC = {

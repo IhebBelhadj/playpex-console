@@ -18,7 +18,7 @@ A theme sets the ground (shader, picture or video, reacting to the focus), the m
 - `PlaypexTheme.qml` is generated, never edited by hand.
 - Paths `ui/…` are under `shell/homescreen/org.kde.bigscreen.homescreen/contents/ui/`; `contents/…` its parent.
 - Shaders: GLSL 440 with `layout(std140, binding = 0) uniform buf { mat4 qt_Matrix; float qt_Opacity; … }`, compiled by `tools/build-shaders.sh` flags `--glsl "100 es,120,150" --hlsl 50 --msl 12`.
-- Ground uniforms, in this order after `qt_Opacity`: `float time; float intro; vec2 resolution; vec2 focus; float tab; float pulse;` then the manifest's `ground.uniforms` in their order (colours `vec4`, numbers `float`).
+- Ground uniforms, in this order after `qt_Opacity`: `float time; float intro; vec2 resolution; vec2 focusAt; float tab; float pulse;` then the manifest's `ground.uniforms` in their order (colours `vec4`, numbers `float`).
 - Ground kinds: `shader`, `image`, `video` (H.264/VP9 in MP4/WebM, looped, muted, `poster` while loading, hidden, or with reduced motion).
 - Music: only while the home or the picker shows. Fade in 1.5 s, out 0.8 s. "Theme music" on by default, volume 40%.
 - An accent under 3:1 contrast against `colors.ground` is refused (amber kept). Focus stays white.

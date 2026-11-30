@@ -12,7 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float time;        // seconds, at the theme's speed; still with reduced motion
     float intro;       // 0 to 1 during the start animation, then 1
     vec2 resolution;   // pixels
-    vec2 focus;        // the focused tile's centre, 0 to 1, y down
+    vec2 focusAt;      // the focused tile's centre, 0 to 1, y down
     float tab;         // the tab's index, eased
     float pulse;       // 1 on each focus move, back to 0 in 600 ms
     // the theme's own, in theme.json's order (colours as vec4, numbers as float)

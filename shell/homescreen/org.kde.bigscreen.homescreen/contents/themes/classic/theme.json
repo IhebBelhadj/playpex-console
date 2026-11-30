@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "classic",
+  "name": "Classic",
+  "author": "Playpex",
+  "colors": { "ground": "#141414", "accent": "#FFC107", "glow": "#FFFFFF" },
+  "ground": null
+}

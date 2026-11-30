@@ -3,3 +3,4 @@ singleton ConsoleTheme 1.0 ConsoleTheme.qml
 singleton InputMode 1.0 InputMode.qml
 singleton GlassContext 1.0 GlassContext.qml
 singleton Themes 1.0 Themes.qml
+ThemeGround 1.0 ThemeGround.qml

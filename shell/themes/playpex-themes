@@ -19,7 +19,7 @@ VERSION = 1
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 COLOR = re.compile(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 GLSL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-RESERVED = {"time", "intro", "resolution", "focus", "tab", "pulse", "source"}
+RESERVED = {"time", "intro", "resolution", "focusAt", "tab", "pulse", "source"}
 COLOR_KEYS = ("ground", "accent", "glow", "glass")
 
 

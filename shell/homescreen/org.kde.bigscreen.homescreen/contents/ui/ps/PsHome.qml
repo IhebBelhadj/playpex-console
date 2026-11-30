@@ -427,9 +427,11 @@ FocusScope {
     }
 
     // ── the ambience: the focused app's colour, soft, from the top right ──
+    // (Classic only: a theme's ground has its own light)
     Item {
         id: ambience
         anchors.fill: parent
+        visible: !Themes.current.ground
         // on the tabs it rests, as the backdrop does
         property color tint: Backdrop.tintFor({ onTabs: tabs.activeFocus || root.quickOpen }, root.currentTint)
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
@@ -455,6 +457,19 @@ FocusScope {
                 PathLine { x: 0; y: 0 }
             }
         }
+    }
+
+    // ── what the glass sees: the theme's ground, and the art over it ──
+    Item {
+        id: glassScene
+        anchors.fill: parent
+
+    // the theme's ground (docs/themes.md), still while an app or a game is in front
+    ThemeGround {
+        id: ground
+        anchors.fill: parent
+        theme: Themes.current
+        running: root.visible && root.Window.active
     }
 
     // ── the focused app's wide art, behind the top of the home ──
@@ -510,23 +525,24 @@ FocusScope {
         }
 
     }
+    }
 
-    // the glass's view of the backdrop: one small copy (1/6 size, so already
-    // soft) that every frosted pane reads its own part of (GlassPane). Made
-    // again only while the backdrop changes (its zoom, a fade).
+    // the glass's view of the ground and the backdrop: one small copy (1/6
+    // size, so already soft) that every frosted pane reads its own part of
+    // (GlassPane)
     Component.onCompleted: {
         GlassContext.source = glassSource;
-        GlassContext.behind = backdrop;
+        GlassContext.behind = glassScene;
         GlassContext.scope = root;
     }
     ShaderEffectSource {
         id: glassSource
-        sourceItem: backdrop
+        sourceItem: glassScene
         hideSource: false
         live: true
         visible: false
         smooth: true
-        textureSize: Qt.size(Math.max(1, Math.round(backdrop.width / 6)), Math.max(1, Math.round(backdrop.height / 6)))
+        textureSize: Qt.size(Math.max(1, Math.round(glassScene.width / 6)), Math.max(1, Math.round(glassScene.height / 6)))
     }
 
     // ── the categories, top left: one dark capsule of tabs, the chosen one a
