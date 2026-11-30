@@ -28,6 +28,26 @@ QtObject {
         onTriggered: themes.time += frameTime * (themes.current.ground ? themes.current.ground.speed : 1)
     }
 
+    // what the home tells the ground (docs/themes.md, "Reactive grounds"):
+    // the focused item's centre (0 to 1 of the screen, y down), the tab's
+    // index, and a pulse on each focus move; ThemeGround eases focusAt and tab
+    property point focusAt: Qt.point(0.5, 0.5)
+    property real tab: 0
+    property real pulse: 0
+    readonly property NumberAnimation pulseDecay: NumberAnimation {
+        target: themes
+        property: "pulse"
+        from: 1
+        to: 0
+        duration: 600
+        easing.type: Easing.OutCubic
+    }
+    function nudge() {
+        if (PlaypexTheme.reduceMotion) return;
+        themes.pulse = 1;
+        pulseDecay.restart();
+    }
+
     // the helper's reply: { themes: [{ dir, origin, manifest }], invalid: [{ dir, reason }] }
     function load(reply) {
         const out = [];

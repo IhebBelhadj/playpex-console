@@ -1,6 +1,8 @@
 // Eclipse (docs/themes.md): a dark world half off the right edge, a thin line
 // of warm light travelling slowly round its rim, a soft corona. The rim lights
-// up as intro goes 0 to 1 (the start animation).
+// up as intro goes 0 to 1 (the start animation). The light leans toward the
+// focused item (within half a radian of its own travel) and brightens a little
+// on each move (pulse).
 #version 440
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -40,11 +42,15 @@ void main() {
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);
-    // the light behind it, travelling slowly round the rim
-    float sweep = 0.5 + 0.5 * cos(a - (2.6 + 0.35 * sin(time * 0.05)));
+    // the light behind it, travelling slowly round the rim, leaning toward the focus
+    float travel = 2.6 + 0.35 * sin(time * 0.05);
+    vec2 f = (vec2(focusAt.x, 1.0 - focusAt.y) - 0.5) * vec2(asp, 1.0) - c;
+    float toward = atan(f.y, f.x);
+    float lean = clamp(atan(sin(toward - travel), cos(toward - travel)), -0.5, 0.5);
+    float sweep = 0.5 + 0.5 * cos(a - (travel + lean));
     sweep = sweep * sweep * sweep;
     float edge = d - R;
-    float rimLine = exp(-edge * edge / 0.000012) * (0.25 + 0.75 * sweep);
+    float rimLine = exp(-edge * edge / 0.000012) * (0.25 + 0.75 * sweep) * (1.0 + 0.15 * pulse);
     float corona = exp(-max(edge, 0.0) * 11.0) * step(0.0, edge) * (0.05 + 0.95 * sweep) * 0.28;
     vec2 dir = v / max(d, 1e-4);
     float wisps = gnoise(dir * 2.2 + vec2(d * 5.0 - time * 0.04, 0.0)) * 0.5 + 0.5;

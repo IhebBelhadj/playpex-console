@@ -73,5 +73,27 @@ Item {
             Themes.chosenId = "classic";
             verify(String(s.move.source).endsWith("sounds/moving.wav"));
         }
+    
+        function test_nudge_decays() {
+            Themes.nudge();
+            compare(Themes.pulse, 1);
+            wait(300);
+            verify(Themes.pulse < 0.5, "pulse " + Themes.pulse);
+            tryVerify(() => Themes.pulse === 0, 500, "0 by 700 ms");
+        }
+
+        function test_reduced_motion_no_pulse() {
+            PlaypexTheme.reduceMotion = true;
+            Themes.nudge();
+            compare(Themes.pulse, 0);
+            PlaypexTheme.reduceMotion = false;
+        }
+
+        function test_focus_and_tab_defaults() {
+            compare(Themes.focusAt, Qt.point(0.5, 0.5));
+            Themes.tab = 2;
+            compare(Themes.tab, 2);
+            Themes.tab = 0;
+        }
     }
 }

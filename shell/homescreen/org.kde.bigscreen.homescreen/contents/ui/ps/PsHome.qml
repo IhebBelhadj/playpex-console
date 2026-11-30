@@ -390,7 +390,27 @@ FocusScope {
 
     // keep the focused app when the lists change (an app starts, a favourite moves)
     property string currentId: ""
-    onCurrentIndexChanged: currentId = current ? current.id : ""
+    onCurrentIndexChanged: { currentId = current ? current.id : ""; leanLater.restart(); }
+
+    // ── the theme's ground answers the controller (docs/themes.md): the
+    // light leans toward what has the focus, with a small pulse on each move ──
+    Binding { target: Themes; property: "tab"; value: Math.max(0, root.categoryIndex); when: root.visible }
+    function lean() {
+        const w = root.Window.window;
+        let item = w ? w.activeFocusItem : null;
+        // in the row the focus stays on the row: the current tile is the one
+        if (item && (item === row || row.activeFocus) && !root.watching) item = tileRepeater.itemAt(root.currentIndex) || item;
+        if (!item || !root.visible || root.width <= 0) return;
+        const c = item.mapToItem(root, item.width / 2, item.height / 2);
+        Themes.focusAt = Qt.point(Math.max(0, Math.min(1, c.x / root.width)), Math.max(0, Math.min(1, c.y / root.height)));
+        Themes.nudge();
+    }
+    // after the layout has moved (the row slides as the focus moves)
+    Timer { id: leanLater; interval: 16; onTriggered: root.lean() }
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() { leanLater.restart(); }
+    }
     onTilesChanged: {
         const i = tiles.findIndex(t => t.id === currentId);
         currentIndex = i >= 0 ? i : Math.min(currentIndex, tiles.length - 1);

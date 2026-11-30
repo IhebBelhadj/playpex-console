@@ -18,10 +18,17 @@ Item {
     property real intro: 1
     // the home tells it when nobody sees it (an app or a game in front)
     property bool running: true
-    // fed by the home (Task 9): the focused tile's centre, the tab, a pulse
-    property point focusAt: Qt.point(0.5, 0.5)
-    property real tab: 0
-    property real pulse: 0
+    // fed by the home through Themes: the focused item's centre, the tab, a
+    // pulse; the centre and the tab are eased here (400 ms), so the light glides
+    property point focusAt: Themes.focusAt
+    property real tab: Themes.tab
+    property real pulse: Themes.pulse
+    property real focusX: focusAt.x
+    property real focusY: focusAt.y
+    property real easedTab: tab
+    Behavior on focusX { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on focusY { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on easedTab { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
 
     // the shared clock (Themes.time), running while any ground is awake
     readonly property real time: Themes.time
@@ -75,8 +82,8 @@ Item {
             fx.time = Qt.binding(() => root.time);
             fx.intro = Qt.binding(() => root.intro);
             fx.resolution = Qt.binding(() => Qt.size(Math.max(1, holder.width / 2), Math.max(1, holder.height / 2)));
-            fx.focusAt = Qt.binding(() => root.focusAt);
-            fx.tab = Qt.binding(() => root.tab);
+            fx.focusAt = Qt.binding(() => Qt.point(root.focusX, root.focusY));
+            fx.tab = Qt.binding(() => root.easedTab);
             fx.pulse = Qt.binding(() => root.pulse);
             holder.effect = fx;
         }
