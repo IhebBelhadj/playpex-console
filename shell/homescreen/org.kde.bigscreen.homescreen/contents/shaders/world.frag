@@ -11,9 +11,9 @@
 // bright line that closes from beyond the screen onto the sphere as the
 // black hole takes the background back (the picture inside squeezed toward it,
 // spiralling, dimming, gone), and opens out of it as a picture takes it. The
-// horizon ripples as it moves: the picture rings like water near it, and two
-// faint echoes trail it; when the black hole lands, its rim flashes and one
-// ring of light travels out across the room (`wake`).
+// horizon ripples as it moves: the picture rings like water near it, and three
+// echoes trail it; when the black hole lands, its rim flashes and two
+// rings of light travel out across the room (`wake`).
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -79,7 +79,7 @@ void main() {
     sweep = sweep * sweep * sweep;
     float breathe = 1.0 + 0.06 * sin(time * 0.7);
     float landing = (1.0 - wake);
-    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 0.7 * landing * landing * landing;
+    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 1.4 * landing * landing * landing;
 
     // the rim: one thin line, sharp at any resolution; the corona: soft, no texture
     float lineW = max(1.1 * px, 0.0012);
@@ -100,10 +100,14 @@ void main() {
 
     // the landing's ring of light, travelling out across the room
     if (wake < 1.0) {
-        float rw = R + wake * 1.5;
-        float width = 0.006 + 0.03 * wake;
-        float ringW = exp(-pow((d - rw) / width, 2.0)) * landing * landing;
-        col += mix(RIM, glow.rgb, 0.5) * ringW * 0.32 * intro;
+        // a bold front, and a fainter second ring following it
+        float rw = R + wake * 1.9;
+        float width = 0.010 + 0.05 * wake;
+        float front = exp(-pow((d - rw) / width, 2.0));
+        float rw2 = R + wake * 1.35;
+        float width2 = 0.006 + 0.03 * wake;
+        float trail = exp(-pow((d - rw2) / width2, 2.0)) * 0.45;
+        col += mix(RIM, glow.rgb, 0.5) * (front + trail) * landing * landing * 0.9 * intro;
     }
 
     // ── the handover: the picture through the event horizon ──
@@ -120,8 +124,8 @@ void main() {
             vec2 w = vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y) * (far / Rh);
             // the picture rings like water near the moving horizon
             float hzIn = Rh - d;
-            float ripple = sin(hzIn * 140.0 - k * 30.0) * exp(-hzIn * 9.0) * sin(3.14159 * k);
-            w *= 1.0 + ripple * 0.018;
+            float ripple = sin(hzIn * 95.0 - k * 40.0) * exp(-hzIn * 4.5) * sin(3.14159 * k);
+            w *= 1.0 + ripple * 0.05;
             vec2 src = toScreen(c + w, asp);
             vec2 uv = (src - artRect.xy) / artRect.zw;
             float inArt = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
@@ -134,11 +138,11 @@ void main() {
         float hz = d - Rh;
         float bright = sin(3.14159 * k);
         float hzLine = exp(-hz * hz / (lineW * lineW * 2.5)) * 0.9 + exp(-abs(hz) * 60.0) * 0.18;
-        // two echoes trailing it, fainter and softer
-        for (int i = 1; i <= 2; i++) {
-            float off = hz - float(i) * 0.045;
+        // three echoes trailing it, each fainter and softer
+        for (int i = 1; i <= 3; i++) {
+            float off = hz - float(i) * 0.05;
             float ew = lineW * (2.0 + float(i) * 2.0);
-            hzLine += exp(-off * off / (ew * ew)) * 0.38 / float(i * i);
+            hzLine += exp(-off * off / (ew * ew)) * 0.7 / float(i);
         }
         col += mix(RIM, glow.rgb, 0.5) * hzLine * bright * intro;
     }

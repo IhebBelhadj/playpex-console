@@ -54,9 +54,9 @@ Item {
     // (morph.js). Between two pictures, the usual fade; the world stays out.
     property real cover: 1
     property bool handing: false
-    // the ripple after the black hole lands (0 → 1 over 700 ms; 1: none)
+    // the ripple after the black hole lands (0 → 1 over 550 ms; 1: none)
     property real wake: 1
-    NumberAnimation { id: wakeAnim; target: root; property: "wake"; from: 0; to: 1; duration: 700; easing.type: Easing.OutCubic }
+    NumberAnimation { id: wakeAnim; target: root; property: "wake"; from: 0; to: 1; duration: 550; easing.type: Easing.OutCubic }
     readonly property bool morphing: handing
     readonly property var slots: [slotA, slotB]
     // the picture being taken (drawn until the world has it)
