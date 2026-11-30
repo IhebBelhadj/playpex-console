@@ -24,7 +24,7 @@ Item {
         function init() { Themes.load(stage.reply); }
 
         function test_picker_uses_theme_ground() {
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             const p = createTemporaryObject(pickerComponent, stage, { active: true });
             tryVerify(() => p.visible);
             const g = findChild(p, "pickerGround");
@@ -36,7 +36,7 @@ Item {
         }
 
         function test_classic_keeps_ink() {
-            Themes.chosenId = "classic";
+            Themes.consoleId = "classic";
             const p = createTemporaryObject(pickerComponent, stage, { active: true });
             tryVerify(() => p.visible);
             verify(findChild(p, "pickerInk").visible);

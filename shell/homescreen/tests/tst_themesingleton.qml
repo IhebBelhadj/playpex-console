@@ -31,7 +31,7 @@ Item {
 
         function init() {
             Themes.load(stage.reply);
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             changedSpy.clear();
         }
 
@@ -42,15 +42,15 @@ Item {
         }
 
         function test_broken_choice_falls_back() {
-            Themes.chosenId = "gone";
+            Themes.consoleId = "gone";
             compare(Themes.current.id, "classic");
             Themes.load({ themes: [stage.reply.themes[0]], invalid: [{ dir: "file:///t/eclipse/", reason: "missing shader" }] });
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             compare(Themes.current.id, "classic");
         }
 
         function test_switch_applies_now() {
-            Themes.chosenId = "classic";
+            Themes.consoleId = "classic";
             compare(changedSpy.count, 1);
             compare(Themes.current.ground, null);
         }
@@ -70,7 +70,7 @@ Item {
             const s = createTemporaryObject(soundsComponent, stage);
             compare(String(s.move.source), "file:///t/eclipse/sounds/move.wav");
             verify(String(s.back.source).endsWith("sounds/back.wav"));
-            Themes.chosenId = "classic";
+            Themes.consoleId = "classic";
             verify(String(s.move.source).endsWith("sounds/moving.wav"));
         }
     
@@ -78,7 +78,7 @@ Item {
             const src = createTemporaryObject(deviceComponent, stage);
             verify(!src.rows("display").some(r => r.key === "themeMusic"), "no music, no rows");
             Themes.load({ themes: stage.reply.themes.concat([{ dir: "file:///t/tune/", origin: "user", manifest: { version: 1, id: "tune", name: "Tune", music: "music.ogg" } }]), invalid: [] });
-            Themes.chosenId = "tune";
+            Themes.consoleId = "tune";
             const rows = src.rows("display");
             const sw = rows.find(r => r.key === "themeMusic");
             const lv = rows.find(r => r.key === "musicVolume");
@@ -95,13 +95,42 @@ Item {
         function test_icon_override() {
             Themes.load({ themes: stage.reply.themes.concat([{ dir: "file:///t/ico/", origin: "user",
                 manifest: { version: 1, id: "ico", name: "Icons", icons: ["games", "sys-globe", "../evil", "Bad Name"] } }]), invalid: [] });
-            Themes.chosenId = "ico";
+            Themes.consoleId = "ico";
             compare(Themes.icon("games", "file:///x/games.svg"), "file:///t/ico/icons/games.svg");
             compare(Themes.icon("sys-globe", "file:///x/g.svg"), "file:///t/ico/icons/sys-globe.svg");
             compare(Themes.icon("watch", "file:///x/watch.svg"), "file:///x/watch.svg");
             compare(Themes.current.icons, ["games", "sys-globe"], "names that aren't plain are dropped");
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             compare(Themes.icon("games", "file:///x/games.svg"), "file:///x/games.svg");
+        }
+
+        function test_profile_theme_wins() {
+            Themes.consoleId = "eclipse";
+            Themes.profileId = "mine";
+            compare(Themes.current.id, "mine");
+            Themes.profileId = "";
+        }
+
+        function test_no_profile_theme() {
+            Themes.consoleId = "eclipse";
+            Themes.profileId = "";
+            compare(Themes.current.id, "eclipse");
+        }
+
+        function test_choose_while_signed_in() {
+            Themes.consoleId = "eclipse";
+            const written = [];
+            Themes.profileWriter = (id) => written.push(id);
+            Themes.choose("classic");
+            compare(written, ["classic"]);
+            compare(Themes.profileId, "classic");
+            compare(Themes.consoleId, "eclipse", "the console's own choice stays");
+            compare(Themes.current.id, "classic");
+            Themes.profileWriter = null;
+            Themes.profileId = "";
+            Themes.choose("mine");
+            compare(Themes.consoleId, "mine", "nobody signed in: the console's");
+            Themes.consoleId = "eclipse";
         }
 
         function test_nudge_decays() {

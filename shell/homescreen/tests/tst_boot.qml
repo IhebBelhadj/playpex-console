@@ -26,7 +26,7 @@ Item {
         function init() { Themes.load(stage.reply); finishedSpy.clear(); }
 
         function test_themed_boot() {
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             const b = createTemporaryObject(bootComponent, stage);
             finishedSpy.target = b;
             verify(b.themed);
@@ -40,7 +40,7 @@ Item {
         }
 
         function test_classic_boot() {
-            Themes.chosenId = "classic";
+            Themes.consoleId = "classic";
             const b = createTemporaryObject(bootComponent, stage);
             finishedSpy.target = b;
             verify(!b.themed);
@@ -50,7 +50,7 @@ Item {
         }
 
         function test_one_clock() {
-            Themes.chosenId = "eclipse";
+            Themes.consoleId = "eclipse";
             const b = createTemporaryObject(bootComponent, stage);
             b.start();
             wait(200);

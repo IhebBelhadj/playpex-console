@@ -18,5 +18,5 @@ function load(Themes, pkg, id) {
         }
     }
     Themes.load({ themes: themes, invalid: [] });
-    Themes.chosenId = id || "eclipse";
+    Themes.consoleId = id || "eclipse";
 }

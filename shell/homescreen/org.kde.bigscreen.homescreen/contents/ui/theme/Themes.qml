@@ -12,7 +12,14 @@ QtObject {
     property var available: [T.CLASSIC]
     // the ones left out, and why: { dir, reason }
     property var invalid: []
-    property string chosenId: "eclipse"
+    // the console's own choice (Plasmoid.configuration.theme): before anyone
+    // signs in, and for profiles without one; the signed-in profile's
+    // (its Playpex setting client.console.theme), which wins
+    property string consoleId: "eclipse"
+    property string profileId: ""
+    readonly property string chosenId: profileId || consoleId
+    // set by HomeScreen while someone is signed in: writes the profile's choice
+    property var profileWriter: null
     // the theme's music (Settings › Display): on or off, and its volume
     property bool musicOn: true
     property real musicVolume: 0.4
@@ -76,8 +83,14 @@ QtObject {
         themes.available = T.merge([[T.CLASSIC], out]);
     }
 
+    // Settings and the gallery: the signed-in profile's theme, else the console's
     function choose(id) {
-        themes.chosenId = id;
+        if (themes.profileWriter) {
+            themes.profileId = id;
+            themes.profileWriter(id);
+        } else {
+            themes.consoleId = id;
+        }
     }
 
     // a sound the theme brings, else the console's
