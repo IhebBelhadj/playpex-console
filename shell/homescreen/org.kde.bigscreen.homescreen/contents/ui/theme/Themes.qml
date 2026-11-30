@@ -13,6 +13,9 @@ QtObject {
     // the ones left out, and why: { dir, reason }
     property var invalid: []
     property string chosenId: "eclipse"
+    // the theme's music (Settings › Display): on or off, and its volume
+    property bool musicOn: true
+    property real musicVolume: 0.4
     readonly property var current: T.pick(available, chosenId)
 
     signal changed()

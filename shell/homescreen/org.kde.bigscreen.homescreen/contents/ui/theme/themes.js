@@ -87,6 +87,10 @@ function normalize(manifest, dir) {
         if (!ok) return fail("morph needs x, y and radius between 0 and 1");
         theme.morph = { x: m.x, y: m.y, radius: m.radius };
     }
+    if (manifest.music !== undefined && manifest.music !== null && manifest.music !== "") {
+        theme.music = inside(folder, manifest.music);
+        if (!theme.music) return fail("music must be a file inside the theme's folder");
+    }
     const sounds = manifest.sounds || {};
     for (const k of Object.keys(sounds)) {
         const url = inside(folder, sounds[k]);

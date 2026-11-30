@@ -273,11 +273,27 @@ Item {
     }
     // the config is the source; a choice made in Settings is written to it
     Binding { target: Themes; property: "chosenId"; value: Plasmoid.configuration.theme || "eclipse" }
+    Binding { target: Themes; property: "musicOn"; value: Plasmoid.configuration.themeMusic }
+    Binding { target: Themes; property: "musicVolume"; value: Plasmoid.configuration.themeMusicVolume }
     Connections {
         target: Themes
         function onChosenIdChanged() {
             if (Plasmoid.configuration.theme !== Themes.chosenId) Plasmoid.configuration.theme = Themes.chosenId;
         }
+        function onMusicOnChanged() {
+            if (Plasmoid.configuration.themeMusic !== Themes.musicOn) Plasmoid.configuration.themeMusic = Themes.musicOn;
+        }
+        function onMusicVolumeChanged() {
+            if (Plasmoid.configuration.themeMusicVolume !== Themes.musicVolume) Plasmoid.configuration.themeMusicVolume = Themes.musicVolume;
+        }
+    }
+    // the theme's music: on the home and "Choose a profile", never over a
+    // game, an app or Playpex TV (the shell's window is then not active), nor
+    // over the start animation's own sound
+    ThemeMusic {
+        source: Themes.current.music || ""
+        level: Themes.musicVolume
+        playing: Themes.musicOn && root.hasFocus && !boot.running
     }
 
     // Games or Apps (Watch is the server's rows, no apps). Media Manager

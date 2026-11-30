@@ -23,6 +23,7 @@ mk "$T/user/noshader" '{"version":1,"id":"noshader","name":"No shader","ground":
 mk "$T/user/pic" '{"version":1,"id":"pic","name":"Picture","ground":{"kind":"image","image":"bg.jpg"}}'
 touch "$T/user/pic/bg.jpg"
 mk "$T/user/novideo" '{"version":1,"id":"novideo","name":"No video","ground":{"kind":"video","video":"loop.webm"}}'
+mk "$T/user/nomusic" '{"version":1,"id":"nomusic","name":"No music","music":"music/loop.ogg"}'
 mkdir -p "$T/system"
 
 out="$(PLAYPEX_THEMES_SYSTEM="$T/system" PLAYPEX_THEMES_USER="$T/user" "$CLI" list "$T/builtin")"
@@ -35,7 +36,7 @@ ecl = [t for t in r["themes"] if t["manifest"]["id"] == "eclipse"][0]
 assert ecl["dir"] == "file://" + T + "/user/eclipse/", ecl["dir"]
 assert ecl["origin"] == "user", ecl
 bad = sorted(i["dir"].rstrip("/").rsplit("/", 1)[1] for i in r["invalid"])
-assert bad == ["broken", "noshader", "novideo"], bad
+assert bad == ["broken", "nomusic", "noshader", "novideo"], bad
 assert all(i["reason"] for i in r["invalid"])
 PY
 if "$CLI" check "$T/user/broken" >/dev/null 2>&1; then fail "check passed a broken theme"; fi

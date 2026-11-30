@@ -74,6 +74,24 @@ Item {
             verify(String(s.move.source).endsWith("sounds/moving.wav"));
         }
     
+        function test_music_rows() {
+            const src = createTemporaryObject(deviceComponent, stage);
+            verify(!src.rows("display").some(r => r.key === "themeMusic"), "no music, no rows");
+            Themes.load({ themes: stage.reply.themes.concat([{ dir: "file:///t/tune/", origin: "user", manifest: { version: 1, id: "tune", name: "Tune", music: "music.ogg" } }]), invalid: [] });
+            Themes.chosenId = "tune";
+            const rows = src.rows("display");
+            const sw = rows.find(r => r.key === "themeMusic");
+            const lv = rows.find(r => r.key === "musicVolume");
+            verify(sw && lv);
+            compare(lv.value, "40");
+            verify(src.step(lv, 1));
+            fuzzyCompare(Themes.musicVolume, 0.5, 0.001);
+            verify(src.activate(sw));
+            compare(Themes.musicOn, false);
+            Themes.musicOn = true;
+            Themes.musicVolume = 0.4;
+        }
+
         function test_nudge_decays() {
             Themes.nudge();
             compare(Themes.pulse, 1);

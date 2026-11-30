@@ -94,6 +94,8 @@ def check(folder):
             raise Invalid("morph needs x, y and radius between 0 and 1")
     for k, v in (m.get("sounds") or {}).items():
         inside(folder, v, "sounds." + k)
+    if m.get("music"):
+        inside(folder, m.get("music"), "music")
     return m
 
 
