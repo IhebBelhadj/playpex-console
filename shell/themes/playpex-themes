@@ -11,6 +11,7 @@ The rules are the same as ui/theme/themes.js normalize(), plus: the files a
 theme names must exist. One bad theme never fails the list.
 """
 import json
+import shutil
 import os
 import re
 import sys
@@ -119,6 +120,8 @@ def scan(root, origin, themes, invalid):
         m["icons"] = sorted(f[:-4] for f in os.listdir(icons_dir)
                             if f.endswith(".svg") and ICON.match(f[:-4])
                             and os.path.isfile(os.path.join(icons_dir, f))) if os.path.isdir(icons_dir) else []
+        if not m.get("preview") and os.path.isfile(os.path.join(folder, "preview.png")):
+            m["preview"] = "preview.png"
         entry = {"dir": url, "origin": origin, "manifest": m}
         for i, t in enumerate(themes):
             if t["manifest"]["id"] == m["id"]:
@@ -136,6 +139,24 @@ def main(argv):
         scan(user_dir(), "user", themes, invalid)
         print(json.dumps({"themes": themes, "invalid": invalid}))
         return 0
+    if len(argv) >= 3 and argv[1] == "remove":
+        # only a theme the TV user installed, never the console's or the system's
+        root = os.path.realpath(user_dir())
+        for name in (os.listdir(root) if os.path.isdir(root) else []):
+            folder = os.path.realpath(os.path.join(root, name))
+            if not folder.startswith(root + os.sep) or not os.path.isdir(folder):
+                continue
+            try:
+                with open(os.path.join(folder, "theme.json"), encoding="utf-8") as f:
+                    tid = json.load(f).get("id")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if tid == argv[2]:
+                shutil.rmtree(folder)
+                print(json.dumps({"removed": argv[2]}))
+                return 0
+        print(json.dumps({"error": "no theme " + argv[2] + " installed by you"}))
+        return 1
     if len(argv) >= 3 and argv[1] == "check":
         try:
             m = check(argv[2])

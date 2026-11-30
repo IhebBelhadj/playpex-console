@@ -39,6 +39,8 @@ FocusScope {
     signal done()
     signal profilesRequested()
     signal systemSettingsRequested(string kcm)
+    // X then Remove in the theme gallery: HomeScreen asks playpex-themes
+    signal themeRemoveRequested(string id)
     // HomeScreen's quickSys: the sound and the brightness (Display and sound)
     property var system: null
     // the file explorer (HomeScreen's Files): pickFolder({ title, folder }, cb)
@@ -62,6 +64,7 @@ FocusScope {
         system: root.system
         onMessage: (m) => root.message = m
         onPageRequested: (kcm) => root.systemSettingsRequested(kcm)
+        onGalleryRequested: gallery.open()
     }
     PlayerSource { id: player; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
     LibrarySource { id: library; translate: root.translate; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
@@ -846,5 +849,19 @@ FocusScope {
             visible = false;
             main.forceActiveFocus();
         }
+    }
+
+    // ── Settings › Display › Theme: the gallery, over everything here ──
+    ThemeGallery {
+        id: gallery
+        anchors.fill: parent
+        z: 10
+        themes: Themes.available
+        currentId: Themes.current.id
+        soundsEnabled: root.soundsEnabled
+        translate: root.translate
+        onApplied: (id) => Themes.choose(id)
+        onRemoveRequested: (id) => root.themeRemoveRequested(id)
+        onClosed: main.forceActiveFocus()
     }
 }

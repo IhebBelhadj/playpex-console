@@ -43,6 +43,15 @@ bad = sorted(i["dir"].rstrip("/").rsplit("/", 1)[1] for i in r["invalid"])
 assert bad == ["broken", "nomusic", "noshader", "novideo"], bad
 assert all(i["reason"] for i in r["invalid"])
 PY
+touch "$T/user/mine/preview.png"
+out2="$(PLAYPEX_THEMES_SYSTEM="$T/system" PLAYPEX_THEMES_USER="$T/user" "$CLI" list "$T/builtin")"
+python3 -c 'import json,sys; r=json.loads(sys.argv[1]); m=[t for t in r["themes"] if t["manifest"]["id"]=="mine"][0]; assert m["manifest"]["preview"]=="preview.png", m' "$out2" || fail "preview"
+# remove: only the user's
+if PLAYPEX_THEMES_USER="$T/user" "$CLI" remove classic >/dev/null; then fail "removed a built-in theme"; fi
+[ -d "$T/builtin/classic" ] || fail "built-in folder gone"
+PLAYPEX_THEMES_USER="$T/user" "$CLI" remove mine >/dev/null || fail "remove mine"
+[ ! -d "$T/user/mine" ] || fail "mine still there"
+mk "$T/user/mine" '{"version":1,"id":"mine","name":"Mine"}'
 if "$CLI" check "$T/user/broken" >/dev/null 2>&1; then fail "check passed a broken theme"; fi
 "$CLI" check "$T/user/mine" >/dev/null || fail "check refused a good theme"
 

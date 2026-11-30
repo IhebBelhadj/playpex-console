@@ -696,6 +696,7 @@ Item {
         // a theme copied in since: listed when Settings opens
         onActiveChanged: if (active) root.loadThemes()
         onProfilesRequested: picker.open()
+        onThemeRemoveRequested: (id) => themeHelper.call(["remove", id], () => root.loadThemes())
         onSystemSettingsRequested: (kcm) => kcm ? Plasmoid.openSettings(kcm) : Plasmoid.openSettings()
         system: quickSys
         files: files

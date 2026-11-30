@@ -110,6 +110,11 @@ function normalize(manifest, dir) {
         theme.music = inside(folder, manifest.music);
         if (!theme.music) return fail("music must be a file inside the theme's folder");
     }
+    // its card in Settings (preview.png; the helper names it when it's there)
+    if (typeof manifest.preview === "string" && manifest.preview) {
+        theme.preview = inside(folder, manifest.preview);
+        if (!theme.preview) return fail("preview must be a file inside the theme's folder");
+    }
     // the icons it brings (icons/<name>.svg; the helper lists them): plain names only
     if (Array.isArray(manifest.icons))
         theme.icons = manifest.icons.filter(n => typeof n === "string" && /^[a-z0-9][a-z0-9-]*$/.test(n));

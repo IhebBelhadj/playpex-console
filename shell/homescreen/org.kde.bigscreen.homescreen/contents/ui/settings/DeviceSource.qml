@@ -17,6 +17,8 @@ Item {
     signal message(string text)
     // one of Bigscreen's settings pages (kcm_mediacenter_*)
     signal pageRequested(string kcm)
+    // the Theme row's A: the gallery of themes (ThemeGallery)
+    signal galleryRequested()
 
     readonly property var categories: [
         { key: "sound", name: t("Sound") },
@@ -72,6 +74,7 @@ Item {
 
     function activate(r) {
         if (r.kind === "page") { root.pageRequested(r.kcm); return true; }
+        if (r.kind === "dchoice" && r.key === "theme") { root.galleryRequested(); return true; }
         if (r.kind === "dswitch" && r.key === "themeMusic") { Themes.musicOn = !r.on; return true; }
         if (r.kind === "dswitch") { root.system.sink.muted = !r.on; return true; }
         if (r.kind === "dchoice" || r.kind === "level") return root.step(r, 1);
@@ -110,6 +113,7 @@ Item {
         if (r.kind === "page") return t("Open");
         if (r.kind === "dswitch" && r.key === "themeMusic") return r.on ? t("Turn off") : t("Turn on");
         if (r.kind === "dswitch") return r.on ? t("Unmute") : t("Mute");
+        if (r.kind === "dchoice" && r.key === "theme") return t("Themes");
         if (r.kind === "level" || r.kind === "dchoice") return t("Change");
         return "";
     }
