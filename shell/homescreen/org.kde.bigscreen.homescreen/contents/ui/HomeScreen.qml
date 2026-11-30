@@ -258,7 +258,26 @@ Item {
         rebuild.start();
         root.loadLooks();
         root.loadGames();
+        root.loadThemes();
         boot.start();
+    }
+
+    // ── themes (docs/themes.md): listed by playpex-themes, the console's in
+    // contents/themes; the chosen one kept in the home's config ──
+    GamesUi.GameHelper { id: themeHelper; program: "/usr/local/bin/playpex-themes" }
+    function loadThemes() {
+        const builtin = String(Qt.resolvedUrl("../themes")).replace(/^file:\/\//, "");
+        themeHelper.call(["list", builtin], (reply) => {
+            if (reply && !reply.error) Themes.load(reply);
+        });
+    }
+    // the config is the source; a choice made in Settings is written to it
+    Binding { target: Themes; property: "chosenId"; value: Plasmoid.configuration.theme || "eclipse" }
+    Connections {
+        target: Themes
+        function onChosenIdChanged() {
+            if (Plasmoid.configuration.theme !== Themes.chosenId) Plasmoid.configuration.theme = Themes.chosenId;
+        }
     }
 
     // Games or Apps (Watch is the server's rows, no apps). Media Manager
@@ -658,6 +677,8 @@ Item {
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
         onDone: home.forceActiveFocus()
+        // a theme copied in since: listed when Settings opens
+        onActiveChanged: if (active) root.loadThemes()
         onProfilesRequested: picker.open()
         onSystemSettingsRequested: (kcm) => kcm ? Plasmoid.openSettings(kcm) : Plasmoid.openSettings()
         system: quickSys

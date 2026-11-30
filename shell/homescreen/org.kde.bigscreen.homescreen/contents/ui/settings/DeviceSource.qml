@@ -5,6 +5,7 @@
 // The same source shape as NetworkSource.
 
 import QtQuick
+import "../theme"
 
 Item {
     id: root
@@ -54,7 +55,9 @@ Item {
             else list.push({ kind: "note", label: t("Brightness"), description: t("This screen sets its own: use the TV's remote") });
             return list.concat([
                 { kind: "page", kcm: "kcm_mediacenter_display", label: t("Resolution and scale"), description: t("The picture's size, how big everything is") },
-                { kind: "page", kcm: "kcm_mediacenter_wallpaper", label: t("Wallpaper"), description: t("Behind the home") }
+                { kind: "dchoice", key: "theme", label: t("Theme"), description: t("The home's look, its sounds and its start"),
+                  value: Themes.current.name, stepper: Themes.available.length > 1 },
+                { kind: "page", kcm: "kcm_mediacenter_wallpaper", label: t("Wallpaper"), description: t("Behind the home, with the Classic theme") }
             ]);
         }
         return [
@@ -75,6 +78,13 @@ Item {
             const v = Math.max(0, Math.min(1, Math.round(from * 20 + d) / 20));
             if (v === from) return false;
             if (r.key === "volume") root.system.setVolume(v); else root.system.setBrightness(v);
+            return true;
+        }
+        if (r.kind === "dchoice" && r.key === "theme") {
+            const list = Themes.available;
+            if (list.length < 2) return false;
+            const i = Math.max(0, list.findIndex(x => x.id === Themes.current.id));
+            Themes.choose(list[(i + d + list.length) % list.length].id);
             return true;
         }
         if (r.kind === "dchoice" && root.outputs.length > 1) {
