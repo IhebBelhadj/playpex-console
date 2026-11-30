@@ -54,9 +54,10 @@ Item {
     // (morph.js). Between two pictures, the usual fade; the world stays out.
     property real cover: 1
     property bool handing: false
-    // the rim's flash after the black hole lands (0 → 1 over 550 ms; 1: none)
+    // the gulp after the black hole lands (0 → 1 over 900 ms; 1: none): the
+    // world swells the sphere and flashes its rim; the shape of it is in world.frag
     property real wake: 1
-    NumberAnimation { id: wakeAnim; target: root; property: "wake"; from: 0; to: 1; duration: 550; easing.type: Easing.OutCubic }
+    NumberAnimation { id: wakeAnim; target: root; property: "wake"; from: 0; to: 1; duration: 900; easing.type: Easing.Linear }
     readonly property bool morphing: handing
     readonly property var slots: [slotA, slotB]
     // the picture being taken (drawn until the world has it)
@@ -69,7 +70,7 @@ Item {
         onFinished: root.handed()
     }
     function handed() {
-        // the black hole has it back: its rim flashes as it lands
+        // the black hole has it back: it swells as it swallows
         if (root.handing && root.cover === 1 && !root.reduceMotion) wakeAnim.restart();
         root.handing = false;
         if (root.leaving && root.leaving !== root.front) root.leaving.clear();
@@ -125,11 +126,11 @@ Item {
             old.z = 1;
             old.freeze();
             root.leaving = old;
-            root.hand(1, how.duration, Easing.InQuad, true);
+            root.hand(1, how.duration, Easing.InQuart, true);   // gravity: gathers, then slams in
         } else if (how.kind === "morph-in") {
             // the picture emerges from the black hole
             if (old && old !== slot) old.clear();
-            root.hand(0, how.duration, Easing.OutCubic, true);
+            root.hand(0, how.duration, Easing.OutExpo, true);   // a burst
         } else {
             if (old && old !== slot) {
                 old.z = 1;

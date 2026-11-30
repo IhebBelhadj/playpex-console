@@ -23,7 +23,7 @@ Item {
         function cleanup() { PlaypexTheme.reduceMotion = false; }
 
         // the plan
-        function test_picture_to_world() { compare(M.plan("file:///a.jpg", "", false), { kind: "morph-out", duration: 300 }); }
+        function test_picture_to_world() { compare(M.plan("file:///a.jpg", "", false), { kind: "morph-out", duration: 260 }); }
         function test_world_to_picture() { compare(M.plan("", "file:///a.jpg", false), { kind: "morph-in", duration: 240 }); }
         function test_picture_to_picture() { compare(M.plan("file:///a.jpg", "file:///b.jpg", false), { kind: "fade", duration: 1000 }); }
         function test_reduced_motion_fades() { compare(M.plan("file:///a.jpg", "", true), { kind: "fade", duration: 300 }); }
@@ -56,14 +56,16 @@ Item {
             compare(old.opacity, 0, "and the picture is gone");
         }
 
-        function test_landing_flashes_the_rim() {
+        function test_landing_swells_the_hole() {
             const bd = createTemporaryObject(backdropComponent, stage);
-            compare(bd.wake, 1, "no flash at rest");
+            compare(bd.wake, 1, "no swell at rest");
             bd.source = stage.a;
             tryVerify(() => !bd.handing && bd.cover === 0, 4000);
             bd.source = "";
-            tryVerify(() => bd.cover === 1 && bd.wake < 0.5, 1000, "the flash starts as the horizon lands");
-            tryVerify(() => bd.wake === 1, 640, "and has faded by 550 ms");
+            tryVerify(() => bd.cover === 1 && bd.wake < 0.5, 1000, "the swell starts as the horizon lands");
+            wait(600);
+            verify(bd.wake < 1, "still settling at 600 ms: " + bd.wake);
+            tryVerify(() => bd.wake === 1, 800, "and settled by 900 ms");
         }
 
         function test_latest_request_wins() {

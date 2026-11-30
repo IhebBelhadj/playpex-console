@@ -12,7 +12,8 @@
 // black hole takes the background back (the picture inside squeezed toward it,
 // spiralling, dimming, gone), and opens out of it as a picture takes it. The
 // horizon ripples as it moves: the picture rings like water near it, and three
-// echoes trail it; when the black hole lands, its rim flashes (`wake`).
+// echoes trail it. When the black hole lands it gulps (`wake`): it swells
+// fast, its rim flashing, and settles back slowly.
 // Drawn at the window's own resolution, every frame.
 // Compiled to world.frag.qsb with tools/build-shaders.sh.
 
@@ -35,7 +36,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 uiRect;       // unused
     vec4 artRect;      // the backdrop picture, screen uv
     float morph;       // the cover: 1 the black hole owns, 0 it yields
-    float wake;        // the rim's flash after the black hole lands: 0 → 1; 1 none
+    float wake;        // the gulp after the black hole lands: 0 → 1, linear; 1 none
     float hasArt;      // 1 while the picture is handed over here
 };
 
@@ -59,7 +60,10 @@ void main() {
 
     // the world, half off the right edge
     vec2 c = vec2(asp * 0.5 + 0.12, 0.02);
-    float R = 0.5;
+    // the gulp: up to +7% in ~80 ms, then a long, heavy settle (no wobble)
+    float wk = clamp(wake, 0.0, 1.0);
+    float gulp = (1.0 - exp(-wk * 25.0)) * pow(1.0 - wk, 2.5) / 0.705;
+    float R = 0.5 * (1.0 + 0.07 * gulp);
     vec2 v = p - c;
     float d = length(v);
     float a = atan(v.y, v.x);
@@ -77,8 +81,7 @@ void main() {
     float sweep = 0.5 + 0.5 * cos(a - (glide + lean));
     sweep = sweep * sweep * sweep;
     float breathe = 1.0 + 0.06 * sin(time * 0.7);
-    float landing = (1.0 - wake);
-    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 1.4 * landing * landing * landing;
+    float lift = 1.0 + 0.15 * min(pulse, 1.0) + 1.2 * gulp;
 
     // the rim: one thin line, sharp at any resolution; the corona: soft, no texture
     float lineW = max(1.1 * px, 0.0012);
@@ -101,7 +104,8 @@ void main() {
     if (hasArt > 0.5) {
         // the horizon closes from beyond the farthest corner onto the rim
         float far = length(toPlane(vec2(0.0, 0.0), asp) - c) * 1.04;
-        float k = cover * cover * (3.0 - 2.0 * cover);
+        // as the animation drives it: no easing here, so the impact keeps its speed
+        float k = cover;
         float Rh = mix(far, R, k);
         if (d < Rh) {
             // inside it, the picture: squeezed toward the sphere, spiralling as it falls

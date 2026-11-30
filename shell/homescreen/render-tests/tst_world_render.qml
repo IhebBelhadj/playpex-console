@@ -113,6 +113,27 @@ Item {
             verify(d < 0.002, "no ring travels out across the room: " + d.toFixed(4));
         }
 
+        function test_landing_swells_the_hole() {
+            // the sphere's face (darker than the room) along its middle row
+            function face(img) {
+                let n = 0;
+                const y = Math.floor(img.height * 0.52);
+                for (let x = 0; x < img.width; x++) {
+                    const p = img.pixel(x, y);
+                    if ((p.r + p.g + p.b) / 3 * 255 < 15) n++;
+                }
+                return n / img.width;
+            }
+            const w = createTemporaryObject(worldComponent, stage, { wake: 1 });
+            wait(300);
+            const rest = face(grabImage(stage));
+            w.wake = 0.09;
+            wait(100);
+            const swollen = face(grabImage(stage));
+            console.warn("face share", rest.toFixed(3), swollen.toFixed(3));
+            verify(swollen > rest + 0.015, "the hole swells after it swallows: " + rest.toFixed(3) + " → " + swollen.toFixed(3));
+        }
+
         function test_horizon_echo_rings() {
             const w = createTemporaryObject(worldComponent, stage, { artSource: band, artRect: Qt.rect(0, 0, 1, 0.55), handing: true, cover: 0.5 });
             wait(300);
