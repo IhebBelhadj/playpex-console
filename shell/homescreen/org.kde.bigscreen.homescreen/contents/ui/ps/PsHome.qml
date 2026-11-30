@@ -496,6 +496,12 @@ FocusScope {
             anchors.fill: parent
             source: backdrop.source
             mask: fade
+            // the theme's morph point is on the screen; the backdrop is the top band
+            theme: Themes.current
+            morphPoint: Themes.current.morph
+                ? Qt.point(Themes.current.morph.x, Themes.current.morph.y * root.height / Math.max(1, backdrop.height))
+                : Qt.point(0.9, 0.5)
+            morphRadius: Themes.current.morph ? Themes.current.morph.radius * root.height / Math.max(1, backdrop.height) : 0.3
         }
 
         // the fade: a left-to-right ramp, cut by a top-to-bottom one
