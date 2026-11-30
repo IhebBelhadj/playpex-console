@@ -22,6 +22,7 @@ Item {
 
     SignalSpy { id: brightSpy; signalName: "brightnessRequested" }
     SignalSpy { id: volumeSpy; signalName: "volumeRequested" }
+    SignalSpy { id: closeSpy; signalName: "closeRequested" }
 
     TestCase {
         name: "ControlCenter"
@@ -31,6 +32,7 @@ Item {
             const cc = createTemporaryObject(ccComponent, stage, props || {});
             brightSpy.clear(); volumeSpy.clear();
             brightSpy.target = cc; volumeSpy.target = cc;
+            closeSpy.clear(); closeSpy.target = cc;
             cc.open();
             // from the app's card (the second) past the last: the tray's first card (Sound)
             keyClick(Qt.Key_Right);
@@ -81,6 +83,33 @@ Item {
             keyClick(Qt.Key_Right);
             compare(volumeSpy.count, 1, "still the volume");
             compare(brightSpy.count, 0);
+        }
+
+        // B steps back inside the menu before it closes it (the overlay's
+        // window-wide Back handler calls back() first)
+        function test_back_while_adjusting_is_done() {
+            const cc = open({ brightness: 0.5 });
+            keyClick(Qt.Key_Return);          // adjusting the sound
+            verify(cc.back(), "B: done adjusting");
+            compare(closeSpy.count, 0);
+            keyClick(Qt.Key_Right);           // on to Brightness: not adjusting any more
+            compare(volumeSpy.count, 0);
+        }
+
+        function test_back_from_tray_goes_to_cards() {
+            const cc = open({ brightness: 0.5 });
+            verify(cc.back(), "B from the tray: back to the cards");
+            compare(closeSpy.count, 0);
+            verify(!cc.back(), "B on the cards: nothing left inside, the menu closes");
+        }
+
+        function test_back_from_options_goes_to_cards() {
+            const cc = createTemporaryObject(ccComponent, stage, {});
+            closeSpy.clear(); closeSpy.target = cc;
+            cc.open();
+            keyClick(Qt.Key_Up);              // the options row above the cards (Close)
+            verify(cc.back(), "B from the options: back to the cards");
+            compare(closeSpy.count, 0);
         }
 
         function test_no_brightness_card() {

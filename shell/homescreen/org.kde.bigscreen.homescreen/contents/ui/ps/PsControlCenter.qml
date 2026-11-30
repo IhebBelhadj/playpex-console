@@ -148,11 +148,34 @@ FocusScope {
         NumberAnimation { properties: "opacity,rise"; duration: 240; easing.type: Easing.OutCubic }
     }
 
+    // B: a step back inside the menu (done adjusting; from the tray, the
+    // options or the controls, back to the cards); true when it took one.
+    // On the cards there is none: the menu closes. The overlay's window-wide
+    // Back handler asks this first (it sees B before any item here).
+    function back() {
+        if (tray.adjusting) {
+            sounds.play(sounds.back);
+            tray.adjusting = false;
+            return true;
+        }
+        if (tray.activeFocus || options.activeFocus || controlRow.activeFocus) {
+            sounds.play(sounds.back);
+            cardRow.forceActiveFocus();
+            return true;
+        }
+        return false;
+    }
+
     Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel
-                || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+        if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
             sounds.play(sounds.back);
             root.closeRequested();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Back || event.key === Qt.Key_Backspace || event.key === Qt.Key_Cancel) {
+            if (!root.back()) {
+                sounds.play(sounds.back);
+                root.closeRequested();
+            }
             event.accepted = true;
         }
     }

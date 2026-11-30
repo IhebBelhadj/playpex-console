@@ -300,14 +300,10 @@ ContainmentItem {
         }
     }
 
-    // Trigger home overlay for back action. Playpex: only when the home has no
-    // step of its own to go back to (library, launch screen, buttons, row);
-    // otherwise this window-wide handler could take Back before the home sees it
-    Bigscreen.BackHandler.enabled: !homeScreen.canGoBack
-    Bigscreen.BackHandler.onActivated: {
-        Bigscreen.NavigationRumble.playNavigationRumble();
-        homeOverlayWindow.showOverlay();
-    }
+    // Back never opens the Home overlay (Bigscreen's default): the overlay is
+    // the Home button's alone, not a place Back leads to. With nothing left
+    // to step back from, B does nothing on the home.
+    Bigscreen.BackHandler.enabled: false
 
     Containment.onAppletAdded: (applet, x, y) => {
         addApplet(applet, x, y);
