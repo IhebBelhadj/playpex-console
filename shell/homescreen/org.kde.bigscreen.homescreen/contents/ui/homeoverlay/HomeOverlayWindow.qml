@@ -129,7 +129,7 @@ Window {
     // B steps back inside the menu first (options, tray, controls: back to
     // the cards; adjusting: done); only from the cards does it close
     Bigscreen.BackHandler.onActivated: {
-        if (!controlCenter.back()) window.dismiss();
+        if (!center.back()) window.dismiss();
     }
 
     Connections {
@@ -316,7 +316,6 @@ Window {
     }
 
     Ps.PsControlCenter {
-        id: controlCenter
         id: center
         anchors.fill: parent
         focus: true
