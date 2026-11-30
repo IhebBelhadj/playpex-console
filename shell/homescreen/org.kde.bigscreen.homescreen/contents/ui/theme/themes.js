@@ -9,6 +9,14 @@ const ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 // set by the console itself, never by a theme
 const KINDS = ["shader", "image", "video"];
 const RESERVED = ["time", "intro", "resolution", "focusAt", "tab", "pulse", "source"];
+// a ShaderEffect's own properties: a uniform of that name would set them (the
+// helper, shell/themes/playpex-themes, keeps the same list)
+const ITEM_NAMES = ["x", "y", "z", "width", "height", "opacity", "visible", "enabled", "scale", "rotation",
+    "clip", "smooth", "antialiasing", "focus", "activeFocus", "parent", "children", "data",
+    "resources", "state", "states", "transitions", "transform", "transformOrigin", "layer",
+    "anchors", "baselineOffset", "implicitWidth", "implicitHeight", "objectName",
+    "fragmentShader", "vertexShader", "mesh", "blending", "cullMode", "status", "log",
+    "supportsAtlasTextures", "containmentMask", "activeFocusOnTab", "visibleChildren"];
 
 // Classic: the console as it was, the fallback for anything broken
 const CLASSIC = {
@@ -91,12 +99,14 @@ function normalize(manifest, dir) {
         for (const name of Object.keys(given)) {
             if (RESERVED.indexOf(name) >= 0 || name.indexOf("qt_") === 0) return fail("uniform " + name + " is the console's own");
             if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return fail("uniform " + name + " is not a GLSL name");
+            if (ITEM_NAMES.indexOf(name) >= 0) return fail("uniform " + name + " is the name of one of the ground's own properties");
             const v = given[name];
             if (isColor(v)) uniforms.push({ name: name, value: v, type: "color" });
             else if (typeof v === "number" && isFinite(v)) uniforms.push({ name: name, value: v, type: "float" });
             else return fail("uniform " + name + " must be a #rrggbb colour or a number");
         }
-        const speed = typeof g.speed === "number" && isFinite(g.speed) ? g.speed : 1;
+        if (g.speed !== undefined && !(typeof g.speed === "number" && isFinite(g.speed))) return fail("ground.speed must be a number");
+        const speed = typeof g.speed === "number" ? g.speed : 1;
         theme.ground = { kind: kind, shader: kind === "shader" ? file : "", image: kind === "image" ? file : "",
                          video: kind === "video" ? file : "", poster: poster, speed: speed, uniforms: uniforms };
     }

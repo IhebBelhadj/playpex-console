@@ -29,8 +29,8 @@ Item {
             Themes.consoleId = "eclipse";
             const b = createTemporaryObject(bootComponent, stage);
             finishedSpy.target = b;
-            verify(b.themed);
             b.start();
+            verify(b.themed);
             compare(b.ground.intro, 0);
             wait(2000);
             verify(b.ground.intro >= 0.99, "intro " + b.ground.intro);
@@ -43,8 +43,8 @@ Item {
             Themes.consoleId = "classic";
             const b = createTemporaryObject(bootComponent, stage);
             finishedSpy.target = b;
-            verify(!b.themed);
             b.start();
+            verify(!b.themed);
             verify(findChild(b, "ink").visible);
             tryVerify(() => finishedSpy.count === 1, 4600, "finished by 4.2 s, as today");
         }
@@ -55,6 +55,33 @@ Item {
             b.start();
             wait(200);
             compare(b.ground.time, Themes.time, "every ground draws the same moment");
+        }
+    
+        // on the TV the list comes from a helper process, after the boot is asked to start
+        function test_waits_for_themes() {
+            Themes.consoleId = "eclipse";
+            Themes.loaded = false;
+            Themes.available = [Themes.available.find(t => t.id === "classic")];
+            const b = createTemporaryObject(bootComponent, stage);
+            b.start();
+            verify(b.waiting, "waits for the list");
+            wait(200);
+            Themes.load(stage.reply);
+            verify(!b.waiting);
+            verify(b.themed, "the eclipse plays");
+            tryVerify(() => b.ground.intro > 0.2, 1500, "its light rises");
+        }
+
+        function test_no_list_plays_classic() {
+            Themes.consoleId = "eclipse";
+            Themes.loaded = false;
+            Themes.available = [Themes.available.find(t => t.id === "classic")];
+            const b = createTemporaryObject(bootComponent, stage);
+            b.start();
+            tryVerify(() => !b.waiting, 2000, "gives up waiting after 1.5 s");
+            verify(!b.themed);
+            Themes.load(stage.reply);
+            verify(!b.themed, "a list arriving mid-run doesn't change the boot");
         }
     }
 }

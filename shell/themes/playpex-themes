@@ -32,6 +32,17 @@ COLOR = re.compile(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 GLSL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 RESERVED = {"time", "intro", "resolution", "focusAt", "tab", "pulse", "source"}
 COLOR_KEYS = ("ground", "accent", "glow", "glass")
+ITEM_NAMES = {
+    # a ShaderEffect's own properties: a uniform of that name would set them
+    "x", "y", "z", "width", "height", "opacity", "visible", "enabled", "scale", "rotation",
+    "clip", "smooth", "antialiasing", "focus", "activeFocus", "parent", "children", "data",
+    "resources", "state", "states", "transitions", "transform", "transformOrigin", "layer",
+    "anchors", "baselineOffset", "implicitWidth", "implicitHeight", "objectName",
+    "fragmentShader", "vertexShader", "mesh", "blending", "cullMode", "status", "log",
+    "supportsAtlasTextures", "containmentMask", "activeFocusOnTab", "children", "visibleChildren",
+}
+# the fallback: only the console's own Classic has this id
+BUILTIN_ONLY = {"classic"}
 
 
 ICON = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -65,13 +76,35 @@ def inside(folder, path, what):
     return full
 
 
+def dumps_safe(v):
+    """one JSON line JavaScript can read (no NaN, no Infinity)"""
+    return json.dumps(v, allow_nan=False)
+
+
+
+def no_constant(name):
+    # Python's json takes NaN and Infinity; JavaScript's doesn't
+    raise ValueError(name + " is not a number JSON allows")
+
+
+def a_dict(m, key):
+    v = m.get(key)
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise Invalid(key + " must be an object")
+    return v
+
+
 def check(folder):
     """the manifest of the theme in folder, or Invalid"""
     try:
         with open(os.path.join(folder, "theme.json"), encoding="utf-8") as f:
-            m = json.load(f)
+            m = json.load(f, parse_constant=no_constant)
     except FileNotFoundError:
         raise Invalid("no theme.json")
+    except OSError as e:
+        raise Invalid("theme.json can't be read: " + (e.strerror or str(e)))
     except (ValueError, UnicodeDecodeError) as e:
         raise Invalid("theme.json is not JSON: " + str(e))
     if not isinstance(m, dict):
@@ -80,7 +113,7 @@ def check(folder):
         raise Invalid("unknown version %r (this console reads version %d)" % (m.get("version"), VERSION))
     if not isinstance(m.get("id"), str) or not ID.match(m["id"]):
         raise Invalid("id must be lower-case letters, digits and dashes")
-    for k, v in (m.get("colors") or {}).items():
+    for k, v in a_dict(m, "colors").items():
         if k in COLOR_KEYS and not (isinstance(v, str) and COLOR.match(v)):
             raise Invalid("colors.%s is not a #rrggbb colour" % k)
     g = m.get("ground")
@@ -93,9 +126,13 @@ def check(folder):
         inside(folder, g.get(kind), "ground." + kind)
         if kind == "video" and g.get("poster") is not None:
             inside(folder, g.get("poster"), "ground.poster")
-        for name, v in (g.get("uniforms") or {}).items():
+        if g.get("speed") is not None and (isinstance(g.get("speed"), bool) or not isinstance(g.get("speed"), (int, float))):
+            raise Invalid("ground.speed must be a number")
+        for name, v in a_dict(g, "uniforms").items():
             if name in RESERVED or name.startswith("qt_"):
                 raise Invalid("uniform %s is the console's own" % name)
+            if name in ITEM_NAMES:
+                raise Invalid("uniform %s is the name of one of the ground's own properties" % name)
             if not GLSL_NAME.match(name):
                 raise Invalid("uniform %s is not a GLSL name" % name)
             ok = (isinstance(v, str) and COLOR.match(v)) or (isinstance(v, (int, float)) and not isinstance(v, bool))
@@ -105,7 +142,7 @@ def check(folder):
     if mo is not None:
         if not (isinstance(mo, dict) and all(isinstance(mo.get(k), (int, float)) and 0 <= mo[k] <= 1 for k in ("x", "y", "radius"))):
             raise Invalid("morph needs x, y and radius between 0 and 1")
-    for k, v in (m.get("sounds") or {}).items():
+    for k, v in a_dict(m, "sounds").items():
         inside(folder, v, "sounds." + k)
     if m.get("music"):
         inside(folder, m.get("music"), "music")
@@ -123,8 +160,13 @@ def scan(root, origin, themes, invalid):
         url = "file://" + os.path.abspath(folder) + "/"
         try:
             m = check(folder)
+            if origin != "builtin" and m["id"] in BUILTIN_ONLY:
+                raise Invalid("the id %s is the console's own" % m["id"])
         except Invalid as e:
             invalid.append({"dir": url, "reason": str(e)})
+            continue
+        except Exception as e:      # whatever else: this theme only, never the list
+            invalid.append({"dir": url, "reason": "couldn't be read: %s" % e})
             continue
         # the icons it brings: QML can't list a folder, so the list goes with it
         icons_dir = os.path.join(folder, "icons")
@@ -209,6 +251,8 @@ def install(path):
                             raise Invalid("a file in it is bigger than it says")
                         out.write(chunk)
             m = check(dest)
+            if m["id"] in BUILTIN_ONLY:
+                raise Invalid("the id %s is the console's own" % m["id"])
             final = os.path.join(root, m["id"])
             old = None
             if os.path.lexists(final):
@@ -249,18 +293,18 @@ def main(argv):
         scan(argv[2], "builtin", themes, invalid)
         scan(system_dir(), "system", themes, invalid)
         scan(user_dir(), "user", themes, invalid)
-        print(json.dumps({"themes": themes, "invalid": invalid}))
+        print(dumps_safe({"themes": themes, "invalid": invalid}))
         return 0
     if len(argv) >= 3 and argv[1] == "install":
         try:
             m = install(argv[2])
         except Invalid as e:
-            print(json.dumps({"ok": False, "reason": str(e)}))
+            print(dumps_safe({"ok": False, "reason": str(e)}))
             return 1
         except OSError as e:
-            print(json.dumps({"ok": False, "reason": "couldn't install it: " + e.strerror}))
+            print(dumps_safe({"ok": False, "reason": "couldn't install it: " + e.strerror}))
             return 1
-        print(json.dumps({"ok": True, "id": m["id"], "name": m.get("name") or m["id"]}))
+        print(dumps_safe({"ok": True, "id": m["id"], "name": m.get("name") or m["id"]}))
         return 0
     if len(argv) >= 4 and argv[1] == "pack":
         try:
@@ -284,9 +328,9 @@ def main(argv):
                 continue
             if tid == argv[2]:
                 shutil.rmtree(folder)
-                print(json.dumps({"removed": argv[2]}))
+                print(dumps_safe({"removed": argv[2]}))
                 return 0
-        print(json.dumps({"error": "no theme " + argv[2] + " installed by you"}))
+        print(dumps_safe({"error": "no theme " + argv[2] + " installed by you"}))
         return 1
     if len(argv) >= 3 and argv[1] == "check":
         try:

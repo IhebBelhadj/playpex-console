@@ -33,8 +33,18 @@ FocusScope {
     property bool running: false
     signal finished()
 
-    // the theme's ground leads, when it has one
-    readonly property bool themed: !!Themes.current.ground
+    // the theme's ground leads, when it has one; decided once, when it starts
+    // playing (a list arriving mid-run doesn't change it)
+    property bool themed: false
+    // asked to start before the theme list came (it comes from a helper
+    // process): it waits for it, 1.5 s at most, then plays what it knows
+    property bool waiting: false
+    Timer { id: waitList; interval: 1500; onTriggered: root.play() }
+    Connections {
+        target: Themes
+        enabled: root.waiting
+        function onLoadedChanged() { if (Themes.loaded) root.play(); }
+    }
     readonly property alias ground: themeGround
 
     readonly property real u: Math.min(width / 1920, height / 1080)
@@ -44,6 +54,14 @@ FocusScope {
         root.opacity = 1;
         root.running = true;
         root.forceActiveFocus();
+        if (Themes.loaded) { root.play(); return; }
+        root.waiting = true;
+        waitList.restart();
+    }
+    function play() {
+        waitList.stop();
+        root.waiting = false;
+        root.themed = !!Themes.current.ground;
         markBox.opacity = 1;
         themeGround.intro = 0;
         if (root.themed) themedSequence.restart();

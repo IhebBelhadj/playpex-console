@@ -60,10 +60,20 @@ Item {
             keyClick(Qt.Key_Right);
             keyClick(Qt.Key_Space);     // X
             verify(g.asking, "asks first");
+            compare(g.answer, 1, "Cancel first: removing takes a deliberate move");
+            keyClick(Qt.Key_Left);
             keyClick(Qt.Key_Return);    // A on Remove
             compare(removeSpy.count, 1);
             compare(removeSpy.signalArguments[0][0], "mine");
             verify(!g.asking);
+        }
+
+        function test_quick_x_a_keeps_it() {
+            const g = make();
+            keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Space);
+            keyClick(Qt.Key_Return);
+            compare(removeSpy.count, 0);
         }
 
         function test_remove_cancelled() {
@@ -74,6 +84,15 @@ Item {
             compare(removeSpy.count, 0);
             compare(closedSpy.count, 0);
             verify(!g.asking);
+        }
+
+        function test_names_are_plain_text() {
+            const g = make();
+            for (const n of ["cardName", "cardAuthor", "askTitle"]) {
+                const t = findChild(g, n);
+                verify(t, n);
+                compare(t.textFormat, Text.PlainText, n);
+            }
         }
 
         function test_back() {

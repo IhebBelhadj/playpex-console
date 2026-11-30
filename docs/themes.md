@@ -105,7 +105,7 @@ layout(std140, binding = 0) uniform buf {
 - `intro` is your start animation: draw the ground's light multiplied by it, and the console's start animation lights your ground up from dark.
 - `focusAt`, `tab` and `pulse` let the ground answer the controller. Eclipse's rim light leans toward the focus and brightens a little on each move. Keep the answer gentle: the ground is behind everything.
 - The output must be **opaque** over the whole screen: `fragColor = vec4(colour, 1.0) * qt_Opacity`.
-- Your uniforms can't use the console's names (`time`, `intro`, `resolution`, `focusAt`, `tab`, `pulse`, `source`, `qt_…`). Each must be a `#rrggbb` colour or a number.
+- Your uniforms can't use the console's names (`time`, `intro`, `resolution`, `focusAt`, `tab`, `pulse`, `source`, `qt_…`), nor a name the ground itself has (`x`, `y`, `z`, `width`, `height`, `opacity`, `visible`, `enabled`, `scale`, `rotation`, `clip`, `layer`, `status` and the like). Each must be a `#rrggbb` colour or a number.
 - Keep it cheap. It runs at half resolution on a TV's GPU, every frame, under the whole interface. Avoid loops over many samples. Eclipse is a good measure.
 
 `tools/make-theme.sh` compiles it with the console's own flags:
@@ -187,13 +187,13 @@ The console checks every theme when it lists them (when the home starts and each
 - the id;
 - the colours;
 - the ground's kind and its file;
-- the uniforms' names and values;
+- the uniforms' names and values (numbers must be real numbers: no `NaN`, no `Infinity`);
 - the morph's numbers;
 - that every file named exists inside the folder.
 
-A theme that fails isn't shown, and the others still are. `tools/make-theme.sh` runs the same checks and prints the reason (for example `ground.shader (ground.frag.qsb) is missing`).
+A theme that fails isn't shown, and the others still are. The id `classic` is the console's own: another theme can't take it. `tools/make-theme.sh` runs the same checks and prints the reason (for example `ground.shader (ground.frag.qsb) is missing`).
 
-If the chosen theme is missing or broken, the console uses Classic. A shader that compiles but draws wrongly isn't caught. Try your theme on the console before you share it.
+If the chosen theme is missing or broken, the console uses Classic. A ground that fails on screen (a `.qsb` that doesn't load) is set aside the same way, until the console restarts. A shader that loads but draws wrongly isn't caught. Try your theme on the console before you share it.
 
 Installing a `.playpex-theme` refuses a file with:
 

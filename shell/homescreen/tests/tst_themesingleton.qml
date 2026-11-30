@@ -133,6 +133,27 @@ Item {
             Themes.consoleId = "eclipse";
         }
 
+        function test_classic_is_always_the_consoles() {
+            Themes.load({ themes: stage.reply.themes.concat([{ dir: "file:///u/fake/", origin: "user",
+                manifest: { version: 1, id: "classic", name: "Fake", colors: { accent: "#00FF00" } } }]), invalid: [] });
+            const c = Themes.available.find(t => t.id === "classic");
+            compare(c.name, "Classic");
+            compare(c.origin, "builtin");
+            Themes.load(stage.reply);
+        }
+
+        function test_broken_theme_falls_back() {
+            Themes.consoleId = "eclipse";
+            compare(Themes.current.id, "eclipse");
+            Themes.markBroken("eclipse", "the shader didn't load");
+            compare(Themes.current.id, "classic");
+            verify(Themes.invalid.some(i => i.reason.indexOf("the shader didn't load") >= 0));
+            Themes.load(stage.reply);
+            compare(Themes.current.id, "classic", "still broken after a reload");
+            Themes.broken = ({});
+            compare(Themes.current.id, "eclipse");
+        }
+
         function test_nudge_decays() {
             Themes.nudge();
             compare(Themes.pulse, 1);

@@ -28,7 +28,7 @@ FocusScope {
 
     property bool active: false
     property int index: 0
-    // the "Remove <name>?" question is up; 0 Remove, 1 Cancel
+    // the "Remove <name>?" question is up; 0 Remove, 1 Cancel (where it starts)
     property bool asking: false
     property int answer: 0
 
@@ -88,7 +88,7 @@ FocusScope {
             root.applied(root.focusedId);
         } else if (InputMode.isX(k)) {
             if (!root.removable) { sounds.play(sounds.edge); }
-            else { sounds.play(sounds.select); root.answer = 0; root.asking = true; }
+            else { sounds.play(sounds.select); root.answer = 1; root.asking = true; }
         } else {
             return;
         }
@@ -221,6 +221,9 @@ FocusScope {
 
                     Text {
                         id: name
+                        objectName: "cardName"
+                        // names come from theme files: never rich text
+                        textFormat: Text.PlainText
                         anchors.top: parent.bottom
                         anchors.topMargin: 34 * root.u
                         width: parent.width
@@ -232,6 +235,8 @@ FocusScope {
                         font.pixelSize: Math.round(30 * root.u)
                     }
                     Text {
+                        objectName: "cardAuthor"
+                        textFormat: Text.PlainText
                         anchors.top: name.bottom
                         anchors.topMargin: 6 * root.u
                         width: parent.width
@@ -274,6 +279,8 @@ FocusScope {
             spacing: 18 * root.u
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                objectName: "askTitle"
+                textFormat: Text.PlainText
                 text: root.t("Remove %1?").replace("%1", root.focused ? root.focused.name : "")
                 color: PlaypexTheme.white
                 font.family: PlaypexTheme.fontBold

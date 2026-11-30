@@ -404,34 +404,11 @@ Item {
     // profile's} of {app id: {name, poster, card, backdrop, logo, noLogo}}
     property var looks: ({})
     readonly property string profileId: PlaypexClient.profile ? PlaypexClient.profile.id : ""
-    onProfileIdChanged: { rebuild.restart(); readProfileTheme(); }
+    onProfileIdChanged: rebuild.restart()
 
-    // ── the signed-in profile's theme (docs/themes.md): its Playpex setting
-    // client.console.theme; choosing one in Settings writes it there ──
-    function readProfileTheme() {
-        const id = root.profileId;
-        Themes.profileId = "";
-        Themes.profileWriter = id ? (theme) => {
-            const body = {};
-            body["client.console.theme"] = theme;
-            PlaypexClient.patch("/profiles/" + encodeURIComponent(id) + "/settings", body)
-                .catch(e => console.warn("the profile's theme wasn't saved:", e.message));
-        } : null;
-        if (!id) return;
-        PlaypexClient.get("/settings?profile=" + encodeURIComponent(id)).then(r => {
-            if (root.profileId !== id) return;
-            const t = r && r.profile ? r.profile["client.console.theme"] : "";
-            Themes.profileId = typeof t === "string" ? t : "";
-        }).catch(() => {});
-    }
-    Connections {
-        target: PlaypexClient
-        function onEvent(topic, data) {
-            // another device (or Playpex TV) changed this profile's settings
-            if (topic === "settings.changed" && data && data.scope === "profile" && data.ownerId === root.profileId
-                && (data.keys || []).indexOf("client.console.theme") >= 0) root.readProfileTheme();
-        }
-    }
+    // the signed-in profile's theme (docs/themes.md): its Playpex setting
+    // client.console.theme; choosing one in Settings writes it there
+    ProfileTheme { client: PlaypexClient; profile: root.profileId }
 
     // the games database (playpex-games list): the Games row, the profile's
     // (a game is everyone's, or some profiles'); placeholders until it's read

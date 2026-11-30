@@ -108,5 +108,25 @@ Item {
             const poster = findChild(g, "groundPoster");
             verify(poster && poster.visible && poster.opacity === 1);
         }
+    
+        function test_bad_uniform_name_falls_back() {
+            // a theme the checks didn't see (hand-made): building it fails, the ground says so
+            const bad = { id: "bad", dir: "file:///t/bad/", colors: stage.eclipse.colors,
+                ground: { kind: "shader", shader: stage.eclipse.ground.shader, speed: 1, uniforms: [{ name: "opacity", value: 0.5, type: "float" }] } };
+            Themes.broken = ({});
+            const g = createTemporaryObject(groundComponent, stage, { theme: bad });
+            verify(!g.effect, "no half-built ground");
+            verify(Themes.broken["bad"], "reported broken");
+            Themes.broken = ({});
+        }
+
+        function test_unloadable_shader_falls_back() {
+            if (Qt.platform.pluginName === "offscreen") skip("a shader loads only when drawn: QT_QPA_PLATFORM=xcb tests/run.sh");
+            const bad = T.normalize({ version: 1, id: "garbage", name: "G", ground: { shader: "poster.png" } }, Qt.resolvedUrl("data/")).theme;
+            Themes.broken = ({});
+            const g = createTemporaryObject(groundComponent, stage, { theme: bad });
+            tryVerify(() => !!Themes.broken["garbage"], 2000, "a shader that doesn't load is reported");
+            Themes.broken = ({});
+        }
     }
 }

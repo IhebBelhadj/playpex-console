@@ -10,6 +10,8 @@ QtObject {
     id: themes
 
     property var available: [T.CLASSIC]
+    // the helper's list has come (load()); until then only Classic is known
+    property bool loaded: false
     // the ones left out, and why: { dir, reason }
     property var invalid: []
     // the console's own choice (Plasmoid.configuration.theme): before anyone
@@ -23,7 +25,19 @@ QtObject {
     // the theme's music (Settings › Display): on or off, and its volume
     property bool musicOn: true
     property real musicVolume: 0.4
-    readonly property var current: T.pick(available, chosenId)
+    // themes whose ground failed on screen (it didn't build, its shader didn't
+    // load): { id: reason }, skipped until the console restarts
+    property var broken: ({})
+    readonly property var current: T.pick(available.filter(t => !broken[t.id]), chosenId)
+    function markBroken(id, reason) {
+        if (!id || id === "classic" || themes.broken[id]) return;
+        const b = Object.assign({}, themes.broken);
+        b[id] = reason || "its ground failed";
+        themes.broken = b;
+        const t = themes.available.find(x => x.id === id);
+        themes.invalid = themes.invalid.concat([{ dir: t ? t.dir : "", reason: b[id] }]);
+        console.warn("theme", id, "set aside:", b[id]);
+    }
 
     signal changed()
     onCurrentChanged: changed()
@@ -75,12 +89,23 @@ QtObject {
         const out = [];
         const bad = (reply && reply.invalid ? reply.invalid : []).slice();
         for (const entry of (reply && reply.themes) || []) {
+            const m = entry.manifest || {};
+            // Classic is the fallback: only the console's own
+            if (m.id === "classic" && entry.origin !== "builtin") {
+                bad.push({ dir: entry.dir, reason: "the id classic is the console's own" });
+                continue;
+            }
             const r = T.normalize(Object.assign({}, entry.manifest, { origin: entry.origin }), entry.dir);
             if (r.ok) out.push(r.theme);
             else bad.push({ dir: entry.dir, reason: r.reason });
         }
+        for (const id of Object.keys(themes.broken)) {
+            const t = out.find(x => x.id === id);
+            if (t) bad.push({ dir: t.dir, reason: themes.broken[id] });
+        }
         themes.invalid = bad;
         themes.available = T.merge([[T.CLASSIC], out]);
+        themes.loaded = true;
     }
 
     // Settings and the gallery: the signed-in profile's theme, else the console's

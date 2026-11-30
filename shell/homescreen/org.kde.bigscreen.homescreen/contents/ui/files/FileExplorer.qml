@@ -537,6 +537,7 @@ FocusScope {
         Text {
             id: note
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: root.message
             color: PlaypexTheme.white
             font.family: ConsoleTheme.displayFont

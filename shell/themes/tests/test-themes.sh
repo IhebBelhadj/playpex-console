@@ -123,4 +123,39 @@ PY
 I install "$T/nested.playpex-theme" | grep -q '"ok": true' || fail "a zip with one top folder"
 [ -z "$(ls -A "$U2" | grep '^\.install-')" ] || fail "an install left its work folder"
 [ "$(ls "$U2")" = "template" ] || fail "only the template installed: $(ls "$U2")"
+
+# ── review fixes: one bad theme never empties the list ──
+U3="$T/u3"; mkdir -p "$U3"
+mk "$U3/good" '{"version":1,"id":"good","name":"Good"}'
+mk "$U3/colorslist" '{"version":1,"id":"colorslist","colors":[1]}'
+mk "$U3/soundsstr" '{"version":1,"id":"soundsstr","sounds":"x"}'
+mk "$U3/uniformslist" '{"version":1,"id":"uniformslist","ground":{"shader":"g.qsb","uniforms":[1]}}'; touch "$U3/uniformslist/g.qsb"
+mk "$U3/nan" '{"version":1,"id":"nan","ground":{"shader":"g.qsb","speed":NaN}}'; touch "$U3/nan/g.qsb"
+mk "$U3/inf" '{"version":1,"id":"inf","ground":{"shader":"g.qsb","uniforms":{"a":Infinity}}}'; touch "$U3/inf/g.qsb"
+mk "$U3/itemname" '{"version":1,"id":"itemname","ground":{"shader":"g.qsb","uniforms":{"scale":0.5}}}'; touch "$U3/itemname/g.qsb"
+mk "$U3/classic" '{"version":1,"id":"classic","name":"Fake classic"}'
+mk "$U3/locked" '{"version":1,"id":"locked"}'; chmod 000 "$U3/locked/theme.json"
+out3="$(PLAYPEX_THEMES_SYSTEM="$T/system" PLAYPEX_THEMES_USER="$U3" "$CLI" list "$T/builtin")" || fail "list died on a bad theme"
+chmod 644 "$U3/locked/theme.json"
+python3 - "$out3" <<'PY' || fail "bad themes"
+import json, sys
+r = json.loads(sys.argv[1], parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+ids = [t["manifest"]["id"] for t in r["themes"]]
+assert "good" in ids, ids
+bad = sorted(i["dir"].rstrip("/").rsplit("/", 1)[1] for i in r["invalid"])
+for b in ["classic", "colorslist", "inf", "itemname", "locked", "nan", "soundsstr", "uniformslist"]:
+    assert b in bad, (b, bad)
+classic = [t for t in r["themes"] if t["manifest"]["id"] == "classic"][0]
+assert classic["origin"] == "builtin", classic
+PY
+# a package can't install NaN or take the fallback's id
+python3 - "$T/nanpkg.playpex-theme" "$T/classicpkg.playpex-theme" <<'PY'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("theme.json", '{"version":1,"id":"nanpkg","ground":{"shader":"g.qsb","speed":NaN}}'); z.writestr("g.qsb", "x"); z.close()
+z = zipfile.ZipFile(sys.argv[2], "w"); z.writestr("theme.json", '{"version":1,"id":"classic","name":"Fake"}'); z.close()
+PY
+for p in nanpkg classicpkg; do
+    r="$(PLAYPEX_THEMES_USER="$U3" "$CLI" install "$T/$p.playpex-theme" || true)"
+    python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"] is False, r' "$r" || fail "$p installed: $r"
+done
 echo ok

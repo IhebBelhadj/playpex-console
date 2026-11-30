@@ -76,7 +76,18 @@ Item {
                 + "fragmentShader: " + JSON.stringify(String(g.shader)) + "\n"
                 + "layer.enabled: true\nlayer.smooth: true\n"
                 + "}\n";
-            const fx = Qt.createQmlObject(qml, holder, "ThemeGround:" + root.theme.id);
+            let fx = null;
+            try {
+                fx = Qt.createQmlObject(qml, holder, "ThemeGround:" + root.theme.id);
+            } catch (e) {
+                // a theme the checks didn't catch: set aside, Classic takes over
+                Themes.markBroken(root.theme.id, "its ground couldn't be built: " + (e.message || e));
+                return;
+            }
+            // its shader didn't load (a damaged .qsb): set aside too
+            const id = root.theme.id;
+            fx.statusChanged.connect(() => { if (fx.status === ShaderEffect.Error) Themes.markBroken(id, "its shader couldn't be loaded"); });
+            if (fx.status === ShaderEffect.Error) Themes.markBroken(id, "its shader couldn't be loaded");
             // the ground at half resolution: a slow, soft image, lighter on the TV's GPU
             fx.layer.textureSize = Qt.binding(() => Qt.size(Math.max(1, Math.round(holder.width / 2)), Math.max(1, Math.round(holder.height / 2))));
             fx.time = Qt.binding(() => root.time);

@@ -757,6 +757,8 @@ FocusScope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: text.length > 0 && modelData.on === undefined
+                                // values can come from outside (a theme's name): never rich text
+                                textFormat: Text.PlainText
                                 text: modelData.value || ""
                                 color: parent.parent.focused ? PlaypexTheme.colorOnFocus : PlaypexTheme.colorTextSecondary
                                 font.family: PlaypexTheme.fontBook

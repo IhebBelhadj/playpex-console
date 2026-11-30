@@ -82,6 +82,12 @@ TestCase {
         fuzzyCompare(T.contrast("#141414", "#141414"), 1, 0.001);
     }
 
+    function test_item_names_refused() {
+        for (const n of ["scale", "opacity", "width", "visible", "z", "rotation", "enabled"])
+            verify(!T.normalize({ version: 1, id: "x", name: "X", ground: { shader: "g.qsb", uniforms: { [n]: 1 } } }, "file:///t/x/").ok, n);
+        verify(!T.normalize({ version: 1, id: "x", name: "X", ground: { shader: "g.qsb", speed: "fast" } }, "file:///t/x/").ok, "speed");
+    }
+
     function test_merge_and_pick() {
         const a = [{ id: "classic" }, { id: "eclipse", name: "built-in" }];
         const b = [{ id: "eclipse", name: "user" }, { id: "mine" }];
