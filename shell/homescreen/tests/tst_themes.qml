@@ -38,6 +38,31 @@ TestCase {
         verify(!T.normalize(null, "file:///t/").ok, "not an object");
     }
 
+    function test_image_ground() {
+        const r = T.normalize({ version: 1, id: "pic", name: "Pic", ground: { kind: "image", image: "bg.jpg" } }, "file:///t/pic/");
+        verify(r.ok, r.reason);
+        compare(r.theme.ground.kind, "image");
+        compare(r.theme.ground.image, "file:///t/pic/bg.jpg");
+        verify(!T.normalize({ version: 1, id: "pic", name: "Pic", ground: { kind: "image", image: "../bg.jpg" } }, "file:///t/pic/").ok, "leaves the folder");
+    }
+
+    function test_video_ground() {
+        const r = T.normalize({ version: 1, id: "vid", name: "Vid", ground: { kind: "video", video: "loop.webm", poster: "poster.png" } }, "file:///t/vid/");
+        verify(r.ok, r.reason);
+        compare(r.theme.ground.kind, "video");
+        compare(r.theme.ground.video, "file:///t/vid/loop.webm");
+        compare(r.theme.ground.poster, "file:///t/vid/poster.png");
+        const noPoster = T.normalize({ version: 1, id: "vid", name: "Vid", ground: { kind: "video", video: "loop.webm" } }, "file:///t/vid/");
+        verify(noPoster.ok, "a poster is optional");
+        compare(noPoster.theme.ground.poster, "");
+    }
+
+    function test_video_needs_file() {
+        verify(!T.normalize({ version: 1, id: "vid", name: "Vid", ground: { kind: "video" } }, "file:///t/vid/").ok);
+        verify(!T.normalize({ version: 1, id: "pic", name: "Pic", ground: { kind: "image" } }, "file:///t/pic/").ok);
+        verify(!T.normalize({ version: 1, id: "x", name: "X", ground: { kind: "flash", shader: "g.qsb" } }, "file:///t/x/").ok, "unknown kind");
+    }
+
     function test_merge_and_pick() {
         const a = [{ id: "classic" }, { id: "eclipse", name: "built-in" }];
         const b = [{ id: "eclipse", name: "user" }, { id: "mine" }];

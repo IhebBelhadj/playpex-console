@@ -1,10 +1,13 @@
 // A theme's ground (docs/themes.md): its shader over the whole screen, at
-// half resolution, its clock running only while it is seen. The console sets
+// half resolution, its clock running only while it is seen; or its picture
+// (cropped to fill); or its looped, silent video, playing only while seen,
+// its poster shown until the first frame, while paused and with reduced motion. The console sets
 // time, intro, resolution, focusAt, tab and pulse; the theme's own uniforms
 // come from its theme.json, so the ShaderEffect is built for each theme with
 // one property per uniform (ShaderEffect maps properties to uniforms by name).
 // A theme without a ground (Classic) draws nothing: what is behind shows.
 import QtQuick
+import QtMultimedia
 import "themes.js" as T
 
 Item {
@@ -22,12 +25,16 @@ Item {
 
     // the shared clock (Themes.time), running while any ground is awake
     readonly property real time: Themes.time
-    readonly property bool sleeping: !(running && visible && !PlaypexTheme.reduceMotion && !!effect)
+    // "shader", "image", "video", or "" (Classic: nothing drawn)
+    readonly property string kind: root.theme && root.theme.ground ? root.theme.ground.kind : ""
+    readonly property bool sleeping: !(running && visible && !PlaypexTheme.reduceMotion && kind !== "")
     readonly property alias effect: holder.effect
+    readonly property bool videoPlaying: player.playbackState === MediaPlayer.PlayingState
 
     property bool counted: false
     function count() {
-        const want = !root.sleeping;
+        // only a shader needs the clock
+        const want = !root.sleeping && root.kind === "shader";
         if (want === root.counted) return;
         Themes.awake += want ? 1 : -1;
         root.counted = want;
@@ -75,6 +82,53 @@ Item {
         }
     }
 
-    onThemeChanged: holder.build()
+    onThemeChanged: { holder.build(); count(); }
+    onKindChanged: count()
     Component.onCompleted: { holder.build(); count(); }
+
+    // ── a picture ──
+    Image {
+        objectName: "groundImage"
+        anchors.fill: parent
+        visible: root.kind === "image"
+        source: visible ? root.theme.ground.image : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        sourceSize: Qt.size(root.width, root.height)
+    }
+
+    // ── a looped video, silent (no audio output) ──
+    MediaPlayer {
+        id: player
+        source: root.kind === "video" ? root.theme.ground.video : ""
+        loops: MediaPlayer.Infinite
+        videoOutput: video
+        // a frame has been shown since it last started playing
+        property bool framed: false
+        onPlaybackStateChanged: if (playbackState !== MediaPlayer.PlayingState) framed = false
+        onPositionChanged: if (position > 0 && playbackState === MediaPlayer.PlayingState) framed = true
+        readonly property bool wanted: root.kind === "video" && !root.sleeping
+        onWantedChanged: wanted ? play() : pause()
+        onSourceChanged: if (wanted) play()
+        Component.onCompleted: if (wanted) play()
+    }
+    VideoOutput {
+        id: video
+        anchors.fill: parent
+        visible: root.kind === "video"
+        fillMode: VideoOutput.PreserveAspectCrop
+    }
+    Image {
+        objectName: "groundPoster"
+        anchors.fill: parent
+        visible: root.kind === "video" && source.toString() !== ""
+        source: root.kind === "video" ? root.theme.ground.poster : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        sourceSize: Qt.size(root.width, root.height)
+        opacity: root.videoPlaying && player.framed ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 300 } }
+    }
 }

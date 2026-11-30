@@ -17,6 +17,10 @@ Item {
         morph: { x: 0.93, y: 0.47, radius: 0.24 } },
         Qt.resolvedUrl("../org.kde.bigscreen.homescreen/contents/themes/eclipse/")).theme
     readonly property var classic: T.CLASSIC
+    readonly property var video: T.normalize({ version: 1, id: "vid", name: "Vid",
+        ground: { kind: "video", video: "loop.webm", poster: "poster.png" } }, Qt.resolvedUrl("data/")).theme
+    readonly property var picture: T.normalize({ version: 1, id: "pic", name: "Pic",
+        ground: { kind: "image", image: "poster.png" } }, Qt.resolvedUrl("data/")).theme
 
     Component { id: groundComponent; ThemeGround { anchors.fill: parent } }
 
@@ -77,6 +81,32 @@ Item {
             verify(!g.effect || !g.effect.visible);
             g.theme = stage.eclipse;
             verify(g.effect && g.effect.visible);
+        }
+    
+        function test_image_ground() {
+            const g = createTemporaryObject(groundComponent, stage, { theme: stage.picture });
+            const img = findChild(g, "groundImage");
+            verify(img && img.visible);
+            compare(String(img.source), stage.picture.ground.image);
+            verify(!g.effect, "no shader for a picture");
+        }
+
+        function test_video_pauses_when_hidden() {
+            const g = createTemporaryObject(groundComponent, stage, { theme: stage.video });
+            tryVerify(() => g.videoPlaying, 3000, "plays while seen");
+            g.visible = false;
+            tryVerify(() => !g.videoPlaying, 1000, "paused when hidden");
+            g.visible = true;
+            tryVerify(() => g.videoPlaying, 3000, "and again");
+        }
+
+        function test_reduced_motion_shows_poster() {
+            PlaypexTheme.reduceMotion = true;
+            const g = createTemporaryObject(groundComponent, stage, { theme: stage.video });
+            wait(300);
+            verify(!g.videoPlaying);
+            const poster = findChild(g, "groundPoster");
+            verify(poster && poster.visible && poster.opacity === 1);
         }
     }
 }

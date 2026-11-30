@@ -7,6 +7,7 @@
 const VERSION = 1;
 const ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 // set by the console itself, never by a theme
+const KINDS = ["shader", "image", "video"];
 const RESERVED = ["time", "intro", "resolution", "focusAt", "tab", "pulse", "source"];
 
 // Classic: the console as it was, the fallback for anything broken
@@ -57,9 +58,15 @@ function normalize(manifest, dir) {
     if (g !== undefined && g !== null) {
         if (typeof g !== "object") return fail("ground must be an object or null");
         const kind = g.kind || (g.shader ? "shader" : "");
-        if (kind !== "shader") return fail("ground.kind must be \"shader\"");
-        const shader = inside(folder, g.shader);
-        if (!shader) return fail("ground.shader must be a file inside the theme's folder");
+        if (KINDS.indexOf(kind) < 0) return fail("ground.kind must be \"shader\", \"image\" or \"video\"");
+        // the kind's own file: the shader, the picture, the video
+        const file = inside(folder, g[kind === "shader" ? "shader" : kind]);
+        if (!file) return fail("ground." + (kind === "shader" ? "shader" : kind) + " must be a file inside the theme's folder");
+        let poster = "";
+        if (kind === "video" && g.poster !== undefined) {
+            poster = inside(folder, g.poster);
+            if (!poster) return fail("ground.poster must be a file inside the theme's folder");
+        }
         const uniforms = [];
         const given = g.uniforms || {};
         for (const name of Object.keys(given)) {
@@ -71,7 +78,8 @@ function normalize(manifest, dir) {
             else return fail("uniform " + name + " must be a #rrggbb colour or a number");
         }
         const speed = typeof g.speed === "number" && isFinite(g.speed) ? g.speed : 1;
-        theme.ground = { kind: kind, shader: shader, speed: speed, uniforms: uniforms };
+        theme.ground = { kind: kind, shader: kind === "shader" ? file : "", image: kind === "image" ? file : "",
+                         video: kind === "video" ? file : "", poster: poster, speed: speed, uniforms: uniforms };
     }
     const m = manifest.morph;
     if (m !== undefined && m !== null) {

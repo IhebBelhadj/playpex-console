@@ -75,9 +75,11 @@ def check(folder):
         if not isinstance(g, dict):
             raise Invalid("ground must be an object or null")
         kind = g.get("kind") or ("shader" if g.get("shader") else "")
-        if kind != "shader":
-            raise Invalid('ground.kind must be "shader"')
-        inside(folder, g.get("shader"), "ground.shader")
+        if kind not in ("shader", "image", "video"):
+            raise Invalid('ground.kind must be "shader", "image" or "video"')
+        inside(folder, g.get(kind), "ground." + kind)
+        if kind == "video" and g.get("poster") is not None:
+            inside(folder, g.get("poster"), "ground.poster")
         for name, v in (g.get("uniforms") or {}).items():
             if name in RESERVED or name.startswith("qt_"):
                 raise Invalid("uniform %s is the console's own" % name)

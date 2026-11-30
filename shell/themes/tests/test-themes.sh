@@ -20,6 +20,9 @@ touch "$T/user/eclipse/ground.frag.qsb"
 mk "$T/user/mine" '{"version":1,"id":"mine","name":"Mine"}'
 mk "$T/user/broken" '{"version":1,"id":'
 mk "$T/user/noshader" '{"version":1,"id":"noshader","name":"No shader","ground":{"shader":"ground.frag.qsb"}}'
+mk "$T/user/pic" '{"version":1,"id":"pic","name":"Picture","ground":{"kind":"image","image":"bg.jpg"}}'
+touch "$T/user/pic/bg.jpg"
+mk "$T/user/novideo" '{"version":1,"id":"novideo","name":"No video","ground":{"kind":"video","video":"loop.webm"}}'
 mkdir -p "$T/system"
 
 out="$(PLAYPEX_THEMES_SYSTEM="$T/system" PLAYPEX_THEMES_USER="$T/user" "$CLI" list "$T/builtin")"
@@ -27,12 +30,12 @@ python3 - "$out" "$T" <<'PY' || fail "list"
 import json, sys
 r = json.loads(sys.argv[1]); T = sys.argv[2]
 ids = [t["manifest"]["id"] for t in r["themes"]]
-assert ids == ["classic", "eclipse", "mine"], ids
+assert ids == ["classic", "eclipse", "mine", "pic"], ids
 ecl = [t for t in r["themes"] if t["manifest"]["id"] == "eclipse"][0]
 assert ecl["dir"] == "file://" + T + "/user/eclipse/", ecl["dir"]
 assert ecl["origin"] == "user", ecl
 bad = sorted(i["dir"].rstrip("/").rsplit("/", 1)[1] for i in r["invalid"])
-assert bad == ["broken", "noshader"], bad
+assert bad == ["broken", "noshader", "novideo"], bad
 assert all(i["reason"] for i in r["invalid"])
 PY
 if "$CLI" check "$T/user/broken" >/dev/null 2>&1; then fail "check passed a broken theme"; fi
