@@ -12,12 +12,18 @@
 
       start()      plays it (the keys wait meanwhile)
       finished()   it has faded out
+    With a theme that has a ground (docs/themes.md: Eclipse), that ground is
+    the picture instead: its light rises from nothing (intro 0 to 1), the mark
+    is drawn in over it, the theme's boot sound plays; at finished() the mark
+    has gone but the ground stays, over "Choose a profile" coming in under it
+    on the same ground, and only then does this fade (no black between).
 */
 
 import QtQuick
 import QtQuick.Particles
 import QtQuick.Shapes
 import QtMultimedia
+import "../theme"
 
 FocusScope {
     id: root
@@ -27,6 +33,10 @@ FocusScope {
     property bool running: false
     signal finished()
 
+    // the theme's ground leads, when it has one
+    readonly property bool themed: !!Themes.current.ground
+    readonly property alias ground: themeGround
+
     readonly property real u: Math.min(width / 1920, height / 1080)
     visible: opacity > 0
 
@@ -34,21 +44,36 @@ FocusScope {
         root.opacity = 1;
         root.running = true;
         root.forceActiveFocus();
-        sequence.restart();
+        markBox.opacity = 1;
+        themeGround.intro = 0;
+        if (root.themed) themedSequence.restart();
+        else sequence.restart();
     }
 
     // the keys wait while it plays
     Keys.onPressed: (event) => { event.accepted = true; }
 
     Rectangle {
+        objectName: "ink"
         anchors.fill: parent
+        visible: !root.themed
         color: "#141414"            // --px-ink
+    }
+
+    // ── the theme's ground: its light rising from nothing ──
+    ThemeGround {
+        id: themeGround
+        anchors.fill: parent
+        visible: root.themed
+        theme: Themes.current
+        intro: 0
     }
 
     // ── the warm glow: a soft amber light behind the mark ──
     Shape {
         id: glow
         anchors.fill: parent
+        visible: !root.themed
         opacity: 1                      // as ksplash left it
         property real spread: 0.6
         preferredRendererType: Shape.CurveRenderer
@@ -75,6 +100,7 @@ FocusScope {
     ParticleSystem {
         id: dust
         anchors.fill: parent
+        visible: !root.themed
         running: false
     }
     ImageParticle {
@@ -135,7 +161,7 @@ FocusScope {
 
     SoundEffect {
         id: chord
-        source: "../../boot/boot.wav"
+        source: Themes.sound("boot", Qt.resolvedUrl("../../boot/boot.wav"))
         volume: 0.6
     }
 
@@ -168,5 +194,37 @@ FocusScope {
         PauseAnimation { duration: 700 }
         NumberAnimation { target: root; property: "opacity"; to: 0; duration: 650; easing.type: Easing.InOutCubic }
         ScriptAction { script: { dust.running = false; root.running = false; root.finished(); } }
+    }
+
+    // ── the themed sequence: the ground's light, the mark over it, a handover ──
+    SequentialAnimation {
+        id: themedSequence
+        ParallelAnimation {
+            NumberAnimation { target: themeGround; property: "intro"; from: 0; to: 1; duration: 1800; easing.type: Easing.InOutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: 250 }
+                ScriptAction { script: { if (root.soundEnabled) chord.play(); } }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: 900 }
+                NumberAnimation { target: markFx; property: "reveal"; from: 0; to: 1.12; duration: 1250; easing.type: Easing.InOutCubic }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: 1900 }
+                ParallelAnimation {
+                    NumberAnimation { target: markFx; property: "sheen"; from: -0.4; to: 1.4; duration: 1100; easing.type: Easing.InOutSine }
+                    NumberAnimation { target: markFx; property: "glow"; to: 0; duration: 500 }
+                    NumberAnimation { target: markBox; property: "scale"; to: 1; duration: 1400; easing.type: Easing.OutCubic }
+                }
+            }
+        }
+        PauseAnimation { duration: 300 }
+        // the mark goes; the ground stays
+        NumberAnimation { target: markBox; property: "opacity"; to: 0; duration: 450; easing.type: Easing.InOutCubic }
+        // "Choose a profile" comes in under it, on the same ground...
+        ScriptAction { script: { root.running = false; root.finished(); } }
+        PauseAnimation { duration: 450 }
+        // ...then this goes
+        NumberAnimation { target: root; property: "opacity"; to: 0; duration: 400; easing.type: Easing.InOutCubic }
     }
 }

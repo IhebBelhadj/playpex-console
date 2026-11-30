@@ -18,6 +18,16 @@ QtObject {
     signal changed()
     onCurrentChanged: changed()
 
+    // one clock for every ground on screen (the boot's, the picker's, the
+    // home's draw the same moment, so handing one to the next shows no jump);
+    // it runs while any ground is awake (ThemeGround counts itself in `awake`)
+    property real time: 12
+    property int awake: 0
+    readonly property FrameAnimation clock: FrameAnimation {
+        running: themes.awake > 0 && !PlaypexTheme.reduceMotion
+        onTriggered: themes.time += frameTime * (themes.current.ground ? themes.current.ground.speed : 1)
+    }
+
     // the helper's reply: { themes: [{ dir, origin, manifest }], invalid: [{ dir, reason }] }
     function load(reply) {
         const out = [];

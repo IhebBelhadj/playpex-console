@@ -20,14 +20,20 @@ Item {
     property real tab: 0
     property real pulse: 0
 
-    property real time: 12
+    // the shared clock (Themes.time), running while any ground is awake
+    readonly property real time: Themes.time
     readonly property bool sleeping: !(running && visible && !PlaypexTheme.reduceMotion && !!effect)
     readonly property alias effect: holder.effect
 
-    FrameAnimation {
-        running: !root.sleeping
-        onTriggered: root.time += frameTime * (root.theme && root.theme.ground ? root.theme.ground.speed : 1)
+    property bool counted: false
+    function count() {
+        const want = !root.sleeping;
+        if (want === root.counted) return;
+        Themes.awake += want ? 1 : -1;
+        root.counted = want;
     }
+    onSleepingChanged: count()
+    Component.onDestruction: if (root.counted) Themes.awake -= 1
 
     Item {
         id: holder
@@ -70,5 +76,5 @@ Item {
     }
 
     onThemeChanged: holder.build()
-    Component.onCompleted: holder.build()
+    Component.onCompleted: { holder.build(); count(); }
 }
