@@ -4,6 +4,8 @@ Status: proposed 2026-11-22. **P0 built and committed 2026-11-22.** **P1 built 2
 - console side: the boot sequence (KSplash), "Choose a profile" (PIN pad, Add Profile, on-screen keyboard), the mark and the profile in the top bar, Switch profile in the Home overlay;
 - the forked parts (`apps/server`, `apps/tv`): `GET/PUT /console/profile` + `console.profile.changed` (S2), Playpex TV console mode (S7, profile part).
 
+**Console themes built 2026-11-30** (branch `themes`; tried on the desktop session, not yet on the TV). Eclipse is the default; the boot, "Choose a profile" and the home draw the theme's ground (shader, picture or looped video), a game's picture morphs into it, and it answers the focus. Themes also bring an accent, a glass tint, icons, sounds and music. They're chosen from a gallery in Settings › Display, per profile, and installed from one `.playpex-theme` file in Files. Design: `docs/superpowers/specs/2026-11-30-console-themes-design.md`; makers' guide: `docs/themes.md`.
+
 **P2 built 2026-11-22** (tried against `tools/fake-server.py` and a throwaway server, not yet in the TV session):
 - Downloads (`ui/downloads/DownloadsScreen.qml`): the server's torrents by state, progress, speed, time left, peers; Pause / Resume, Remove (files kept or deleted); opened from the chip and the overlay card;
 - the downloads chip in the top bar (while something downloads), the Downloads card in the Home overlay's tray (left of Sound), toasts when a download starts or finishes (on the home);

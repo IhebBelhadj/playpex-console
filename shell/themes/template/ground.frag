@@ -1,5 +1,7 @@
-// A theme's ground (docs/themes.md): the whole screen, opaque.
-// Compile with tools/make-theme.sh <this folder>.
+// A theme's ground (docs/themes.md, "The shader contract"): the whole
+// screen, opaque, drawn at half resolution every frame. This one: a soft
+// light in `tint`, breathing slowly, lit up by the start animation (`intro`).
+// Compile and check with tools/make-theme.sh <this folder>.
 #version 440
 
 layout(location = 0) in vec2 qt_TexCoord0;

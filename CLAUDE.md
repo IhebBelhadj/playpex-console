@@ -7,13 +7,14 @@ A living-room console on Linux (Arch, Plasma Bigscreen, Wayland), **forked from 
 | Folder | What |
 |---|---|
 | `shell/` | The console itself on Plasma Bigscreen: the home (`shell/homescreen/org.kde.bigscreen.homescreen/`, QML: `ui/ps/` the home and the Home overlay, `ui/profiles/` "Choose a profile", `ui/playpex/PlaypexClient.qml` the link to the server, `ui/theme/` the look), the boot sequence and global theme (`shell/look-and-feel/`), the games (`shell/games/play-game`), sounds, the installer (`shell/install.sh`) |
+| `shell/themes/` | Console themes: `playpex-themes` (lists, checks, installs, packs, removes themes), the template (`template/`). The built-in themes (Eclipse, Classic) are in the home's `contents/themes/`; `ui/theme/Themes.qml` is the chosen one. Guide for theme makers: [`docs/themes.md`](docs/themes.md) |
 | `apps/server` | The Playpex Media Server, forked: profiles, catalog, rows, search, downloads, plugins, and the console's routes (`lib/routes/console.js`). Its guide: [`apps/server/CLAUDE.md`](apps/server/CLAUDE.md) |
 | `apps/tv` | Playpex TV, forked (Angular in Electron): opened from the console, in console mode (`src/app/console-mode.ts`). Its guide: [`apps/tv/src/app/CLAUDE.md`](apps/tv/src/app/CLAUDE.md). Its design tokens (`src/styles/_tokens.scss`) are the source of the console's look |
 | `apps/dashboard` | The server's admin web UI (first run, plugin setup) |
 | `packages/protocol` | The API contract (`openapi.yaml`; generated types: `npm run generate -w packages/protocol`) |
 | `engines/torrentd` | The Go torrent engine |
 | `plugins/` | Playpex's reference plugins |
-| `tools/` | The console's tools: `sync-playpex.sh` (theme, avatars, icons from `apps/tv` into the shell), `gen-theme.py`, `build-shaders.sh`, `fake-server.py` |
+| `tools/` | The console's tools: `sync-playpex.sh` (theme, avatars, icons from `apps/tv` into the shell), `gen-theme.py`, `build-shaders.sh`, `fake-server.py`, `make-theme.sh` (checks, compiles and packs a console theme) |
 | `docs/` | `console-plan.md`; Playpex's API guide (`docs/api/`), plugin guide (`docs/plugins/`) and plans; Playpex's former root guide, the architecture of the server and Playpex TV: [`docs/playpex-guide.md`](docs/playpex-guide.md) |
 
 Left out of the fork: Playpex Mobile, Server Manager, the website, the desktop tray server (the console runs the server as a system service).
