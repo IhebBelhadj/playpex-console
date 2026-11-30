@@ -17,6 +17,7 @@
 
 import QtQuick
 import "../theme"
+import "../world" as World
 import "../profiles" as Profiles
 import "../watch" as WatchUi
 import "glyphs.js" as Glyphs
@@ -451,7 +452,8 @@ FocusScope {
     Item {
         id: ambience
         anchors.fill: parent
-        visible: !Themes.current.ground
+        // the world has its own light: the colour wash stays off
+        visible: false
         // on the tabs it rests, as the backdrop does
         property color tint: Backdrop.tintFor({ onTabs: tabs.activeFocus || root.quickOpen }, root.currentTint)
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
@@ -479,16 +481,15 @@ FocusScope {
         }
     }
 
-    // ── what the glass sees: the theme's ground, and the art over it ──
+    // ── what the glass sees: the world, and the art over it ──
     Item {
         id: glassScene
         anchors.fill: parent
 
-    // the theme's ground (docs/themes.md), still while an app or a game is in front
-    ThemeGround {
-        id: ground
+    // the console's world (ui/world), asleep while an app or a game is in front
+    World.World {
+        id: world
         anchors.fill: parent
-        theme: Themes.current
         running: root.visible && root.Window.active
     }
 
