@@ -7,6 +7,11 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    // the theme's colours (docs/themes.md): its accent stands in for Playpex's
+    // amber everywhere outside ui/theme/; its glass tints the frosted panes
+    readonly property color accent: Themes.current.colors.accent
+    readonly property color glassTint: Themes.current.colors.glass
+
     id: theme
 
     // the display face: Jost, as on playpex.pages.dev. A variable font: Qt

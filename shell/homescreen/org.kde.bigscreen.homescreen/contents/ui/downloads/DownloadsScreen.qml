@@ -439,7 +439,7 @@ FocusScope {
         spacing: 36 * root.u
         Text {
             text: "↓ " + root.speed(root.totalDown)
-            color: root.totalDown > 0 ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+            color: root.totalDown > 0 ? ConsoleTheme.accent : PlaypexTheme.colorTextMuted
             font.family: ConsoleTheme.displayFont
             font.weight: Font.DemiBold
             font.variableAxes: ({ "wght": 600 })
@@ -635,7 +635,7 @@ FocusScope {
                     radius: height / 2
                     color: row.d.state === "error" ? PlaypexTheme.red
                         : row.d.state === "paused" ? (row.focused ? Qt.rgba(0, 0, 0, 0.35) : Qt.rgba(1, 1, 1, 0.4))
-                        : row.d.state === "seeding" || row.d.state === "completed" ? PlaypexTheme.mint : PlaypexTheme.amber
+                        : row.d.state === "seeding" || row.d.state === "completed" ? PlaypexTheme.mint : ConsoleTheme.accent
                     Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                 }
             }
@@ -726,7 +726,7 @@ FocusScope {
                 width: parent.width * root.progressOf(detailView.d)
                 height: parent.height
                 radius: height / 2
-                color: detailView.d && (detailView.d.state === "seeding" || detailView.d.state === "completed") ? PlaypexTheme.mint : PlaypexTheme.amber
+                color: detailView.d && (detailView.d.state === "seeding" || detailView.d.state === "completed") ? PlaypexTheme.mint : ConsoleTheme.accent
             }
         }
 

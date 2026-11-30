@@ -470,7 +470,7 @@ FocusScope {
         anchors.verticalCenterOffset: 4 * root.u
         visible: root.status.length > 0
         text: root.status
-        color: PlaypexTheme.amber
+        color: ConsoleTheme.accent
         font.family: PlaypexTheme.fontBook
         font.pixelSize: Math.round(24 * root.u)
     }

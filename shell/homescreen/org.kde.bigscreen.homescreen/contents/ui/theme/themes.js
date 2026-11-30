@@ -33,6 +33,20 @@ function isColor(v) {
     return typeof v === "string" && /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v);
 }
 
+// WCAG's contrast ratio between two #rrggbb colours (alpha ignored)
+function luminance(hex) {
+    const h = hex.length === 9 ? hex.slice(3) : hex.slice(1);
+    const ch = i => {
+        const v = parseInt(h.substr(i, 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+}
+function contrast(a, b) {
+    const la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 function normalize(manifest, dir) {
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return fail("theme.json is not an object");
     if (manifest.version !== VERSION) return fail("unknown version " + manifest.version + " (this console reads version " + VERSION + ")");
@@ -53,6 +67,11 @@ function normalize(manifest, dir) {
         if (colors[k] === undefined) continue;
         if (!isColor(colors[k])) return fail("colors." + k + " is not a #rrggbb colour");
         theme.colors[k] = colors[k];
+    }
+    // an accent that can't be told from the ground: the console's amber
+    if (contrast(theme.colors.accent, theme.colors.ground) < 3) {
+        theme.warnings.push("colors.accent " + theme.colors.accent + " is too close to colors.ground (under 3:1): the console's amber is used");
+        theme.colors.accent = CLASSIC.colors.accent;
     }
     const g = manifest.ground;
     if (g !== undefined && g !== null) {

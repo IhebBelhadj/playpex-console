@@ -676,7 +676,7 @@ FocusScope {
             anchors.right: parent.right
             anchors.verticalCenter: heading.verticalCenter
             text: root.message
-            color: PlaypexTheme.amber
+            color: ConsoleTheme.accent
             font.family: PlaypexTheme.fontBook
             font.pixelSize: Math.round(22 * root.u)
         }
@@ -793,7 +793,7 @@ FocusScope {
                                 width: 64 * root.u
                                 height: 36 * root.u
                                 radius: height / 2
-                                color: modelData.on ? PlaypexTheme.amber : (parent.parent.focused ? PlaypexTheme.colorOnFocusTrack : PlaypexTheme.surface2)
+                                color: modelData.on ? ConsoleTheme.accent : (parent.parent.focused ? PlaypexTheme.colorOnFocusTrack : PlaypexTheme.surface2)
                                 Behavior on color { ColorAnimation { duration: 160 } }
                                 Rectangle {
                                     width: 28 * root.u

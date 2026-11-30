@@ -300,7 +300,7 @@ FocusScope {
             Text {
                 visible: text.length > 0
                 text: root.current ? root.current.meta || "" : ""
-                color: root.current && root.current.progress >= 0 ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+                color: root.current && root.current.progress >= 0 ? ConsoleTheme.accent : PlaypexTheme.colorTextMuted
                 font.family: PlaypexTheme.fontBook
                 font.weight: PlaypexTheme.fontBookWeight
                 font.pixelSize: Math.round(24 * root.u)

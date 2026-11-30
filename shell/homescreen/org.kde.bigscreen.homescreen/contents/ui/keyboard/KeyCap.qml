@@ -110,7 +110,7 @@ Rectangle {
         width: PlaypexTheme.dp(28)
         height: PlaypexTheme.dp(3)
         radius: height / 2
-        color: PlaypexTheme.amber
+        color: ConsoleTheme.accent
     }
 
     // caps lock: an amber bar along the key's foot
@@ -122,7 +122,7 @@ Rectangle {
         anchors.margins: PlaypexTheme.dp(6)
         height: PlaypexTheme.dp(4)
         radius: height / 2
-        color: PlaypexTheme.amber
+        color: ConsoleTheme.accent
     }
 
     // shift's light: dim for once, amber for caps lock
@@ -134,7 +134,7 @@ Rectangle {
         width: PlaypexTheme.dp(16)
         height: width
         radius: width / 2
-        color: key.lamp === 2 ? PlaypexTheme.amber : key.focused ? PlaypexTheme.colorOnFocus : PlaypexTheme.colorTextSoft
+        color: key.lamp === 2 ? ConsoleTheme.accent : key.focused ? PlaypexTheme.colorOnFocus : PlaypexTheme.colorTextSoft
         opacity: key.lamp === 2 ? 1 : 0.7
     }
 }

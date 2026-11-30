@@ -200,7 +200,7 @@ FocusScope {
         id: aura
         anchors.fill: parent
         property color tint: root.state_ === "offline" ? PlaypexTheme.grey4
-            : root.focusedProfile ? ConsoleTheme.avatarColor(root.focusedProfile.avatar) : PlaypexTheme.amber
+            : root.focusedProfile ? ConsoleTheme.avatarColor(root.focusedProfile.avatar) : ConsoleTheme.accent
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
         property real centerX: {
             const t = tileRepeater.count >= 0 ? root.tileAt(root.index) : null;
@@ -467,7 +467,7 @@ FocusScope {
                 width: 10 * root.u
                 height: width
                 radius: width / 2
-                color: PlaypexTheme.amber
+                color: ConsoleTheme.accent
             }
         }
 
@@ -504,7 +504,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: tile.focused && text !== ""
                 text: tile.status
-                color: tile.signedIn && !tile.locked && !tile.kid ? PlaypexTheme.amber : PlaypexTheme.colorTextSecondary
+                color: tile.signedIn && !tile.locked && !tile.kid ? ConsoleTheme.accent : PlaypexTheme.colorTextSecondary
                 font.family: PlaypexTheme.fontBook
                 font.weight: PlaypexTheme.fontBookWeight
                 font.pixelSize: Math.round(24 * root.u)

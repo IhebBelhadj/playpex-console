@@ -516,7 +516,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: PlaypexTheme.dp(3)
                     height: root.textSize + PlaypexTheme.dp(2)
-                    color: PlaypexTheme.amber
+                    color: ConsoleTheme.accent
                     SequentialAnimation on opacity {
                         running: !PlaypexTheme.reduceMotion
                         loops: Animation.Infinite

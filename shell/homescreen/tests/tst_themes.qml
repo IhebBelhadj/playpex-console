@@ -63,6 +63,25 @@ TestCase {
         verify(!T.normalize({ version: 1, id: "x", name: "X", ground: { kind: "flash", shader: "g.qsb" } }, "file:///t/x/").ok, "unknown kind");
     }
 
+    function test_low_contrast_accent() {
+        const r = T.normalize({ version: 1, id: "dim", name: "Dim", colors: { ground: "#141414", accent: "#202020" } }, "file:///t/dim/");
+        verify(r.ok, r.reason);
+        compare(r.theme.colors.accent, "#FFC107");
+        compare(r.theme.warnings.length, 1);
+    }
+
+    function test_good_accent() {
+        const r = T.normalize({ version: 1, id: "gold", name: "Gold", colors: { ground: "#141414", accent: "#F2CE85", glass: "#E8DCC0" } }, "file:///t/gold/");
+        compare(r.theme.colors.accent, "#F2CE85");
+        compare(r.theme.colors.glass, "#E8DCC0");
+        compare(r.theme.warnings.length, 0);
+    }
+
+    function test_contrast() {
+        fuzzyCompare(T.contrast("#FFFFFF", "#000000"), 21, 0.01);
+        fuzzyCompare(T.contrast("#141414", "#141414"), 1, 0.001);
+    }
+
     function test_merge_and_pick() {
         const a = [{ id: "classic" }, { id: "eclipse", name: "built-in" }];
         const b = [{ id: "eclipse", name: "user" }, { id: "mine" }];

@@ -88,7 +88,7 @@ Item {
                 width: parent.width * Math.max(0, Math.min(1, root.progress))
                 height: parent.height
                 radius: height / 2
-                color: PlaypexTheme.amber
+                color: ConsoleTheme.accent
             }
         }
     }

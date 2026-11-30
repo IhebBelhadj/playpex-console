@@ -841,7 +841,7 @@ FocusScope {
                         width: Math.max(height, (parent.width - 48 * root.u) * root.downloadProgress)
                         height: 3 * root.u
                         radius: height / 2
-                        color: PlaypexTheme.amber
+                        color: ConsoleTheme.accent
                         Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                     }
 
@@ -1136,7 +1136,7 @@ FocusScope {
                     Rectangle {
                         visible: root.current && root.current.running
                         width: 10 * root.u; height: width; radius: width / 2
-                        color: PlaypexTheme.amber
+                        color: ConsoleTheme.accent
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
@@ -1144,7 +1144,7 @@ FocusScope {
                         text: !root.current ? ""
                             : root.current.running ? root.translate("Running")
                             : root.current.favourite && root.category !== "apps" ? root.translate("Favourite") : ""
-                        color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+                        color: root.current && root.current.running ? ConsoleTheme.accent : PlaypexTheme.colorTextMuted
                         font.family: PlaypexTheme.fontBook
                         font.pixelSize: Math.round(22 * root.u)
                     }

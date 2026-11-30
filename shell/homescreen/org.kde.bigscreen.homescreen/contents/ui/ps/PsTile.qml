@@ -153,7 +153,7 @@ Item {
         width: Math.round(7 * root.u)
         height: width
         radius: width / 2
-        color: PlaypexTheme.amber                // --px-amber: on
+        color: ConsoleTheme.accent                // --px-amber: on
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.bottom
         anchors.topMargin: Math.round(10 * root.u)
