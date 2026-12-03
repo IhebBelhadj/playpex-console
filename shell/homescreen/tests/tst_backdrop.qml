@@ -18,8 +18,8 @@ TestCase {
         compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: true }), "");
     }
 
-    function test_watch_item_shows_its_backdrop() {
-        compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: false }), "file:///w.jpg");
+    function test_watch_has_no_backdrop() {
+        compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: false }), "");
     }
 
     function test_apps_never() {

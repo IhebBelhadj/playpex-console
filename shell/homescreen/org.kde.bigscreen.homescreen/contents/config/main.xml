@@ -14,6 +14,15 @@
     <entry name="coloredTiles" type="Bool">
         <default>true</default>
     </entry>
+    <entry name="theme" type="String">
+        <default>classic</default>
+    </entry>
+    <entry name="themeMusic" type="Bool">
+        <default>true</default>
+    </entry>
+    <entry name="themeMusicVolume" type="Double">
+        <default>0.4</default>
+    </entry>
     <entry name="wallpaperBlur" type="Bool">
         <default>false</default>
     </entry>

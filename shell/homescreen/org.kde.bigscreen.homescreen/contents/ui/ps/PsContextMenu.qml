@@ -150,7 +150,7 @@ FocusScope {
                         sourceSize.height: 64
                         source: item.modelData.icon
                             ? (String(item.modelData.icon).indexOf(":") >= 0 ? item.modelData.icon
-                                : Qt.resolvedUrl("../../icons/ui/" + item.modelData.icon + (item.focused ? "-ink" : "") + ".svg"))
+                                : Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), item.modelData.icon + (item.focused ? "-ink" : "")))
                             : ""
                     }
                     Text {

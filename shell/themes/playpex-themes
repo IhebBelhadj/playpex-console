@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""playpex-themes: the console's themes (docs/themes.md).
+
+  playpex-themes list <built-in dir>   every theme, built in, then system, then
+                                       the user's (a later one wins an id), as
+                                       one JSON line {"themes": [...], "invalid": [...]}
+  playpex-themes check <dir>           exit 0 if the theme in <dir> is valid,
+                                       else 1 and the reason on stderr
+  playpex-themes install <file>        a .playpex-theme (a zip of a theme folder)
+                                       into the user's themes, replacing one of
+                                       the same id: {"ok": true, "id", "name"}
+                                       or {"ok": false, "reason"}
+  playpex-themes pack <dir> <file>     a theme folder into one .playpex-theme
+  playpex-themes remove <id>           deletes a theme the user installed
+
+The rules are the same as ui/theme/themes.js normalize(), plus: the files a
+theme names must exist. One bad theme never fails the list.
+"""
+import json
+import shutil
+import stat
+import tempfile
+import zipfile
+import zlib
+import os
+import re
+import sys
+
+VERSION = 1
+ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+COLOR = re.compile(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+GLSL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+RESERVED = {"time", "intro", "resolution", "focusAt", "tab", "pulse", "source"}
+COLOR_KEYS = ("ground", "accent", "glow", "glass")
+ITEM_NAMES = {
+    # a ShaderEffect's own properties: a uniform of that name would set them
+    "x", "y", "z", "width", "height", "opacity", "visible", "enabled", "scale", "rotation",
+    "clip", "smooth", "antialiasing", "focus", "activeFocus", "parent", "children", "data",
+    "resources", "state", "states", "transitions", "transform", "transformOrigin", "layer",
+    "anchors", "baselineOffset", "implicitWidth", "implicitHeight", "objectName",
+    "fragmentShader", "vertexShader", "mesh", "blending", "cullMode", "status", "log",
+    "supportsAtlasTextures", "containmentMask", "activeFocusOnTab", "children", "visibleChildren",
+}
+# the fallback: only the console's own Classic has this id
+BUILTIN_ONLY = {"classic"}
+
+
+ICON = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+def system_dir():
+    return os.environ.get("PLAYPEX_THEMES_SYSTEM", "/usr/local/share/playpex-console/themes")
+
+
+def user_dir():
+    if os.environ.get("PLAYPEX_THEMES_USER"):
+        return os.environ["PLAYPEX_THEMES_USER"]
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data, "playpex-console", "themes")
+
+
+class Invalid(Exception):
+    pass
+
+
+def inside(folder, path, what):
+    """a file named by the theme, inside its folder, that exists"""
+    p = str(path or "")
+    if not p or p.startswith("/") or "\\" in p or re.match(r"^[a-z]+:", p, re.I) \
+            or any(part in ("..", "") for part in p.split("/")):
+        raise Invalid(what + " must be a file inside the theme's folder")
+    full = os.path.join(folder, p)
+    if not os.path.isfile(full):
+        raise Invalid(what + " (" + p + ") is missing")
+    if not os.path.realpath(full).startswith(os.path.realpath(folder) + os.sep):
+        raise Invalid(what + " leaves the theme's folder")
+    return full
+
+
+def dumps_safe(v):
+    """one JSON line JavaScript can read (no NaN, no Infinity)"""
+    return json.dumps(v, allow_nan=False)
+
+
+
+def no_constant(name):
+    # Python's json takes NaN and Infinity; JavaScript's doesn't
+    raise ValueError(name + " is not a number JSON allows")
+
+
+def a_dict(m, key):
+    v = m.get(key)
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise Invalid(key + " must be an object")
+    return v
+
+
+def check(folder):
+    """the manifest of the theme in folder, or Invalid"""
+    try:
+        with open(os.path.join(folder, "theme.json"), encoding="utf-8") as f:
+            m = json.load(f, parse_constant=no_constant)
+    except FileNotFoundError:
+        raise Invalid("no theme.json")
+    except OSError as e:
+        raise Invalid("theme.json can't be read: " + (e.strerror or str(e)))
+    except (ValueError, UnicodeDecodeError) as e:
+        raise Invalid("theme.json is not JSON: " + str(e))
+    if not isinstance(m, dict):
+        raise Invalid("theme.json is not an object")
+    if m.get("version") != VERSION:
+        raise Invalid("unknown version %r (this console reads version %d)" % (m.get("version"), VERSION))
+    if not isinstance(m.get("id"), str) or not ID.match(m["id"]):
+        raise Invalid("id must be lower-case letters, digits and dashes")
+    for k, v in a_dict(m, "colors").items():
+        if k in COLOR_KEYS and not (isinstance(v, str) and COLOR.match(v)):
+            raise Invalid("colors.%s is not a #rrggbb colour" % k)
+    g = m.get("ground")
+    if g is not None:
+        if not isinstance(g, dict):
+            raise Invalid("ground must be an object or null")
+        kind = g.get("kind") or ("shader" if g.get("shader") else "")
+        if kind not in ("shader", "image", "video"):
+            raise Invalid('ground.kind must be "shader", "image" or "video"')
+        inside(folder, g.get(kind), "ground." + kind)
+        if kind == "video" and g.get("poster") is not None:
+            inside(folder, g.get("poster"), "ground.poster")
+        if g.get("speed") is not None and (isinstance(g.get("speed"), bool) or not isinstance(g.get("speed"), (int, float))):
+            raise Invalid("ground.speed must be a number")
+        for name, v in a_dict(g, "uniforms").items():
+            if name in RESERVED or name.startswith("qt_"):
+                raise Invalid("uniform %s is the console's own" % name)
+            if name in ITEM_NAMES:
+                raise Invalid("uniform %s is the name of one of the ground's own properties" % name)
+            if not GLSL_NAME.match(name):
+                raise Invalid("uniform %s is not a GLSL name" % name)
+            ok = (isinstance(v, str) and COLOR.match(v)) or (isinstance(v, (int, float)) and not isinstance(v, bool))
+            if not ok:
+                raise Invalid("uniform %s must be a #rrggbb colour or a number" % name)
+    mo = m.get("morph")
+    if mo is not None:
+        if not (isinstance(mo, dict) and all(isinstance(mo.get(k), (int, float)) and 0 <= mo[k] <= 1 for k in ("x", "y", "radius"))):
+            raise Invalid("morph needs x, y and radius between 0 and 1")
+    for k, v in a_dict(m, "sounds").items():
+        inside(folder, v, "sounds." + k)
+    if m.get("music"):
+        inside(folder, m.get("music"), "music")
+    return m
+
+
+def scan(root, origin, themes, invalid):
+    if not os.path.isdir(root):
+        return
+    for name in sorted(os.listdir(root)):
+        folder = os.path.join(root, name)
+        # hidden folders: an install's work folder (.install-*), left by a crash
+        if name.startswith(".") or not os.path.isdir(folder):
+            continue
+        url = "file://" + os.path.abspath(folder) + "/"
+        try:
+            m = check(folder)
+            if origin != "builtin" and m["id"] in BUILTIN_ONLY:
+                raise Invalid("the id %s is the console's own" % m["id"])
+        except Invalid as e:
+            invalid.append({"dir": url, "reason": str(e)})
+            continue
+        except Exception as e:      # whatever else: this theme only, never the list
+            invalid.append({"dir": url, "reason": "couldn't be read: %s" % e})
+            continue
+        # the icons it brings: QML can't list a folder, so the list goes with it
+        icons_dir = os.path.join(folder, "icons")
+        m["icons"] = sorted(f[:-4] for f in os.listdir(icons_dir)
+                            if f.endswith(".svg") and ICON.match(f[:-4])
+                            and os.path.isfile(os.path.join(icons_dir, f))) if os.path.isdir(icons_dir) else []
+        if not m.get("preview") and os.path.isfile(os.path.join(folder, "preview.png")):
+            m["preview"] = "preview.png"
+        entry = {"dir": url, "origin": origin, "manifest": m}
+        for i, t in enumerate(themes):
+            if t["manifest"]["id"] == m["id"]:
+                themes[i] = entry
+                break
+        else:
+            themes.append(entry)
+
+
+MAX_TOTAL = 200 * 1024 * 1024
+MAX_MEMBERS = 4096
+
+
+def unsafe_name(name):
+    """a member path that could land outside the folder it's unpacked in"""
+    return (not name or name.startswith("/") or "\\" in name or ":" in name.split("/")[0]
+            or any(part == ".." for part in name.split("/")) or "\0" in name)
+
+
+def install(path):
+    """the theme in the zip at path, into the user's folder; its manifest, or Invalid"""
+    try:
+        z = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as e:
+        raise Invalid("not a theme file: " + str(e))
+    with z:
+        infos = z.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise Invalid("too many files in it")
+        total = 0
+        for i in infos:
+            if unsafe_name(i.filename):
+                raise Invalid("a file in it leaves its folder: " + i.filename)
+            mode = (i.external_attr >> 16) & 0o170000
+            if mode and mode not in (stat.S_IFREG, stat.S_IFDIR):
+                raise Invalid("a link or a special file in it: " + i.filename)
+            total += i.file_size
+            if total > MAX_TOTAL:
+                raise Invalid("over 200 MB unpacked")
+        names = [i.filename for i in infos]
+        # theme.json at the root, or in one top folder holding everything
+        if "theme.json" in names:
+            top = ""
+        else:
+            tops = {n.split("/")[0] for n in names}
+            if len(tops) != 1 or (next(iter(tops)) + "/theme.json") not in names:
+                raise Invalid("no theme.json in it")
+            top = next(iter(tops)) + "/"
+        root = os.path.realpath(user_dir())
+        os.makedirs(root, exist_ok=True)
+        work = tempfile.mkdtemp(prefix=".install-", dir=root)
+        try:
+            dest = os.path.join(work, "theme")
+            os.mkdir(dest)
+            for i in infos:
+                rel = i.filename[len(top):]
+                if not rel:
+                    continue
+                target = os.path.realpath(os.path.join(dest, rel))
+                if not target.startswith(dest + os.sep):
+                    raise Invalid("a file in it leaves its folder: " + i.filename)
+                if i.is_dir():
+                    os.makedirs(target, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with z.open(i) as src, open(target, "xb") as out:
+                    left = i.file_size
+                    while True:
+                        chunk = src.read(1 << 20)
+                        if not chunk:
+                            break
+                        left -= len(chunk)
+                        if left < 0:
+                            raise Invalid("a file in it is bigger than it says")
+                        out.write(chunk)
+            m = check(dest)
+            if m["id"] in BUILTIN_ONLY:
+                raise Invalid("the id %s is the console's own" % m["id"])
+            final = os.path.join(root, m["id"])
+            old = None
+            if os.path.lexists(final):
+                old = os.path.join(work, "old")
+                os.rename(final, old)
+            try:
+                os.rename(dest, final)
+            except OSError:
+                # the one installed before stays
+                if old:
+                    os.rename(old, final)
+                raise
+            return m
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, ValueError) as e:
+            # damaged, encrypted, or packed in a way Python can't read
+            raise Invalid("the file can't be read: " + str(e))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def pack(folder, out):
+    """a theme folder into one zip, after checking it"""
+    m = check(folder)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for base, dirs, files in os.walk(folder):
+            dirs.sort()
+            for f in sorted(files):
+                full = os.path.join(base, f)
+                if os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                z.write(full, os.path.relpath(full, folder))
+    return m
+
+
+def main(argv):
+    if len(argv) >= 3 and argv[1] == "list":
+        themes, invalid = [], []
+        scan(argv[2], "builtin", themes, invalid)
+        scan(system_dir(), "system", themes, invalid)
+        scan(user_dir(), "user", themes, invalid)
+        print(dumps_safe({"themes": themes, "invalid": invalid}))
+        return 0
+    if len(argv) >= 3 and argv[1] == "install":
+        try:
+            m = install(argv[2])
+        except Invalid as e:
+            print(dumps_safe({"ok": False, "reason": str(e)}))
+            return 1
+        except OSError as e:
+            print(dumps_safe({"ok": False, "reason": "couldn't install it: " + e.strerror}))
+            return 1
+        print(dumps_safe({"ok": True, "id": m["id"], "name": m.get("name") or m["id"]}))
+        return 0
+    if len(argv) >= 4 and argv[1] == "pack":
+        try:
+            m = pack(argv[2], argv[3])
+        except Invalid as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        print(m["id"])
+        return 0
+    if len(argv) >= 3 and argv[1] == "remove":
+        # only a theme the TV user installed, never the console's or the system's
+        root = os.path.realpath(user_dir())
+        for name in (os.listdir(root) if os.path.isdir(root) else []):
+            folder = os.path.realpath(os.path.join(root, name))
+            if not folder.startswith(root + os.sep) or not os.path.isdir(folder):
+                continue
+            try:
+                with open(os.path.join(folder, "theme.json"), encoding="utf-8") as f:
+                    tid = json.load(f).get("id")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if tid == argv[2]:
+                shutil.rmtree(folder)
+                print(dumps_safe({"removed": argv[2]}))
+                return 0
+        print(dumps_safe({"error": "no theme " + argv[2] + " installed by you"}))
+        return 1
+    if len(argv) >= 3 and argv[1] == "check":
+        try:
+            m = check(argv[2])
+        except Invalid as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        print(m["id"])
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

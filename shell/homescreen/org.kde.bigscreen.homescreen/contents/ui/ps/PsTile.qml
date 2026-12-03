@@ -91,7 +91,7 @@ Item {
                 height: width
                 sourceSize.width: 128
                 sourceSize.height: 128
-                source: root.system ? Qt.resolvedUrl("../../icons/ui/sys-" + root.glyph + (root.current ? "-ink" : "") + ".svg") : ""
+                source: root.system ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + root.glyph + (root.current ? "-ink" : "")) : ""
             }
             Text {
                 visible: root.labelled
@@ -153,7 +153,7 @@ Item {
         width: Math.round(7 * root.u)
         height: width
         radius: width / 2
-        color: PlaypexTheme.amber                // --px-amber: on
+        color: ConsoleTheme.accent                // --px-amber: on
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.bottom
         anchors.topMargin: Math.round(10 * root.u)

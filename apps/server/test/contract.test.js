@@ -872,6 +872,13 @@ test('settings: device and profile, defaults, reset, rules', function () {
     .then(function () { return call('PATCH', '/profiles/' + adult + '/settings', { 'player.volume': 10 }, { expect: 400 }); })
     .then(function () { return call('PATCH', '/profiles/nope/settings', { 'player.autoplayNext': true }, { expect: 404 }); })
     .then(function () { return call('PATCH', '/profiles/' + kid + '/settings', { 'player.autoplayNext': false }, { expect: 200 }); })
+    // a console's theme per profile (the console's themes plan, Task 15): a client.* key
+    .then(function () { return call('PATCH', '/profiles/' + adult + '/settings', { 'client.console.theme': 'mine' }, { expect: 200 }); })
+    .then(function (res) { assert.equal(res.body['client.console.theme'], 'mine'); })
+    .then(function () { return call('GET', '/settings?profile=' + adult, undefined, opts(200)); })
+    .then(function (res) { assert.equal(res.body.profile['client.console.theme'], 'mine'); })
+    .then(function () { return call('GET', '/settings?profile=' + kid, undefined, opts(200)); })
+    .then(function (res) { assert.equal(res.body.profile['client.console.theme'], undefined, 'another profile keeps its own'); })
     // deleting a profile deletes its settings
     .then(function () { return call('DELETE', '/profiles/' + adult, undefined, { expect: 200 }); })
     .then(function () {

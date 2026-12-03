@@ -258,7 +258,43 @@ Item {
         rebuild.start();
         root.loadLooks();
         root.loadGames();
+        root.loadThemes();
         boot.start();
+    }
+
+    // ── themes (docs/themes.md): listed by playpex-themes, the console's in
+    // contents/themes; the chosen one kept in the home's config ──
+    GamesUi.GameHelper { id: themeHelper; program: "/usr/local/bin/playpex-themes" }
+    function loadThemes() {
+        const builtin = String(Qt.resolvedUrl("../themes")).replace(/^file:\/\//, "");
+        themeHelper.call(["list", builtin], (reply) => {
+            if (reply && !reply.error) Themes.load(reply);
+        });
+    }
+    // the console's choice: the config is the source; a choice made in
+    // Settings with nobody signed in is written to it
+    Binding { target: Themes; property: "consoleId"; value: Plasmoid.configuration.theme || "classic" }
+    Binding { target: Themes; property: "musicOn"; value: Plasmoid.configuration.themeMusic }
+    Binding { target: Themes; property: "musicVolume"; value: Plasmoid.configuration.themeMusicVolume }
+    Connections {
+        target: Themes
+        function onConsoleIdChanged() {
+            if (Plasmoid.configuration.theme !== Themes.consoleId) Plasmoid.configuration.theme = Themes.consoleId;
+        }
+        function onMusicOnChanged() {
+            if (Plasmoid.configuration.themeMusic !== Themes.musicOn) Plasmoid.configuration.themeMusic = Themes.musicOn;
+        }
+        function onMusicVolumeChanged() {
+            if (Plasmoid.configuration.themeMusicVolume !== Themes.musicVolume) Plasmoid.configuration.themeMusicVolume = Themes.musicVolume;
+        }
+    }
+    // the theme's music: on the home and "Choose a profile", never over a
+    // game, an app or Playpex TV (the shell's window is then not active), nor
+    // over the start animation's own sound
+    ThemeMusic {
+        source: Themes.current.music || ""
+        level: Themes.musicVolume
+        playing: Themes.musicOn && root.hasFocus && !boot.running
     }
 
     // Games or Apps (Watch is the server's rows, no apps). Media Manager
@@ -369,6 +405,10 @@ Item {
     property var looks: ({})
     readonly property string profileId: PlaypexClient.profile ? PlaypexClient.profile.id : ""
     onProfileIdChanged: rebuild.restart()
+
+    // the signed-in profile's theme (docs/themes.md): its Playpex setting
+    // client.console.theme; choosing one in Settings writes it there
+    ProfileTheme { client: PlaypexClient; profile: root.profileId }
 
     // the games database (playpex-games list): the Games row, the profile's
     // (a game is everyone's, or some profiles'); placeholders until it's read
@@ -658,7 +698,10 @@ Item {
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
         onDone: home.forceActiveFocus()
+        // a theme copied in since: listed when Settings opens
+        onActiveChanged: if (active) root.loadThemes()
         onProfilesRequested: picker.open()
+        onThemeRemoveRequested: (id) => themeHelper.call(["remove", id], () => root.loadThemes())
         onSystemSettingsRequested: (kcm) => kcm ? Plasmoid.openSettings(kcm) : Plasmoid.openSettings()
         system: quickSys
         files: files
@@ -700,6 +743,11 @@ Item {
         z: active ? 8 : 0
         soundsEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
+        // a .playpex-theme: installed for the TV user, then the list read again
+        installTheme: (path, done) => themeHelper.call(["install", path], (reply) => {
+            if (reply && reply.ok) root.loadThemes();
+            done(reply);
+        })
         // back to what had the focus (a picker's screen), else the home
         onDone: Qt.callLater(() => {
             if (settingsScreen.active) settingsScreen.forceActiveFocus();

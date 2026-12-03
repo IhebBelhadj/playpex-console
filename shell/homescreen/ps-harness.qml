@@ -3,12 +3,19 @@ import QtQuick.Window
 import QtTest
 import "org.kde.bigscreen.homescreen/contents/ui/ps" as Ps
 import "org.kde.bigscreen.homescreen/contents/ui/theme"
+import "harness-theme.js" as HarnessTheme
 // Tries the home and the Home overlay without Plasma:
-//   qml ps-harness.qml -- <dir for screenshots>   (default: ./shots)
+//   qml ps-harness.qml -- <dir for screenshots> [theme id]   (default: ./shots, classic)
+//   (QML_XHR_ALLOW_FILE_READ=1 for the theme; without it, Classic)
 Window {
     id: w
     width: 1920; height: 1080; visible: true; color: "#0e0e0f"
     readonly property string pkg: Qt.resolvedUrl("org.kde.bigscreen.homescreen/contents/")
+    readonly property string themeId: {
+        const a = Qt.application.arguments, i = a.indexOf("--");
+        return i >= 0 && a[i + 2] ? a[i + 2] : "classic";
+    }
+    Component.onCompleted: HarnessTheme.load(Themes, w.pkg, w.themeId)
     readonly property string shots: {
         const a = Qt.application.arguments, i = a.indexOf("--");
         return i >= 0 && a[i + 1] ? a[i + 1] : "shots";

@@ -70,4 +70,42 @@ TestCase {
         verify(!PlaypexClient.watchPoll.running);
         PlaypexClient.online = false;
     }
+
+    function test_rows_path_has_the_section() {
+        compare(PlaypexClient.rowsPath("movies", "p1"), "/sections/movies/rows?profile=p1");
+        compare(PlaypexClient.itemsPath("shows", "r_x", "p 1"), "/sections/shows/rows/r_x/items?profile=p%201");
+    }
+
+    function test_section_change_asks_again() {
+        PlaypexClient.watchSoon.stop();
+        PlaypexClient.watchSection = "shows";
+        verify(PlaypexClient.watchSoon.running);
+        PlaypexClient.watchSection = "home";
+    }
+
+    function test_late_reply_for_old_section_dropped() {
+        PlaypexClient.watchRows = [{ id: "keep", title: "Keep", kind: "titles", items: [{}] }];
+        PlaypexClient.watchSection = "shows";
+        verify(!PlaypexClient.takeRows("movies", "p1", { rows: [{ id: "m", kind: "titles", items: [] }] }));
+        compare(PlaypexClient.watchRows[0].id, "keep");
+        verify(PlaypexClient.takeRows("shows", "p1", { rows: [{ id: "s", kind: "titles", items: [{}] }] }));
+        compare(PlaypexClient.watchRows[0].id, "s");
+        PlaypexClient.watchSection = "home";
+    }
+
+    function test_profile_change_resets_section() {
+        PlaypexClient.watchSection = "movies";
+        PlaypexClient.profile = { id: "p2", name: "Other" };
+        compare(PlaypexClient.watchSection, "home");
+    }
+
+    // a re-read of the same profile (the socket reopening) keeps Watch where it is
+    function test_same_profile_again_keeps_section() {
+        PlaypexClient.watchSection = "movies";
+        PlaypexClient.watchRows = [{ id: "m", title: "M", kind: "titles", items: [{}] }];
+        PlaypexClient.profile = { id: "p1", name: "Iheb again" };
+        compare(PlaypexClient.watchSection, "movies");
+        compare(PlaypexClient.watchRows.length, 1);
+        PlaypexClient.watchSection = "home";
+    }
 }

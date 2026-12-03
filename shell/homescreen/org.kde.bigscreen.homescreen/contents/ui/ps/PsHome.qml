@@ -390,7 +390,27 @@ FocusScope {
 
     // keep the focused app when the lists change (an app starts, a favourite moves)
     property string currentId: ""
-    onCurrentIndexChanged: currentId = current ? current.id : ""
+    onCurrentIndexChanged: { currentId = current ? current.id : ""; leanLater.restart(); }
+
+    // ── the theme's ground answers the controller (docs/themes.md): the
+    // light leans toward what has the focus, with a small pulse on each move ──
+    Binding { target: Themes; property: "tab"; value: Math.max(0, root.categoryIndex); when: root.visible }
+    function lean() {
+        const w = root.Window.window;
+        let item = w ? w.activeFocusItem : null;
+        // in the row the focus stays on the row: the current tile is the one
+        if (item && (item === row || row.activeFocus) && !root.watching) item = tileRepeater.itemAt(root.currentIndex) || item;
+        if (!item || !root.visible || root.width <= 0) return;
+        const c = item.mapToItem(root, item.width / 2, item.height / 2);
+        Themes.focusAt = Qt.point(Math.max(0, Math.min(1, c.x / root.width)), Math.max(0, Math.min(1, c.y / root.height)));
+        Themes.nudge();
+    }
+    // after the layout has moved (the row slides as the focus moves)
+    Timer { id: leanLater; interval: 16; onTriggered: root.lean() }
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() { leanLater.restart(); }
+    }
     onTilesChanged: {
         const i = tiles.findIndex(t => t.id === currentId);
         currentIndex = i >= 0 ? i : Math.min(currentIndex, tiles.length - 1);
@@ -427,9 +447,11 @@ FocusScope {
     }
 
     // ── the ambience: the focused app's colour, soft, from the top right ──
+    // (Classic only: a theme's ground has its own light)
     Item {
         id: ambience
         anchors.fill: parent
+        visible: !Themes.current.ground
         // on the tabs it rests, as the backdrop does
         property color tint: Backdrop.tintFor({ onTabs: tabs.activeFocus || root.quickOpen }, root.currentTint)
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
@@ -457,6 +479,19 @@ FocusScope {
         }
     }
 
+    // ── what the glass sees: the theme's ground, and the art over it ──
+    Item {
+        id: glassScene
+        anchors.fill: parent
+
+    // the theme's ground (docs/themes.md), still while an app or a game is in front
+    ThemeGround {
+        id: ground
+        anchors.fill: parent
+        theme: Themes.current
+        running: root.visible && root.Window.active
+    }
+
     // ── the focused app's wide art, behind the top of the home ──
     // It moves as Playpex's backdrop does (PlaypexBackdrop: a 20 s zoom, a 1 s
     // fade, Playpex's grade).
@@ -481,6 +516,12 @@ FocusScope {
             anchors.fill: parent
             source: backdrop.source
             mask: fade
+            // the theme's morph point is on the screen; the backdrop is the top band
+            theme: Themes.current
+            morphPoint: Themes.current.morph
+                ? Qt.point(Themes.current.morph.x, Themes.current.morph.y * root.height / Math.max(1, backdrop.height))
+                : Qt.point(0.9, 0.5)
+            morphRadius: Themes.current.morph ? Themes.current.morph.radius * root.height / Math.max(1, backdrop.height) : 0.3
         }
 
         // the fade: a left-to-right ramp, cut by a top-to-bottom one
@@ -510,23 +551,24 @@ FocusScope {
         }
 
     }
+    }
 
-    // the glass's view of the backdrop: one small copy (1/6 size, so already
-    // soft) that every frosted pane reads its own part of (GlassPane). Made
-    // again only while the backdrop changes (its zoom, a fade).
+    // the glass's view of the ground and the backdrop: one small copy (1/6
+    // size, so already soft) that every frosted pane reads its own part of
+    // (GlassPane)
     Component.onCompleted: {
         GlassContext.source = glassSource;
-        GlassContext.behind = backdrop;
+        GlassContext.behind = glassScene;
         GlassContext.scope = root;
     }
     ShaderEffectSource {
         id: glassSource
-        sourceItem: backdrop
+        sourceItem: glassScene
         hideSource: false
         live: true
         visible: false
         smooth: true
-        textureSize: Qt.size(Math.max(1, Math.round(backdrop.width / 6)), Math.max(1, Math.round(backdrop.height / 6)))
+        textureSize: Qt.size(Math.max(1, Math.round(glassScene.width / 6)), Math.max(1, Math.round(glassScene.height / 6)))
     }
 
     // ── the categories, top left: one dark capsule of tabs, the chosen one a
@@ -658,7 +700,7 @@ FocusScope {
                                     height: width
                                     sourceSize.width: 64
                                     sourceSize.height: 64
-                                    source: Qt.resolvedUrl("../../icons/" + tab.modelData.key + (tab.lit ? "-ink" : "") + ".svg")
+                                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), tab.modelData.key + (tab.lit ? "-ink" : ""))
                                     opacity: tab.lit || tab.selected ? 1 : 0.62
                                 }
                                 Text {
@@ -697,7 +739,7 @@ FocusScope {
 
         property int index: 0
         readonly property var items: (root.downloadCount > 0 ? [
-            { key: "downloads", icon: Qt.resolvedUrl("../../icons/download.svg"), name: root.translate("Downloads") }
+            { key: "downloads", icon: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), "download"), name: root.translate("Downloads") }
         ] : []).concat([
             { key: "search", icon: "system-search-symbolic", name: root.translate("Search") },
             { key: "settings", icon: "settings-configure-symbolic", name: root.translate("Settings") },
@@ -799,7 +841,7 @@ FocusScope {
                         width: Math.max(height, (parent.width - 48 * root.u) * root.downloadProgress)
                         height: 3 * root.u
                         radius: height / 2
-                        color: PlaypexTheme.amber
+                        color: ConsoleTheme.accent
                         Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                     }
 
@@ -1070,7 +1112,7 @@ FocusScope {
                         height: width
                         sourceSize.width: 168
                         sourceSize.height: 168
-                        source: glyph ? Qt.resolvedUrl("../../icons/ui/sys-" + glyph + ".svg") : ""
+                        source: glyph ? Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-" + glyph) : ""
                     }
                     Text {
                         id: title
@@ -1094,7 +1136,7 @@ FocusScope {
                     Rectangle {
                         visible: root.current && root.current.running
                         width: 10 * root.u; height: width; radius: width / 2
-                        color: PlaypexTheme.amber
+                        color: ConsoleTheme.accent
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
@@ -1102,7 +1144,7 @@ FocusScope {
                         text: !root.current ? ""
                             : root.current.running ? root.translate("Running")
                             : root.current.favourite && root.category !== "apps" ? root.translate("Favourite") : ""
-                        color: root.current && root.current.running ? PlaypexTheme.amber : PlaypexTheme.colorTextMuted
+                        color: root.current && root.current.running ? ConsoleTheme.accent : PlaypexTheme.colorTextMuted
                         font.family: PlaypexTheme.fontBook
                         font.pixelSize: Math.round(22 * root.u)
                     }
@@ -1259,6 +1301,7 @@ FocusScope {
             visible: root.watching
             opacity: library.open ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
+            awake: root.Window.active && !library.open
             u: root.u
             leftMargin: root.leftMargin
             sounds: sounds

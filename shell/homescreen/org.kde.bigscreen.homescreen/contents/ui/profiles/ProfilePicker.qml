@@ -176,10 +176,21 @@ FocusScope {
         }
     }
 
-    // ── the ground: Playpex's ink, lit from below by the focused profile ──
+    // ── the ground: the theme's (docs/themes.md: the eclipse, the same one the
+    // boot handed over), else Playpex's ink; lit from below by the focused profile ──
+    readonly property bool themed: !!Themes.current.ground
     Rectangle {
+        objectName: "pickerInk"
         anchors.fill: parent
+        visible: !root.themed
         color: PlaypexTheme.surfaceBg
+    }
+    ThemeGround {
+        objectName: "pickerGround"
+        anchors.fill: parent
+        visible: root.themed
+        theme: Themes.current
+        running: root.visible
     }
 
     // the focused profile's colour, a wide soft light rising behind the row
@@ -189,7 +200,7 @@ FocusScope {
         id: aura
         anchors.fill: parent
         property color tint: root.state_ === "offline" ? PlaypexTheme.grey4
-            : root.focusedProfile ? ConsoleTheme.avatarColor(root.focusedProfile.avatar) : PlaypexTheme.amber
+            : root.focusedProfile ? ConsoleTheme.avatarColor(root.focusedProfile.avatar) : ConsoleTheme.accent
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
         property real centerX: {
             const t = tileRepeater.count >= 0 ? root.tileAt(root.index) : null;
@@ -197,6 +208,9 @@ FocusScope {
         }
         Behavior on centerX { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         property real breath: 1
+        // over a theme's ground the aura is half as strong: light from the
+        // avatar, not a second wash
+        readonly property real strength: root.themed ? 0.5 : 1
         SequentialAnimation on breath {
             running: root.visible && !PlaypexTheme.reduceMotion
             loops: Animation.Infinite
@@ -216,8 +230,8 @@ FocusScope {
                     centerRadius: root.width * 0.42 * aura.breath
                     focalX: centerX
                     focalY: centerY
-                    GradientStop { position: 0; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.42) }
-                    GradientStop { position: 0.45; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.12) }
+                    GradientStop { objectName: "auraFirstStop"; position: 0; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.42 * aura.strength) }
+                    GradientStop { position: 0.45; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.12 * aura.strength) }
                     GradientStop { position: 1; color: "transparent" }
                 }
                 startX: 0; startY: 0
@@ -453,7 +467,7 @@ FocusScope {
                 width: 10 * root.u
                 height: width
                 radius: width / 2
-                color: PlaypexTheme.amber
+                color: ConsoleTheme.accent
             }
         }
 
@@ -490,7 +504,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: tile.focused && text !== ""
                 text: tile.status
-                color: tile.signedIn && !tile.locked && !tile.kid ? PlaypexTheme.amber : PlaypexTheme.colorTextSecondary
+                color: tile.signedIn && !tile.locked && !tile.kid ? ConsoleTheme.accent : PlaypexTheme.colorTextSecondary
                 font.family: PlaypexTheme.fontBook
                 font.weight: PlaypexTheme.fontBookWeight
                 font.pixelSize: Math.round(24 * root.u)

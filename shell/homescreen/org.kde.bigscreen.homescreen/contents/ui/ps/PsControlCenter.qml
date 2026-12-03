@@ -60,7 +60,7 @@ FocusScope {
     readonly property var currentCard: cards[Math.min(cardRow.index, cards.length - 1)]
 
     readonly property color ink: PlaypexTheme.ink
-    readonly property color amber: PlaypexTheme.amber
+    readonly property color amber: ConsoleTheme.accent
     readonly property color dim: Qt.rgba(1, 1, 1, 0.58)
 
     // going to a card (an app, or Home): its sound, the card grows as the
@@ -600,7 +600,7 @@ FocusScope {
                     height: width
                     isMask: true
                     color: PlaypexTheme.white
-                    source: Qt.resolvedUrl("../../icons/download.svg")
+                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/"), "download")
                 }
                 Text {
                     anchors.right: parent.right
@@ -654,7 +654,7 @@ FocusScope {
                         width: Math.max(height, parent.width * root.downloadProgress)
                         height: parent.height
                         radius: height / 2
-                        color: PlaypexTheme.amber
+                        color: ConsoleTheme.accent
                         Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                     }
                 }
@@ -773,7 +773,7 @@ FocusScope {
                     height: width
                     sourceSize.width: width
                     sourceSize.height: height
-                    source: Qt.resolvedUrl("../../icons/ui/sys-brightness.svg")
+                    source: Themes.iconFrom(Qt.resolvedUrl("../../icons/ui/"), "sys-brightness")
                 }
 
                 Text {
@@ -903,7 +903,8 @@ FocusScope {
                                 visible: !control.modelData.avatar
                                 width: 28 * root.u
                                 height: width
-                                source: control.modelData.icon || ""
+                                // a theme's icons/ctl-<key>.svg, else the system's icon
+                                source: Themes.icon("ctl-" + control.modelData.key, control.modelData.icon || "")
                                 isMask: true
                                 color: control.focused ? root.ink : PlaypexTheme.white
                             }

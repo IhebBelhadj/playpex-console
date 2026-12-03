@@ -217,7 +217,7 @@ FocusScope {
                         ctx.beginPath();
                         ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI);
                         ctx.stroke();
-                        ctx.strokeStyle = PlaypexTheme.amber;
+                        ctx.strokeStyle = ConsoleTheme.accent;
                         ctx.beginPath();
                         ctx.arc(width / 2, height / 2, r, -Math.PI / 2, Math.PI / 3);
                         ctx.stroke();

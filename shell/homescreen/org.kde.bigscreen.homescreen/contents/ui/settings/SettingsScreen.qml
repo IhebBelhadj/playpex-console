@@ -39,6 +39,8 @@ FocusScope {
     signal done()
     signal profilesRequested()
     signal systemSettingsRequested(string kcm)
+    // X then Remove in the theme gallery: HomeScreen asks playpex-themes
+    signal themeRemoveRequested(string id)
     // HomeScreen's quickSys: the sound and the brightness (Display and sound)
     property var system: null
     // the file explorer (HomeScreen's Files): pickFolder({ title, folder }, cb)
@@ -62,6 +64,7 @@ FocusScope {
         system: root.system
         onMessage: (m) => root.message = m
         onPageRequested: (kcm) => root.systemSettingsRequested(kcm)
+        onGalleryRequested: gallery.open()
     }
     PlayerSource { id: player; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
     LibrarySource { id: library; translate: root.translate; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
@@ -676,7 +679,7 @@ FocusScope {
             anchors.right: parent.right
             anchors.verticalCenter: heading.verticalCenter
             text: root.message
-            color: PlaypexTheme.amber
+            color: ConsoleTheme.accent
             font.family: PlaypexTheme.fontBook
             font.pixelSize: Math.round(22 * root.u)
         }
@@ -754,6 +757,8 @@ FocusScope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: text.length > 0 && modelData.on === undefined
+                                // values can come from outside (a theme's name): never rich text
+                                textFormat: Text.PlainText
                                 text: modelData.value || ""
                                 color: parent.parent.focused ? PlaypexTheme.colorOnFocus : PlaypexTheme.colorTextSecondary
                                 font.family: PlaypexTheme.fontBook
@@ -793,7 +798,7 @@ FocusScope {
                                 width: 64 * root.u
                                 height: 36 * root.u
                                 radius: height / 2
-                                color: modelData.on ? PlaypexTheme.amber : (parent.parent.focused ? PlaypexTheme.colorOnFocusTrack : PlaypexTheme.surface2)
+                                color: modelData.on ? ConsoleTheme.accent : (parent.parent.focused ? PlaypexTheme.colorOnFocusTrack : PlaypexTheme.surface2)
                                 Behavior on color { ColorAnimation { duration: 160 } }
                                 Rectangle {
                                     width: 28 * root.u
@@ -846,5 +851,19 @@ FocusScope {
             visible = false;
             main.forceActiveFocus();
         }
+    }
+
+    // ── Settings › Display › Theme: the gallery, over everything here ──
+    ThemeGallery {
+        id: gallery
+        anchors.fill: parent
+        z: 10
+        themes: Themes.available
+        currentId: Themes.current.id
+        soundsEnabled: root.soundsEnabled
+        translate: root.translate
+        onApplied: (id) => Themes.choose(id)
+        onRemoveRequested: (id) => root.themeRemoveRequested(id)
+        onClosed: main.forceActiveFocus()
     }
 }

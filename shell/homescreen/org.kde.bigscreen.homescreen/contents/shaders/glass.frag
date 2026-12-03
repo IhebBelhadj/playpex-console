@@ -1,6 +1,7 @@
 #version 440
-// Frosted glass (GlassPane): what's behind, blurred, under a faint white
-// tint, with a thin light edge, in a rounded rectangle.
+// Frosted glass (GlassPane): what's behind, blurred, under a faint film of
+// the theme's glass colour (white by default), with a thin light edge, in a
+// rounded rectangle.
 //
 // `source` is one small copy of the home's backdrop shared by every pane
 // (PsHome's glassSource: 1/6 size, so already soft); each pane reads its own
@@ -20,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float tint;     // the white over it (0.04: barely there)
     float edge;     // the edge's white
     float spread;   // the blur, in the source's uv
+    vec4 glassTint; // the theme's glass colour (docs/themes.md: colors.glass)
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -45,7 +47,11 @@ void main() {
     float inside = clamp(0.5 - d, 0.0, 1.0);
     float rim = clamp(1.0 - abs(d + 1.0), 0.0, 1.0);
 
-    vec4 glass = c * (1.0 - tint) + vec4(tint);       // premultiplied
-    glass = mix(glass, vec4(1.0), rim * edge);
+    // the film in the glass's colour, and 6% of its colour through the light:
+    // tinted glass, not painted
+    vec4 film = vec4(glassTint.rgb, 1.0);
+    vec4 glass = c * (1.0 - tint) + film * tint;      // premultiplied
+    glass.rgb = mix(glass.rgb, glass.rgb * glassTint.rgb, 0.06);
+    glass = mix(glass, film, rim * edge);
     fragColor = glass * inside * qt_Opacity;
 }

@@ -69,7 +69,7 @@ Item {
                 width: 28 * root.u
                 height: width
                 isMask: true
-                color: PlaypexTheme.amber
+                color: ConsoleTheme.accent
             }
             Text {
                 id: label

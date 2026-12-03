@@ -45,6 +45,7 @@ Item {
         property real tint: root.tint
         property real edge: root.edge
         property real spread: 1.5 / 320
+        property color glassTint: ConsoleTheme.glassTint
         fragmentShader: Qt.resolvedUrl("../../shaders/glass.frag.qsb")
     }
     Rectangle {
