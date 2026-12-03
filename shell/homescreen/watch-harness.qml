@@ -4,8 +4,8 @@
 //
 //   /usr/lib/qt6/bin/qml shell/homescreen/watch-harness.qml -- <dir for screenshots> [server URL]
 //
-// Walks through: the Watch tab (Media Manager first), Continue watching, the next row, a show's page
-// (its seasons, its episodes), Search ("dune"), a film's page.
+// Walks through: the Watch tab (the spotlight), its next page, the rows, the
+// Movies and Shows sections, a title's page from the spotlight, Search ("dune").
 
 import QtQuick
 import QtQuick.Window
@@ -72,29 +72,25 @@ Window {
     property var steps: [
         () => { home.forceActiveFocus(); home.focusMain(); t.interval = 5000; },
         () => shot("1-watch", go),
-        () => { t.interval = 1500; },
-        () => shot("2-continue", go),
+        () => { t.interval = 1200; key(Qt.Key_Right); },
+        () => shot("2-spotlight-next", go),
         () => key(Qt.Key_Down),
-        () => shot("3-next-row", go),
+        () => shot("3-rows", go),
+        () => { key(Qt.Key_Down); key(Qt.Key_Right); },
+        () => shot("4-rows-next", go),
+        () => { key(Qt.Key_Escape); },
         () => { key(Qt.Key_Up); },
+        () => { t.interval = 2500; key(Qt.Key_Right); },
+        () => shot("5-movies", go),
+        () => { key(Qt.Key_Right); },
+        () => shot("6-shows", go),
+        () => { key(Qt.Key_Left); key(Qt.Key_Left); },
+        () => { t.interval = 1200; key(Qt.Key_Down); },
         () => { key(Qt.Key_Return); t.interval = 4000; },
-        () => shot("4-show", go),
-        () => { t.interval = 900; key(Qt.Key_Right); key(Qt.Key_Return); },
-        () => shot("4b-more-menu", go),
-        () => { key(Qt.Key_Escape); key(Qt.Key_Left); },
-        () => { t.interval = 1500; key(Qt.Key_Down); key(Qt.Key_Down); key(Qt.Key_Right); },
-        () => { t.interval = 2500; },
-        () => shot("5-episodes", go),
-        () => { t.interval = 1200; key(Qt.Key_Return); },
-        () => { key(Qt.Key_Escape); },
-        () => { key(Qt.Key_Escape); },
+        () => shot("7-title", go),
+        () => { t.interval = 1200; key(Qt.Key_Escape); },
         () => { search.open(); search.query = "dune"; t.interval = 4000; },
-        () => shot("6-search", go),
-        () => { t.interval = 1200; for (let i = 0; i < 7; ++i) key(Qt.Key_Down); key(Qt.Key_Right); },
-        () => shot("7-results", go),
-        () => { key(Qt.Key_Return); t.interval = 4000; },
-        () => shot("8-movie", go),
-        () => { t.interval = 800; key(Qt.Key_Return); },
+        () => shot("8-search", go),
         () => { console.warn("rows:", PlaypexClient.watchRows.map(r => r.title + " (" + (r.items || []).length + ")").join(" | ")); Qt.quit(); }
     ]
     property int step: 0
