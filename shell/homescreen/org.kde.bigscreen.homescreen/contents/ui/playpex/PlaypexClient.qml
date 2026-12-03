@@ -251,30 +251,49 @@ QtObject {
         watchSoon.restart();
     }
 
+    // which of the server's sections Watch shows: "home" (For you),
+    // "movies" or "shows"; another one asks again (the rows stay meanwhile)
+    property string watchSection: "home"
+    onWatchSectionChanged: watchSoon.restart()
+
+    function rowsPath(section, profileId) {
+        return "/sections/" + section + "/rows?profile=" + encodeURIComponent(profileId);
+    }
+    function itemsPath(section, rowId, profileId) {
+        return "/sections/" + section + "/rows/" + rowId + "/items?profile=" + encodeURIComponent(profileId);
+    }
+
+    // a rows reply, taken unless it's late (another profile, another section)
+    function takeRows(section, profileId, r) {
+        if (!client.profile || client.profile.id !== profileId || section !== client.watchSection) {
+            return false;
+        }
+        const rows = (r.rows || []).filter(row => row.kind !== "cards" || (row.items || []).length > 0);
+        // a row we had keeps its items while it is asked again (no flash)
+        const before = {};
+        for (const row of client.watchRows) before[row.id] = row;
+        client.watchRows = rows.map(row => Object.assign({}, row, {
+            items: row.items || (before[row.id] ? before[row.id].items : [])
+        }));
+        client.watchLoading = false;
+        for (const row of rows) {
+            if (!row.items) {
+                fillRow(row.id, profileId, section);
+            }
+        }
+        return true;
+    }
+
     function refreshWatch() {
         const p = client.profile;
         if (!p) {
             client.watchRows = [];
             return Promise.resolve([]);
         }
+        const s = client.watchSection;
         client.watchLoading = true;
-        return get("/sections/home/rows?profile=" + encodeURIComponent(p.id)).then(r => {
-            if (!client.profile || client.profile.id !== p.id) {
-                return client.watchRows;
-            }
-            const rows = (r.rows || []).filter(row => row.kind !== "cards" || (row.items || []).length > 0);
-            // a row we had keeps its items while it is asked again (no flash)
-            const before = {};
-            for (const row of client.watchRows) before[row.id] = row;
-            client.watchRows = rows.map(row => Object.assign({}, row, {
-                items: row.items || (before[row.id] ? before[row.id].items : [])
-            }));
-            client.watchLoading = false;
-            for (const row of rows) {
-                if (!row.items) {
-                    fillRow(row.id, p.id);
-                }
-            }
+        return get(rowsPath(s, p.id)).then(r => {
+            client.takeRows(s, p.id, r);
             return client.watchRows;
         }).catch(e => {
             client.watchLoading = false;
@@ -282,12 +301,15 @@ QtObject {
         });
     }
 
-    function fillRow(rowId, profileId) {
-        get("/sections/home/rows/" + rowId + "/items?profile=" + encodeURIComponent(profileId)).then(page => {
+    function fillRow(rowId, profileId, section) {
+        const s = section || client.watchSection;
+        get(itemsPath(s, rowId, profileId)).then(page => {
+            if (s !== client.watchSection) return;
             client.watchRows = client.watchRows.map(row => row.id === rowId
                 ? Object.assign({}, row, { items: page.items || [], last: page.last })
                 : row);
         }).catch(() => {
+            if (s !== client.watchSection) return;
             // a row whose source failed (TMDB down, a plugin gone): left out
             client.watchRows = client.watchRows.filter(row => row.id !== rowId || (row.items || []).length > 0);
         });
@@ -302,6 +324,7 @@ QtObject {
     }
     onProfileChanged: {
         client.watchRows = [];
+        client.watchSection = "home";
         watchSoon.restart();
     }
     // without the events socket (the server restarting, an older one): Watch
