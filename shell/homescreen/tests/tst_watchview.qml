@@ -111,13 +111,63 @@ Item {
             compare(v.area, "rows");
             compare(findChild(v, "spotlight").current.key, spotKey);
         }
-        function test_focused_tile_names_itself() {
+        // in the rows, the focused title is told at the top left
+        function test_header_follows_focus() {
+            const v = make();
+            const h = findChild(v, "watchHeader");
+            verify(h);
+            verify(!v.headerShown);
+            keyClick(Qt.Key_Down);                       // Continue watching
+            verify(v.headerShown);
+            tryCompare(h, "opacity", 1, 1000);
+            compare(findChild(h, "headerTitle").text, v.current.title);
+            keyClick(Qt.Key_Down);                       // Trending
+            keyClick(Qt.Key_Right);
+            compare(findChild(h, "headerTitle").text, "Title 11");
+            compare(findChild(h, "headerStory").text, "Story 11");
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);                         // back to the spotlight
+            verify(!v.headerShown);
+            tryCompare(h, "opacity", 0, 1000);
+        }
+        // the focused title's backdrop behind the header, only in the rows
+        function test_backdrop_only_in_the_rows() {
+            const v = make();
+            compare(String(v.backdrop), "");
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10
+            compare(String(v.backdrop), String(v.current.backdrop));
+            verify(String(v.backdrop).length > 0);
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);
+            compare(String(v.backdrop), "");
+        }
+        // details are kept by title: one arriving for another never shows here
+        function test_header_details_by_key() {
             const v = make();
             keyClick(Qt.Key_Down);
-            tryVerify(() => v.currentTile() && v.currentTile().showText, 1000);
-            keyClick(Qt.Key_Right);
-            verify(!v.currentTile().showText, "a new tile waits for the focus to rest");
-            tryVerify(() => v.currentTile().showText, 1000);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10
+            const m = Object.assign({}, v.details);
+            m["movie:11"] = { overview: "Late", genres: [{ name: "War" }], runtime: 90 };
+            v.details = m;
+            const h = findChild(v, "watchHeader");
+            compare(findChild(h, "headerGenres").text, "");
+            keyClick(Qt.Key_Right);                      // Title 11: its own now
+            compare(findChild(h, "headerGenres").text, "War");
+        }
+        // the rows sit below the header, the last one whole on screen
+        function test_last_row_on_screen() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            compare(v.railIndex, 2);
+            // once the column has come to rest
+            tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
+            const t = v.currentTile();
+            const p = t.mapToItem(v, 0, 0);
+            verify(p.y >= 480, "below the header: " + p.y);
+            verify(p.y + t.height <= v.height, "whole on screen: " + (p.y + t.height));
         }
 
         // away (an app in front, the Library): the spotlight stays on its page
@@ -141,12 +191,28 @@ Item {
             compare(s.page, 0);
         }
         // nothing scrolled: the chips stay
-        function test_no_spotlight_keeps_chips() {
+        // no spotlight: the header takes the chips' place, the first row below it
+        function test_no_spotlight_rows_below_the_header() {
             PlaypexClient.watchRows = [{ id: "a", title: "Bare", kind: "titles", items: [stage.bare(1), stage.bare(2)] }];
             const v = make();
             compare(v.area, "rows");
-            wait(400);
-            compare(findChild(v, "chips").opacity, 1);
+            verify(v.headerShown);
+            tryCompare(findChild(v, "chips"), "opacity", 0, 1000);
+            tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
+            const t = v.currentTile();
+            verify(t.mapToItem(v, 0, 0).y >= 480, "row 0 under the header: " + t.mapToItem(v, 0, 0).y);
+            keyClick(Qt.Key_Up);                         // the chips: back, the header gone
+            compare(v.area, "chips");
+            tryCompare(findChild(v, "chips"), "opacity", 1, 1000);
+            verify(!v.headerShown);
+        }
+        // a failed details request is asked again at the next rest
+        function test_details_failure_retried() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10 (the server isn't there)
+            wait(1500);
+            verify(v.details["movie:10"] === undefined, "not stuck: " + JSON.stringify(v.details["movie:10"]));
         }
         // the same profile again: where you were stays
         function test_same_profile_again_keeps_focus() {

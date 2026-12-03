@@ -18,8 +18,10 @@ TestCase {
         compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: true }), "");
     }
 
-    function test_watch_has_no_backdrop() {
-        compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: false }), "");
+    // Watch: the focused title's while in the rows (WatchView.backdrop), else none
+    function test_watch_rows_show_their_backdrop() {
+        compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "file:///w.jpg", category: "watch", onTabs: false }), "file:///w.jpg");
+        compare(Backdrop.sourceFor({ watching: true, watchBackdrop: "", category: "watch", onTabs: false }), "");
     }
 
     function test_apps_never() {

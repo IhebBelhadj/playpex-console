@@ -1,9 +1,10 @@
 // One tile of Watch's rows, in the TV home layout: a landscape picture in
-// full colour; focused, it grows a little and gets a white ring, and once
-// the focus rests (`showText`) its name and what it is show under it.
+// full colour; focused, it grows a little and gets a white ring (its name
+// and what it is are told by Watch's header, WatchHeader.qml).
 // Continue watching's tiles carry the amber line of where you are.
 
 import QtQuick
+import "cover.js" as Cover
 import "../theme"
 
 Item {
@@ -16,7 +17,6 @@ Item {
     property string subtitle: ""
     property real progress: -1          // 0..1, or -1: no line
     property bool focused: false
-    property bool showText: false
 
     signal clicked()
 
@@ -61,6 +61,8 @@ Item {
                 property real radius: frame.radius
                 property size size: Qt.size(width, height)
                 property real saturation: 1
+                // the part of the picture that covers the frame (no stretching)
+                property vector4d crop: Cover.vec(picture.implicitWidth, picture.implicitHeight, width, height, 0.5)
                 fragmentShader: Qt.resolvedUrl("../../shaders/card.frag.qsb")
             }
 
@@ -118,45 +120,6 @@ Item {
             border.color: PlaypexTheme.white
             visible: tile.focused
         }
-    }
-
-    // its name and what it is, under it, once the focus rests
-    Column {
-        id: words
-        objectName: "tileName"
-        y: tile.height + 16 * tile.u
-        width: tile.width * 1.5
-        spacing: 4 * tile.u
-        opacity: 0
-        visible: opacity > 0
-        NumberAnimation { id: wordsIn; target: words; property: "opacity"; to: 1; duration: tile.ms(200); easing.type: Easing.OutCubic }
-
-        Text {
-            width: parent.width
-            text: tile.title
-            color: PlaypexTheme.white
-            elide: Text.ElideRight
-            font.family: PlaypexTheme.fontBold
-            font.weight: PlaypexTheme.fontBoldWeight
-            font.pixelSize: Math.round(24 * tile.u)
-        }
-        Text {
-            width: parent.width
-            visible: text.length > 0
-            text: tile.subtitle
-            color: PlaypexTheme.colorTextMuted
-            elide: Text.ElideRight
-            font.family: PlaypexTheme.fontBook
-            font.weight: PlaypexTheme.fontBookWeight
-            font.pixelSize: Math.round(20 * tile.u)
-            font.features: { "tnum": 1 }
-        }
-    }
-    // in after the rest; gone at once when the focus moves on
-    onShowTextChanged: {
-        wordsIn.stop();
-        if (showText) wordsIn.start();
-        else words.opacity = 0;
     }
 
     MouseArea {

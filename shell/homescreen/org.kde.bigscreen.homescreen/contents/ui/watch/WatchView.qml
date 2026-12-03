@@ -3,9 +3,12 @@
 // the server's sections as chips (For you, Movies, Shows); the spotlight, a
 // few titles on a large banner that turns by itself; then the section's rows
 // (Continue watching, For you, Because you watched…, trending, plugins'
-// rows) as landscape tiles: the focused one grows, rings and names itself.
-// Going down into the rows, the chips and the spotlight leave upward.
-// No backdrop behind Watch: the home's plain ground.
+// rows) as landscape tiles: the focused one grows and rings. Going down into
+// the rows, the chips and the spotlight leave upward and the focused title is
+// told at the top left (WatchHeader: its name, what it is, its genres, its
+// story, as Playpex TV's title info), the rows below it.
+// Behind the header, the title's backdrop (PsHome draws it); on the chips and
+// the spotlight, the home's plain ground.
 //
 // Up / Down between the chips, the spotlight and the rows; Left / Right in
 // them; Up from the chips: the top bar (`exitUp`). A opens a title's page
@@ -31,8 +34,8 @@ FocusScope {
     signal exitUp()
     signal titleRequested(var title)
 
-    // nothing behind Watch: the plain home (kept for PsHome, always empty)
-    readonly property url backdrop: ""
+    // behind the header in the rows: the focused title's backdrop (PsHome draws it)
+    readonly property url backdrop: headerShown && current && current.backdrop ? current.backdrop : ""
     readonly property color tint: current && current.tint ? current.tint : Qt.rgba(1, 1, 1, 0.2)
     // Back: from the rows to the spotlight, the spotlight to its first page
     readonly property bool canGoBack: area === "rows"
@@ -167,28 +170,38 @@ FocusScope {
             focusRail = currentRail.id;
             focusKey = current.key;
         }
-        storyRest.restart();
+        detailsRest.restart();
     }
 
-    // Continue watching's items come without their story: asked for once the
-    // focus rests on one (kept for the session)
-    property var stories: ({})
-    function storyOf(e) {
-        return !e ? "" : e.overview || stories[e.mediaType + ":" + e.tmdbId] || "";
+    // the header's details (its story when the row has none, its genres, its
+    // runtime): asked for once the focus rests on a title, kept by title for
+    // the session, so a late answer is only ever shown for its own title
+    property var details: ({})
+    function detailsKey(e) { return e.mediaType + ":" + e.tmdbId; }
+    function detailsOf(e) {
+        return e && e.kind === "title" ? details[detailsKey(e)] || null : null;
     }
     Timer {
-        id: storyRest
+        id: detailsRest
         interval: 350
         onTriggered: {
             const e = root.current;
-            if (!e || e.kind !== "title" || e.overview || !(e.tmdbId > 0)) return;
-            const k = e.mediaType + ":" + e.tmdbId;
-            if (root.stories[k] !== undefined) return;
+            if (!e || e.kind !== "title" || !(e.tmdbId > 0)) return;
+            const k = root.detailsKey(e);
+            if (root.details[k] !== undefined) return;
+            const m0 = Object.assign({}, root.details);
+            m0[k] = null;                           // asked: not again
+            root.details = m0;
             PlaypexClient.title(e.mediaType, e.tmdbId).then(d => {
-                const m = Object.assign({}, root.stories);
-                m[k] = d.overview || "";
-                root.stories = m;
-            }).catch(() => {});
+                const m = Object.assign({}, root.details);
+                m[k] = { overview: d.overview || "", genres: d.genres || [], runtime: d.runtime || null };
+                root.details = m;
+            }).catch(() => {
+                // not answered (the server starting, away): asked again at the next rest
+                const m = Object.assign({}, root.details);
+                delete m[k];
+                root.details = m;
+            });
         }
     }
 
@@ -331,14 +344,8 @@ FocusScope {
     Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
     Keys.onEnterPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
 
-    // the focused tile's name shows once the focus rests on it
-    property bool textShown: false
-    readonly property string restKey: area === "rows" && current ? current.key : ""
-    onRestKeyChanged: {
-        textShown = false;
-        if (restKey) textRest.restart();
-    }
-    Timer { id: textRest; interval: 250; onTriggered: root.textShown = true }
+    // in the rows, the focused title is told at the top left
+    readonly property bool headerShown: area === "rows" && current !== null
 
     function currentTile() {
         const r = railRepeater.itemAt(root.railIndex);
@@ -346,9 +353,10 @@ FocusScope {
     }
 
     // ── the page: one column that scrolls to the focused row ──
-    readonly property real anchorY: 214 * u
+    // a row's title, when focused: below the header
+    readonly property real anchorY: 480 * u
     readonly property real rowsTop: (hasSpotlight ? 214 + 500 + 48 : 214) * u
-    readonly property real rowH: (52 + 180 + 72 + 40) * u
+    readonly property real rowH: (52 + 180 + 48) * u
     readonly property var rowTops: rails.map((r, i) => i * rowH)
 
     readonly property real scrolled: Scroll.offset({ area: root.area, row: root.railIndex }, root.rowTops, root.rowsTop, root.anchorY)
@@ -375,8 +383,8 @@ FocusScope {
             ]
             current: PlaypexClient.watchSection
             focused: root.activeFocus && root.area === "chips"
-            // scrolled to the rows they've gone up, with the spotlight
-            opacity: root.scrolled > 0 ? 0 : 1
+            // in the rows they leave, the header in their place
+            opacity: root.area === "rows" ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onChosen: (key) => {
                 root.forceActiveFocus();
@@ -398,7 +406,7 @@ FocusScope {
             items: root.featured
             focused: root.activeFocus && root.area === "spotlight"
             running: root.visible && root.awake && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
-            opacity: root.scrolled > 0 ? 0 : 1
+            opacity: root.area === "rows" ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onActivated: (entry) => {
                 root.forceActiveFocus();
@@ -476,7 +484,6 @@ FocusScope {
                             subtitle: modelData.subtitle || modelData.meta || ""
                             progress: modelData.progress === undefined ? -1 : modelData.progress
                             focused: root.activeFocus && root.area === "rows" && rail.focusedRail && index === rail.currentItem
-                            showText: focused && root.textShown
                             opacity: index < rail.currentItem - 1 ? 0 : index === rail.currentItem - 1 ? 0.5 : 1
                             Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
                             onClicked: {
@@ -495,5 +502,21 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // ── the focused title, at the top left while in the rows ──
+    WatchHeader {
+        id: header
+        objectName: "watchHeader"
+        x: root.leftMargin
+        y: 150 * root.u
+        u: root.u
+        translate: root.translate
+        // kept while it fades out, so its words go with it
+        entry: root.current
+        details: root.detailsOf(root.current)
+        opacity: root.headerShown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
     }
 }
