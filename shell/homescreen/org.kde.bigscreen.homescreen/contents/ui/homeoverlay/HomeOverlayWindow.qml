@@ -43,6 +43,7 @@ Window {
     signal downloadsRequested()
 
     property bool _pendingScreenshot: false
+    signal screenshotTaken()
 
     flags: Qt.FramelessWindowHint
     color: "transparent"
@@ -146,7 +147,17 @@ Window {
     Timer {
         id: screenshotTimer
         interval: 500
-        onTriggered: Bigscreen.Global.takeScreenshot()
+        onTriggered: {
+            Bigscreen.Global.takeScreenshot();
+            shotSaid.restart();
+        }
+    }
+
+    // said once the picture is surely taken, so the card isn't in it
+    Timer {
+        id: shotSaid
+        interval: 1200
+        onTriggered: window.screenshotTaken()
     }
 
     // ── the running apps ──

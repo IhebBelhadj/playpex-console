@@ -23,6 +23,7 @@ import "launcher"
 import "homeoverlay"
 import "search" as Search
 import "theme"
+import "notify"
 import org.kde.kirigami as Kirigami
 
 ContainmentItem {
@@ -137,33 +138,35 @@ ContainmentItem {
         }
 
         function onSdlControllerAdded(name) {
-            Plasmoid.showOSD(i18n("Controller added: %1", name), "input-gamepad-symbolic");
+            systemFeed.controllerAdded(name);
         }
 
         function onSdlControllerRemoved(name) {
-            Plasmoid.showOSD(i18n("Controller removed: %1", name), "input-gamepad-symbolic");
+            systemFeed.controllerRemoved(name);
         }
 
         function onCecControllerAdded(name) {
-            Plasmoid.showOSD(i18n("Remote added: %1", name), "input-tvremote-symbolic");
+            systemFeed.remoteAdded(name);
         }
 
         function onCecControllerRemoved(name) {
-            Plasmoid.showOSD(i18n("Remote removed: %1", name), "input-tvremote-symbolic");
+            systemFeed.remoteRemoved(name);
         }
 
-        function onInputSuppressedChanged(suppressed, automatic) {
-            const systemTakingOver = i18n("System taking over controller input");
-            if (automatic) {
-                if (suppressed) {
-                    Plasmoid.showOSD(i18n("Application taking over controller input"), "input-gamepad-symbolic");
-                } else {
-                    Plasmoid.showOSD(systemTakingOver, "input-gamepad-symbolic");
-                }
-            }
-        }
+        // (who has the controller, a game or the console, is no longer
+        // announced: it changed with every switch to and from a game)
     }
 
+    // ── notifications: at the top right, over everything (notify/) ──
+    SystemFeed {
+        id: systemFeed
+        translate: (s) => i18n(s)
+    }
+    NotifyWindow {
+        id: notifyWindow
+        soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+    }
     // Playpex: while a game runs, play-game has the input handler suppress the
     // controller (only Home gets through, to open the overlay). That holds only
     // while the game's own window is active: the Home overlay, the home itself
@@ -315,6 +318,7 @@ ContainmentItem {
     }
 
     Component.onCompleted: {
+        Notify.groupTitle = (group, count) => i18np("%1 download finished", "%1 downloads finished", count);
         root.updateActiveAppId();
         root.ignoringSuppression = !root.shellHasFocus;     // so the first apply asks
         root.applyControllerFocus();
@@ -382,6 +386,7 @@ ContainmentItem {
         slugOf: root.gameSlugOf
         brightness: homeScreen.brightness
         onBrightnessChangeRequested: (v) => homeScreen.setBrightness(v)
+        onScreenshotTaken: systemFeed.screenshotTaken()
 
         onMinimizeAllTasksRequested: tasksModel.minimizeAllTasks()
         onSearchRequested: Plasmoid.openSearch()

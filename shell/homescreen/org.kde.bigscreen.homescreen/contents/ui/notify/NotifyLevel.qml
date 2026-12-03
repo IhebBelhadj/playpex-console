@@ -13,6 +13,9 @@ Item {
     property real u: 1
     property var translate: function (s) { return s; }
 
+    // still on screen (going out included)
+    readonly property bool onScreen: capsule.opacity > 0
+
     implicitWidth: capsule.width
     implicitHeight: capsule.height
 

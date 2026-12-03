@@ -37,6 +37,7 @@ import "watch" as Watch
 import "files" as FilesUi
 import "games" as GamesUi
 import "playpex"
+import "notify"
 import "../art/index.js" as Art
 
 Item {
@@ -538,6 +539,8 @@ Item {
     // the home shows once a profile is chosen: never between the boot sequence
     // and "Choose a profile" (the boot fades out before the picker fades in)
     property bool started: false
+    // notifications show once "Choose a profile" has first closed
+    onStartedChanged: if (started) Notify.ready = true
 
     // ── what quick settings show and change: the sound (plasma-pa), the
     // screen's brightness (PowerDevil's, where the screen has one: a laptop
