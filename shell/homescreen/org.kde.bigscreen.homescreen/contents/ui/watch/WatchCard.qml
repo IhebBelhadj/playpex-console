@@ -4,6 +4,7 @@
 // on the picture, over a dark foot, and the amber line of where you are.
 
 import QtQuick
+import "cover.js" as Cover
 import org.kde.kirigami as Kirigami
 import "../theme"
 
@@ -63,6 +64,8 @@ Item {
                 Behavior on saturation { NumberAnimation { duration: 200 } }
                 opacity: visible ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 300 } }
+                // the part of the picture that covers the frame (no stretching)
+                property vector4d crop: Cover.vec(picture.implicitWidth, picture.implicitHeight, width, height, 0.5)
                 fragmentShader: Qt.resolvedUrl("../../shaders/card.frag.qsb")
             }
 

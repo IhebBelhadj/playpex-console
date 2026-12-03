@@ -4,6 +4,7 @@ import QtQuick
 import QtTest
 import "../org.kde.bigscreen.homescreen/contents/ui/watch/featured.js" as Featured
 import "../org.kde.bigscreen.homescreen/contents/ui/watch/scroll.js" as Scroll
+import "../org.kde.bigscreen.homescreen/contents/ui/watch/cover.js" as Cover
 
 TestCase {
     name: "WatchLayout"
@@ -38,5 +39,32 @@ TestCase {
     }
     function test_offset_never_negative() {
         compare(Scroll.offset({ area: "rows", row: 0 }, [0], 150, 214), 0);
+    }
+
+    // watch/cover.js: the part of a picture that covers its frame
+    function near(a, b) { return Math.abs(a - b) < 1e-4; }
+    function test_cover_wide_frame_crops_height() {
+        const c = Cover.crop(1280, 720, 1680, 500, 0.5);
+        verify(near(c.x, 0) && near(c.w, 1));
+        verify(near(c.h, (500 / 1680) * (1280 / 720)) && near(c.y, (1 - c.h) / 2));
+    }
+    function test_cover_align_top() {
+        verify(near(Cover.crop(1280, 720, 1680, 500, 0).y, 0));
+    }
+    function test_cover_poster_in_landscape() {
+        const c = Cover.crop(342, 513, 320, 180, 0.5);
+        verify(near(c.w, 1) && near(c.h, (180 / 320) * (342 / 513)));
+    }
+    function test_cover_tall_frame_crops_width() {
+        const c = Cover.crop(1280, 720, 400, 600, 0.5);
+        verify(near(c.h, 1) && near(c.w, (400 / 600) / (1280 / 720)) && near(c.x, (1 - c.w) / 2));
+    }
+    function test_cover_same_shape_is_whole() {
+        const c = Cover.crop(960, 540, 320, 180, 0.5);
+        verify(near(c.x, 0) && near(c.y, 0) && near(c.w, 1) && near(c.h, 1));
+    }
+    function test_cover_unknown_size_is_whole() {
+        compare(Cover.crop(0, 0, 320, 180, 0.5), { x: 0, y: 0, w: 1, h: 1 });
+        compare(Cover.crop(960, 540, 0, 180, 0.5), { x: 0, y: 0, w: 1, h: 1 });
     }
 }

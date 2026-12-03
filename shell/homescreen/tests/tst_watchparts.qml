@@ -24,6 +24,18 @@ Item {
         name: "WatchParts"
         when: windowShown
 
+        function test_spotlight_picture_covers() {
+            // a 16:9 picture (960×540) in the wide spotlight: the whole width, a band of the height
+            const s = createTemporaryObject(spotComponent, stage, { width: 1680, height: 500,
+                items: [Object.assign(e(1), { backdrop: Qt.resolvedUrl("../org.kde.bigscreen.homescreen/contents/art/playpex-game-god-of-war/card.jpg") })] });
+            // the first picture goes to whichever layer fades in over the other
+            const layer = ["layerA", "layerB"].map(n => findChild(s, n)).find(l => l.source != "");
+            const fx = findChild(layer, "layerEffect");
+            verify(fx);
+            tryVerify(() => fx.visible, 3000);
+            verify(Math.abs(fx.crop.z - 1) < 1e-3, "width " + fx.crop.z);
+            verify(Math.abs(fx.crop.w - (500 / 1680) * (960 / 540)) < 1e-3, "height " + fx.crop.w);
+        }
         function test_spotlight_wraps() {
             const s = createTemporaryObject(spotComponent, stage, { items: [e(1), e(2), e(3)] });
             s.previous();

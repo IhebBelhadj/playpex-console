@@ -4,6 +4,7 @@
 // Continue watching's tiles carry the amber line of where you are.
 
 import QtQuick
+import "cover.js" as Cover
 import "../theme"
 
 Item {
@@ -61,6 +62,8 @@ Item {
                 property real radius: frame.radius
                 property size size: Qt.size(width, height)
                 property real saturation: 1
+                // the part of the picture that covers the frame (no stretching)
+                property vector4d crop: Cover.vec(picture.implicitWidth, picture.implicitHeight, width, height, 0.5)
                 fragmentShader: Qt.resolvedUrl("../../shaders/card.frag.qsb")
             }
 

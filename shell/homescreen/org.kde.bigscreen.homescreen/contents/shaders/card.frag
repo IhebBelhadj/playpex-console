@@ -1,7 +1,8 @@
 #version 440
 // A Watch card's picture (ui/watch/WatchCard.qml), as Playpex TV's px-card:
 // saturate(saturation) (CSS filter formula), with rounded corners of `radius`
-// pixels on a `size` pixel card. Compiled to card.frag.qsb with
+// pixels on a `size` pixel card. `crop` (x, y, w, h in texture coordinates)
+// is the part of the picture that covers the card (ui/watch/cover.js). Compiled to card.frag.qsb with
 // tools/build-shaders.sh.
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -13,12 +14,13 @@ layout(std140, binding = 0) uniform buf {
     float saturation;
     float radius;
     vec2 size;
+    vec4 crop;
 };
 
 layout(binding = 1) uniform sampler2D source;
 
 void main() {
-    vec4 p = texture(source, qt_TexCoord0);
+    vec4 p = texture(source, crop.xy + qt_TexCoord0 * crop.zw);
     vec3 c = p.a > 0.0 ? p.rgb / p.a : vec3(0.0);
     float s = saturation;
     mat3 sat = mat3(

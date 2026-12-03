@@ -4,6 +4,7 @@
 // (`interval`, while `running`); Left / Right turn it (WatchView); A opens it.
 
 import QtQuick
+import "cover.js" as Cover
 import "../theme"
 
 Item {
@@ -108,6 +109,9 @@ Item {
             property real radius: spot.radius
             property size size: Qt.size(width, height)
             property real saturation: 1
+            // the part of the picture that covers the frame (no stretching)
+            property vector4d crop: Cover.vec(img.implicitWidth, img.implicitHeight, width, height, 0.3)
+            objectName: "layerEffect"
             fragmentShader: Qt.resolvedUrl("../../shaders/card.frag.qsb")
         }
     }
