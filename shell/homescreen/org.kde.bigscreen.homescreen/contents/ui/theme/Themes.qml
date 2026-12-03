@@ -17,7 +17,7 @@ QtObject {
     // the console's own choice (Plasmoid.configuration.theme): before anyone
     // signs in, and for profiles without one; the signed-in profile's
     // (its Playpex setting client.console.theme), which wins
-    property string consoleId: "eclipse"
+    property string consoleId: "classic"
     property string profileId: ""
     readonly property string chosenId: profileId || consoleId
     // set by HomeScreen while someone is signed in: writes the profile's choice

@@ -1,6 +1,6 @@
 // The harnesses' themes: the console's built-in ones read straight from
 // contents/themes (run with QML_XHR_ALLOW_FILE_READ=1), so a harness shows
-// a theme without the playpex-themes helper. harnessTheme(pkg, "eclipse").
+// a theme without the playpex-themes helper. harnessTheme(pkg, "classic").
 function read(url) {
     const x = new XMLHttpRequest();
     x.open("GET", url, false);
@@ -9,7 +9,7 @@ function read(url) {
 }
 function load(Themes, pkg, id) {
     const themes = [];
-    for (const t of ["classic", "eclipse"]) {
+    for (const t of ["classic"]) {
         try {
             const dir = pkg + "themes/" + t + "/";
             themes.push({ dir: dir, origin: "builtin", manifest: JSON.parse(read(dir + "theme.json")) });
@@ -18,5 +18,5 @@ function load(Themes, pkg, id) {
         }
     }
     Themes.load({ themes: themes, invalid: [] });
-    Themes.consoleId = id || "eclipse";
+    Themes.consoleId = id || "classic";
 }

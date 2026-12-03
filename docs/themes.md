@@ -2,7 +2,7 @@
 
 A theme changes how the console looks and sounds: what's behind the home, "Choose a profile" and the start animation, the colour that marks progress and the caret, the frosted panes, the icons, the sounds, and music on the home. It doesn't change the layout or the fonts.
 
-The console comes with two themes: **Eclipse** (the default) and **Classic** (the console as it was before themes, with the wallpaper behind the home). You choose a theme in Settings › Display › Theme. Left and Right step through the themes; A opens the gallery.
+The console comes with one theme, **Classic** (the default: a plain dark home, with the focused game's picture behind its top), and takes yours. You choose a theme in Settings › Display › Theme. Left and Right step through the themes; A opens the gallery.
 
 ## Start from the template
 
@@ -103,10 +103,10 @@ layout(std140, binding = 0) uniform buf {
 
 - `time` runs at `ground.speed` (1 is real time). It stops while nobody sees the ground (an app in front), and with Reduce motion on.
 - `intro` is your start animation: draw the ground's light multiplied by it, and the console's start animation lights your ground up from dark.
-- `focusAt`, `tab` and `pulse` let the ground answer the controller. Eclipse's rim light leans toward the focus and brightens a little on each move. Keep the answer gentle: the ground is behind everything.
+- `focusAt`, `tab` and `pulse` let the ground answer the controller. Keep the answer gentle: the ground is behind everything.
 - The output must be **opaque** over the whole screen: `fragColor = vec4(colour, 1.0) * qt_Opacity`.
 - Your uniforms can't use the console's names (`time`, `intro`, `resolution`, `focusAt`, `tab`, `pulse`, `source`, `qt_…`), nor a name the ground itself has (`x`, `y`, `z`, `width`, `height`, `opacity`, `visible`, `enabled`, `scale`, `rotation`, `clip`, `layer`, `status` and the like). Each must be a `#rrggbb` colour or a number.
-- Keep it cheap. It runs at half resolution on a TV's GPU, every frame, under the whole interface. Avoid loops over many samples. Eclipse is a good measure.
+- Keep it cheap. It runs at half resolution on a TV's GPU, every frame, under the whole interface. Avoid loops over many samples.
 
 `tools/make-theme.sh` compiles it with the console's own flags:
 
@@ -122,7 +122,7 @@ When you move from a game (its picture fills the top of the screen) to somewhere
 "morph": { "x": 0.93, "y": 0.47, "radius": 0.24 }
 ```
 
-`x` and `y` are a point on the screen, from 0 to 1 (`y` down). `radius` is the circle the picture closes to, in screen heights. Eclipse's point is its sphere, so the picture goes into the eclipse. Without `morph`, the picture fades as it did before themes. With Reduce motion on, it's always a short fade.
+`x` and `y` are a point on the screen, from 0 to 1 (`y` down). `radius` is the circle the picture closes to, in screen heights. Without `morph`, the picture fades as it did before themes. With Reduce motion on, it's always a short fade.
 
 ## Sounds
 
@@ -163,7 +163,7 @@ Draw them like the console's: a 24×24 view box, strokes 1.75 wide with round en
 
 | Folder | Who puts themes there |
 |---|---|
-| the console's own (`contents/themes/` in the home) | the console: Eclipse, Classic |
+| the console's own (`contents/themes/` in the home) | the console: Classic |
 | `/usr/local/share/playpex-console/themes/<id>/` | the system (an installer, by hand with sudo) |
 | `~/.local/share/playpex-console/themes/<id>/` (the TV user's) | Files, when you open a `.playpex-theme`; or copied by hand |
 

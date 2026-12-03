@@ -15,7 +15,7 @@ Item {
         colors: { ground: "#141414", accent: "#F2CE85", glow: "#FFF6E0" },
         ground: { shader: "ground.frag.qsb", speed: 0.6, uniforms: { rim: "#F2CE85", hot: "#FFF6E0", size: 1.0, glow: 1.0 } },
         morph: { x: 0.93, y: 0.47, radius: 0.24 } },
-        Qt.resolvedUrl("../org.kde.bigscreen.homescreen/contents/themes/eclipse/")).theme
+        Qt.resolvedUrl("data/eclipse/")).theme
     readonly property var classic: T.CLASSIC
     readonly property var video: T.normalize({ version: 1, id: "vid", name: "Vid",
         ground: { kind: "video", video: "loop.webm", poster: "poster.png" } }, Qt.resolvedUrl("data/")).theme

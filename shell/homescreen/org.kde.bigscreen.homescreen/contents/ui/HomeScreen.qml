@@ -273,7 +273,7 @@ Item {
     }
     // the console's choice: the config is the source; a choice made in
     // Settings with nobody signed in is written to it
-    Binding { target: Themes; property: "consoleId"; value: Plasmoid.configuration.theme || "eclipse" }
+    Binding { target: Themes; property: "consoleId"; value: Plasmoid.configuration.theme || "classic" }
     Binding { target: Themes; property: "musicOn"; value: Plasmoid.configuration.themeMusic }
     Binding { target: Themes; property: "musicVolume"; value: Plasmoid.configuration.themeMusicVolume }
     Connections {

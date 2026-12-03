@@ -11,7 +11,7 @@ Item {
     height: 540
 
     readonly property var reply: ({ themes: [
-        { dir: Qt.resolvedUrl("../org.kde.bigscreen.homescreen/contents/themes/eclipse/"), origin: "builtin", manifest: { version: 1, id: "eclipse", name: "Eclipse",
+        { dir: Qt.resolvedUrl("data/eclipse/"), origin: "builtin", manifest: { version: 1, id: "eclipse", name: "Eclipse",
             ground: { shader: "ground.frag.qsb", speed: 0.6, uniforms: { rim: "#F2CE85", hot: "#FFF6E0", size: 1.0, glow: 1.0 } },
             morph: { x: 0.93, y: 0.47, radius: 0.24 } } }
     ], invalid: [] })

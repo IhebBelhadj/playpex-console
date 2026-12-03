@@ -15,7 +15,7 @@
         <default>true</default>
     </entry>
     <entry name="theme" type="String">
-        <default>eclipse</default>
+        <default>classic</default>
     </entry>
     <entry name="themeMusic" type="Bool">
         <default>true</default>
