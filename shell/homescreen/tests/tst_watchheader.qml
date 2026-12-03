@@ -49,6 +49,16 @@ Item {
             compare(findChild(h, "headerGenres").text, "Sci-Fi");
             compare(findChild(h, "headerStory").text, "Paul…");
         }
+        // a long name stays on one line, smaller, so the header keeps above the rows
+        function test_long_title_keeps_the_header_short() {
+            const long = Object.assign({}, stage.movie, { title: "The Second Best Hospital in the Galaxy and Some More Words",
+                overview: "Dr. Sleech and Dr. Klak — aliens, best friends and intergalactically renowned surgeons — tackle anxiety-eating parasites, illegal time loops and deep-space STIs, and then some more, and more again, and more." });
+            const h = createTemporaryObject(hc, stage, { entry: long, details: { genres: [{ name: "Animation" }], runtime: 25 } });
+            const t = findChild(h, "headerTitle");
+            compare(t.lineCount, 1);
+            verify(t.font.pixelSize < 72 || t.truncated, "smaller or cut");
+            verify(h.height <= 320, "header " + h.height);
+        }
         function test_header_accent_with_progress() {
             const h = createTemporaryObject(hc, stage, { entry: Object.assign({}, stage.movie, { progress: 0.4 }) });
             verify(h.accent);

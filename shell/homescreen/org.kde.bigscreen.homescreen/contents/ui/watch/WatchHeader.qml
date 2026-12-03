@@ -32,20 +32,31 @@ Item {
         id: words
         width: parent.width
 
+        // one line: a long name gets smaller (down to 48u), then is cut
         Text {
-            objectName: "headerTitle"
-            width: parent.width
-            text: header.entry ? header.entry.title || "" : ""
-            color: PlaypexTheme.white
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            lineHeight: 0.98
+            id: titleAt72
+            visible: false
+            text: title.text
             font.family: ConsoleTheme.displayFont
             font.weight: Font.ExtraBold
             font.variableAxes: ({ "wght": 800 })
             font.pixelSize: Math.round(72 * header.u)
             font.letterSpacing: -0.035 * Math.round(72 * header.u)
+        }
+        Text {
+            id: title
+            objectName: "headerTitle"
+            readonly property real size: Math.round(Math.max(48 * header.u,
+                Math.min(72 * header.u, 72 * header.u * width / Math.max(1, titleAt72.implicitWidth))))
+            width: parent.width
+            text: header.entry ? header.entry.title || "" : ""
+            color: PlaypexTheme.white
+            elide: Text.ElideRight
+            font.family: ConsoleTheme.displayFont
+            font.weight: Font.ExtraBold
+            font.variableAxes: ({ "wght": 800 })
+            font.pixelSize: size
+            font.letterSpacing: -0.035 * size
         }
         Item { width: 1; height: 16 * header.u; visible: meta.visible }
         Text {

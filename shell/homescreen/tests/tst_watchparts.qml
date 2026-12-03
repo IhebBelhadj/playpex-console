@@ -75,11 +75,10 @@ Item {
             c.current = "shows";
             verify(!c.move(1));
         }
-        function test_tile_text_only_when_shown() {
+        // the focused tile grows; its name is Watch's header now, not under it
+        function test_tile_has_no_name_under_it() {
             const t = createTemporaryObject(tileComponent, stage, { focused: true });
-            verify(!findChild(t, "tileName").visible);
-            t.showText = true;
-            tryVerify(() => findChild(t, "tileName").visible, 1000);
+            verify(findChild(t, "tileName") === null);
             tryCompare(findChild(t, "tileArt"), "scale", 1.08, 1000);
         }
 

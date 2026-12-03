@@ -111,13 +111,51 @@ Item {
             compare(v.area, "rows");
             compare(findChild(v, "spotlight").current.key, spotKey);
         }
-        function test_focused_tile_names_itself() {
+        // in the rows, the focused title is told at the top left
+        function test_header_follows_focus() {
+            const v = make();
+            const h = findChild(v, "watchHeader");
+            verify(h);
+            verify(!v.headerShown);
+            keyClick(Qt.Key_Down);                       // Continue watching
+            verify(v.headerShown);
+            tryCompare(h, "opacity", 1, 1000);
+            compare(findChild(h, "headerTitle").text, v.current.title);
+            keyClick(Qt.Key_Down);                       // Trending
+            keyClick(Qt.Key_Right);
+            compare(findChild(h, "headerTitle").text, "Title 11");
+            compare(findChild(h, "headerStory").text, "Story 11");
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);                         // back to the spotlight
+            verify(!v.headerShown);
+            tryCompare(h, "opacity", 0, 1000);
+        }
+        // details are kept by title: one arriving for another never shows here
+        function test_header_details_by_key() {
             const v = make();
             keyClick(Qt.Key_Down);
-            tryVerify(() => v.currentTile() && v.currentTile().showText, 1000);
-            keyClick(Qt.Key_Right);
-            verify(!v.currentTile().showText, "a new tile waits for the focus to rest");
-            tryVerify(() => v.currentTile().showText, 1000);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10
+            const m = Object.assign({}, v.details);
+            m["movie:11"] = { overview: "Late", genres: [{ name: "War" }], runtime: 90 };
+            v.details = m;
+            const h = findChild(v, "watchHeader");
+            compare(findChild(h, "headerGenres").text, "");
+            keyClick(Qt.Key_Right);                      // Title 11: its own now
+            compare(findChild(h, "headerGenres").text, "War");
+        }
+        // the rows sit below the header, the last one whole on screen
+        function test_last_row_on_screen() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            compare(v.railIndex, 2);
+            // once the column has come to rest
+            tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
+            const t = v.currentTile();
+            const p = t.mapToItem(v, 0, 0);
+            verify(p.y >= 480, "below the header: " + p.y);
+            verify(p.y + t.height <= v.height, "whole on screen: " + (p.y + t.height));
         }
 
         // away (an app in front, the Library): the spotlight stays on its page
