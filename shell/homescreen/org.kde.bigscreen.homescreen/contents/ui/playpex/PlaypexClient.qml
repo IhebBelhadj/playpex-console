@@ -322,11 +322,14 @@ QtObject {
             client.watchChanged();
         }
     }
-    onProfileChanged: {
+    // another profile: its rows, For you first; the same one read again (the
+    // events socket reopening, a profile edited) keeps Watch where it is
+    readonly property string profileId: profile ? profile.id : ""
+    onProfileIdChanged: {
         client.watchRows = [];
         client.watchSection = "home";
-        watchSoon.restart();
     }
+    onProfileChanged: watchSoon.restart()
     // without the events socket (the server restarting, an older one): Watch
     // asked again every 30 s while it shows
     readonly property Timer watchPoll: Timer {

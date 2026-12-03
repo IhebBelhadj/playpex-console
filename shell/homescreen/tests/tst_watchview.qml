@@ -119,5 +119,46 @@ Item {
             verify(!v.currentTile().showText, "a new tile waits for the focus to rest");
             tryVerify(() => v.currentTile().showText, 1000);
         }
+
+        // away (an app in front, the Library): the spotlight stays on its page
+        function test_spotlight_waits_while_away() {
+            const v = make();
+            const s = findChild(v, "spotlight");
+            verify(s.running);
+            v.awake = false;
+            verify(!s.running);
+        }
+        // any key the spotlight sees restarts its wait
+        function test_keys_restart_the_spotlight_timer() {
+            const v = make();
+            const s = findChild(v, "spotlight");
+            s.interval = 600;
+            s.restartTimer();
+            wait(400);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Up);
+            wait(350);
+            compare(s.page, 0);
+        }
+        // nothing scrolled: the chips stay
+        function test_no_spotlight_keeps_chips() {
+            PlaypexClient.watchRows = [{ id: "a", title: "Bare", kind: "titles", items: [stage.bare(1), stage.bare(2)] }];
+            const v = make();
+            compare(v.area, "rows");
+            wait(400);
+            compare(findChild(v, "chips").opacity, 1);
+        }
+        // the same profile again: where you were stays
+        function test_same_profile_again_keeps_focus() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Right);
+            const key = v.current.key;
+            PlaypexClient.profile = { id: "p1", name: "T again" };
+            PlaypexClient.watchRows = stage.rows;
+            compare(v.area, "rows");
+            compare(v.current.key, key);
+        }
     }
 }

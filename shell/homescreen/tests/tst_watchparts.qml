@@ -9,6 +9,7 @@ Item {
     width: 960
     height: 540
 
+    function bd(n) { return Object.assign(e(n), { backdrop: "file:///b" + n + ".jpg" }); }
     function e(n) { return { key: "k" + n, kind: "title", mediaType: "movie", tmdbId: n, title: "Title " + n, meta: "2024", overview: "", backdrop: "" }; }
 
     Component { id: spotComponent; WatchUi.WatchSpotlight { u: 0.5; width: 840; height: 250 } }
@@ -68,6 +69,28 @@ Item {
             t.showText = true;
             tryVerify(() => findChild(t, "tileName").visible, 1000);
             tryCompare(findChild(t, "tileArt"), "scale", 1.08, 1000);
+        }
+
+        // a new page: the old words go out first, then the new ones come in
+        function test_words_change_after_going_out() {
+            const s = createTemporaryObject(spotComponent, stage, { items: [e(1), e(2)] });
+            wait(500);
+            s.next();
+            compare(findChild(s, "spotlightTitle").text, "Title 1");
+            tryCompare(findChild(s, "spotlightTitle"), "text", "Title 2", 1000);
+        }
+        // two quick turns: the picture of the page shown ends up whole
+        function test_quick_turns_settle() {
+            const s = createTemporaryObject(spotComponent, stage, { items: [bd(1), bd(2), bd(3)] });
+            wait(700);
+            s.next();
+            wait(100);
+            s.next();
+            wait(900);
+            const a = findChild(s, "layerA"), b = findChild(s, "layerB");
+            const front = a.z > b.z ? a : b;
+            compare(String(front.source), "file:///b3.jpg");
+            compare(front.opacity, 1);
         }
     }
 }

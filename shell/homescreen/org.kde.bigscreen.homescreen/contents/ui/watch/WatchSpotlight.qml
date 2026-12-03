@@ -20,6 +20,9 @@ Item {
     signal activated(var entry)
 
     readonly property var current: items[page] || null
+    // what the words show: the page's title, once the old words have gone
+    property var shown: null
+    onCurrentChanged: if (!current || (shown && shown.key === current.key)) shown = current
     readonly property real radius: 24 * u
     function ms(d) { return PlaypexTheme.reduceMotion ? 0 : d; }
 
@@ -62,6 +65,11 @@ Item {
     property int front: 0
     readonly property url wanted: current && current.backdrop ? current.backdrop : ""
     onWantedChanged: {
+        // a turn while the last one fades: that one finishes at once
+        if (fadeIn.running) {
+            fadeIn.stop();
+            fadeIn.target.opacity = 1;
+        }
         const back = front === 0 ? layerB : layerA;
         back.source = wanted;
         back.opacity = 0;
@@ -103,8 +111,8 @@ Item {
             fragmentShader: Qt.resolvedUrl("../../shaders/card.frag.qsb")
         }
     }
-    Layer { id: layerA }
-    Layer { id: layerB; opacity: 0 }
+    Layer { id: layerA; objectName: "layerA" }
+    Layer { id: layerB; objectName: "layerB"; opacity: 0 }
 
     // the dark ramp the words stand on
     Rectangle {
@@ -133,7 +141,7 @@ Item {
         Text {
             objectName: "spotlightTitle"
             width: parent.width
-            text: spot.current ? spot.current.title : ""
+            text: spot.shown ? spot.shown.title : ""
             color: PlaypexTheme.white
             elide: Text.ElideRight
             font.family: ConsoleTheme.displayFont
@@ -144,7 +152,7 @@ Item {
         }
         Text {
             visible: text.length > 0
-            text: spot.current ? spot.current.meta || "" : ""
+            text: spot.shown ? spot.shown.meta || "" : ""
             color: PlaypexTheme.colorTextMuted
             font.family: PlaypexTheme.fontBook
             font.weight: PlaypexTheme.fontBookWeight
@@ -154,7 +162,7 @@ Item {
         Text {
             width: Math.min(parent.width, 820 * spot.u)
             visible: text.length > 0
-            text: spot.current ? spot.current.overview || "" : ""
+            text: spot.shown ? spot.shown.overview || "" : ""
             color: PlaypexTheme.colorTextSecondary
             wrapMode: Text.WordWrap
             maximumLineCount: 2
@@ -184,10 +192,17 @@ Item {
         }
     }
     // a new page: the words out quickly, in rising
-    onPageKeyChanged: wordsSwap.restart()
+    onPageKeyChanged: {
+        if (!shown || PlaypexTheme.reduceMotion) {
+            shown = current;
+            return;
+        }
+        wordsSwap.restart();
+    }
     SequentialAnimation {
         id: wordsSwap
         NumberAnimation { target: words; property: "opacity"; to: 0; duration: spot.ms(150) }
+        ScriptAction { script: spot.shown = spot.current }
         PropertyAction { target: words; property: "lift"; value: 12 * spot.u }
         ParallelAnimation {
             NumberAnimation { target: words; property: "opacity"; to: 1; duration: spot.ms(300); easing.type: Easing.OutCubic }

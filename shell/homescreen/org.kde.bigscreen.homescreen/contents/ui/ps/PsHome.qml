@@ -1301,6 +1301,7 @@ FocusScope {
             visible: root.watching
             opacity: library.open ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
+            awake: root.Window.active && !library.open
             u: root.u
             leftMargin: root.leftMargin
             sounds: sounds

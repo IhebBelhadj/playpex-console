@@ -98,4 +98,14 @@ TestCase {
         PlaypexClient.profile = { id: "p2", name: "Other" };
         compare(PlaypexClient.watchSection, "home");
     }
+
+    // a re-read of the same profile (the socket reopening) keeps Watch where it is
+    function test_same_profile_again_keeps_section() {
+        PlaypexClient.watchSection = "movies";
+        PlaypexClient.watchRows = [{ id: "m", title: "M", kind: "titles", items: [{}] }];
+        PlaypexClient.profile = { id: "p1", name: "Iheb again" };
+        compare(PlaypexClient.watchSection, "movies");
+        compare(PlaypexClient.watchRows.length, 1);
+        PlaypexClient.watchSection = "home";
+    }
 }

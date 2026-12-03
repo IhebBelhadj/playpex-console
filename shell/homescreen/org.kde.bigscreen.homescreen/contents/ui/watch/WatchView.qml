@@ -25,6 +25,8 @@ FocusScope {
     property real leftMargin: 120 * u
     property var sounds: null
     property var translate: function (s) { return s; }
+    // seen (PsHome: its window active, the Library closed): the spotlight turns only then
+    property bool awake: true
 
     signal exitUp()
     signal titleRequested(var title)
@@ -40,7 +42,7 @@ FocusScope {
     // another profile: its rows, from the start
     Connections {
         target: PlaypexClient
-        function onProfileChanged() { root.restart(); }
+        function onProfileIdChanged() { root.restart(); }
         function onWatchSectionChanged() { root.restart(); }
     }
 
@@ -249,6 +251,7 @@ FocusScope {
     }
 
     function activate() {
+        spotlight.restartTimer();
         if (area === "spotlight") spotlight.activate();
         else if (area === "rows") openEntry(current);
     }
@@ -281,6 +284,7 @@ FocusScope {
     function ms(d) { return PlaypexTheme.reduceMotion ? 0 : d; }
 
     function down() {
+        spotlight.restartTimer();
         if (area === "chips") {
             if (hasSpotlight) area = "spotlight";
             else if (rails.length > 0) area = "rows";
@@ -297,6 +301,7 @@ FocusScope {
         }
     }
     function up() {
+        spotlight.restartTimer();
         if (area === "chips") {
             play(sounds && sounds.row);
             root.exitUp();
@@ -319,7 +324,6 @@ FocusScope {
         }
     }
 
-    Keys.onPressed: (event) => { spotlight.restartTimer(); event.accepted = false; }
     Keys.onLeftPressed: sideways(-1)
     Keys.onRightPressed: sideways(1)
     Keys.onUpPressed: up()
@@ -347,17 +351,20 @@ FocusScope {
     readonly property real rowH: (52 + 180 + 72 + 40) * u
     readonly property var rowTops: rails.map((r, i) => i * rowH)
 
+    readonly property real scrolled: Scroll.offset({ area: root.area, row: root.railIndex }, root.rowTops, root.rowsTop, root.anchorY)
+
     Item {
         id: column
         objectName: "column"
         width: root.width
         height: root.height
-        y: -Scroll.offset({ area: root.area, row: root.railIndex }, root.rowTops, root.rowsTop, root.anchorY)
+        y: -root.scrolled
         Behavior on y { NumberAnimation { duration: root.ms(360); easing.type: Easing.OutCubic } }
 
         // the sections
         WatchChips {
             id: chips
+            objectName: "chips"
             x: root.leftMargin
             y: 150 * root.u
             u: root.u
@@ -368,8 +375,8 @@ FocusScope {
             ]
             current: PlaypexClient.watchSection
             focused: root.activeFocus && root.area === "chips"
-            // in the rows they've gone up, with the spotlight
-            opacity: root.area === "rows" ? 0 : 1
+            // scrolled to the rows they've gone up, with the spotlight
+            opacity: root.scrolled > 0 ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onChosen: (key) => {
                 root.forceActiveFocus();
@@ -390,8 +397,8 @@ FocusScope {
             translate: root.translate
             items: root.featured
             focused: root.activeFocus && root.area === "spotlight"
-            running: root.visible && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
-            opacity: root.area === "rows" ? 0 : 1
+            running: root.visible && root.awake && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
+            opacity: root.scrolled > 0 ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onActivated: (entry) => {
                 root.forceActiveFocus();
