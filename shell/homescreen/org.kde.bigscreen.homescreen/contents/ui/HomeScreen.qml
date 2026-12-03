@@ -778,23 +778,15 @@ Item {
         onDone: watchSearch.active ? watchSearch.forceActiveFocus() : home.forceActiveFocus()
     }
 
-    // a download started (a magnet opened anywhere) or finished
-    Downloads.DownloadToast {
-        id: toast
-        anchors.fill: parent
-        z: 10
+    // what Playpex tells (downloads, the server, plugins, a film playing
+    // here): notifications at the top right (notify/)
+    PlaypexFeed {
+        translate: (s) => i18n(s)
     }
     Connections {
-        target: PlaypexClient
-        function onDownloadAdded(d) {
-            if (d.intent === "download") {
-                toast.show(i18n("Downloading %1", PlaypexClient.downloadTitle(d)), false);
-            }
-        }
-        function onDownloadFinished(d) {
-            if (d.intent === "download") {
-                toast.show(i18n("%1 finished downloading", PlaypexClient.downloadTitle(d)), true);
-            }
+        target: Notify
+        function onActivated(action) {
+            if (action === "downloads") root.openDownloads();
         }
     }
 

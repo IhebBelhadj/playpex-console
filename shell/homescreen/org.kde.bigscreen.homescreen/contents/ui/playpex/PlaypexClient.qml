@@ -61,6 +61,8 @@ QtObject {
     // a download added (a magnet opened anywhere), one finished
     signal downloadAdded(var download)
     signal downloadFinished(var download)
+    // a download went wrong (its state became "error")
+    signal downloadFailed(var download)
 
     // ── requests ──
 
@@ -222,6 +224,9 @@ QtObject {
         client.downloads = client.downloads.map(x => x.infoHash === d.infoHash ? d : x);
         if (!before.completedAt && d.completedAt) {
             client.downloadFinished(d);
+        }
+        if (before.state !== "error" && d.state === "error") {
+            client.downloadFailed(d);
         }
     }
 
