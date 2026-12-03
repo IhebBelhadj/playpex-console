@@ -18,11 +18,14 @@ import org.kde.private.biglauncher
 import org.kde.bigscreen.controllerhandler as ControllerHandler
 import org.kde.bigscreen.shell as BigscreenShell
 import org.kde.bigscreen as Bigscreen
+import org.kde.plasma.private.volume as Volume
+import org.kde.plasma.networkmanagement as PlasmaNM
 
 import "launcher"
 import "homeoverlay"
 import "search" as Search
 import "theme"
+import "notify"
 import org.kde.kirigami as Kirigami
 
 ContainmentItem {
@@ -137,33 +140,74 @@ ContainmentItem {
         }
 
         function onSdlControllerAdded(name) {
-            Plasmoid.showOSD(i18n("Controller added: %1", name), "input-gamepad-symbolic");
+            systemFeed.controllerAdded(name);
         }
 
         function onSdlControllerRemoved(name) {
-            Plasmoid.showOSD(i18n("Controller removed: %1", name), "input-gamepad-symbolic");
+            systemFeed.controllerRemoved(name);
         }
 
         function onCecControllerAdded(name) {
-            Plasmoid.showOSD(i18n("Remote added: %1", name), "input-tvremote-symbolic");
+            systemFeed.remoteAdded(name);
         }
 
         function onCecControllerRemoved(name) {
-            Plasmoid.showOSD(i18n("Remote removed: %1", name), "input-tvremote-symbolic");
+            systemFeed.remoteRemoved(name);
         }
 
-        function onInputSuppressedChanged(suppressed, automatic) {
-            const systemTakingOver = i18n("System taking over controller input");
-            if (automatic) {
-                if (suppressed) {
-                    Plasmoid.showOSD(i18n("Application taking over controller input"), "input-gamepad-symbolic");
-                } else {
-                    Plasmoid.showOSD(systemTakingOver, "input-gamepad-symbolic");
-                }
+        // (who has the controller, a game or the console, is no longer
+        // announced: it changed with every switch to and from a game)
+    }
+
+    // ── notifications: at the top right, over everything (notify/) ──
+    SystemFeed {
+        id: systemFeed
+        translate: (s) => i18n(s)
+    }
+    NotifyWindow {
+        id: notifyWindow
+        soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
+        translate: (s) => i18n(s)
+    }
+    // a notification chosen in the control center's list: what it's about
+    Connections {
+        target: Notify
+        function onActivated(action) {
+            if (action === "downloads") {
+                tasksModel.minimizeAllTasks();
+                homeScreen.openDownloads();
             }
         }
     }
-
+    // apps' notifications (and the phone's, through KDE Connect)
+    AppFeed {}
+    DeviceFeed {
+        id: deviceFeed
+        translate: (s) => i18n(s)
+        controlCenterOpen: homeOverlayWindow.visible
+    }
+    // the sound: its volume as it changes, and another output taking it (the
+    // first sink, and the values it comes with, say nothing)
+    readonly property var notifySink: Volume.PreferredDevice.sink
+    property var notifySinkBefore: null
+    onNotifySinkChanged: {
+        const s = root.notifySink;
+        if (s && root.notifySinkBefore && s !== root.notifySinkBefore && s.name !== "auto_null") {
+            deviceFeed.outputChanged(s.description || s.name);
+        }
+        if (s) root.notifySinkBefore = s;
+    }
+    Connections {
+        target: root.notifySink
+        function onVolumeChanged() { deviceFeed.volumeChanged(root.notifySink.volume / Volume.PulseAudio.NormalVolume, root.notifySink.muted); }
+        function onMutedChanged() { deviceFeed.volumeChanged(root.notifySink.volume / Volume.PulseAudio.NormalVolume, root.notifySink.muted); }
+    }
+    // the internet
+    PlasmaNM.NetworkStatus {
+        id: networkStatus
+        onConnectivityChanged: deviceFeed.connectivityChanged(networkStatus.connectivity)
+        Component.onCompleted: deviceFeed.connectivityChanged(networkStatus.connectivity)
+    }
     // Playpex: while a game runs, play-game has the input handler suppress the
     // controller (only Home gets through, to open the overlay). That holds only
     // while the game's own window is active: the Home overlay, the home itself
@@ -315,6 +359,7 @@ ContainmentItem {
     }
 
     Component.onCompleted: {
+        Notify.groupTitle = (group, count) => i18np("%1 download finished", "%1 downloads finished", count);
         root.updateActiveAppId();
         root.ignoringSuppression = !root.shellHasFocus;     // so the first apply asks
         root.applyControllerFocus();
@@ -382,6 +427,7 @@ ContainmentItem {
         slugOf: root.gameSlugOf
         brightness: homeScreen.brightness
         onBrightnessChangeRequested: (v) => homeScreen.setBrightness(v)
+        onScreenshotTaken: systemFeed.screenshotTaken()
 
         onMinimizeAllTasksRequested: tasksModel.minimizeAllTasks()
         onSearchRequested: Plasmoid.openSearch()

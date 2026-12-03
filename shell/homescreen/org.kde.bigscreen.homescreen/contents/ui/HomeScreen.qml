@@ -37,6 +37,7 @@ import "watch" as Watch
 import "files" as FilesUi
 import "games" as GamesUi
 import "playpex"
+import "notify"
 import "../art/index.js" as Art
 
 Item {
@@ -538,6 +539,8 @@ Item {
     // the home shows once a profile is chosen: never between the boot sequence
     // and "Choose a profile" (the boot fades out before the picker fades in)
     property bool started: false
+    // notifications show once "Choose a profile" has first closed
+    onStartedChanged: if (started) Notify.ready = true
 
     // ── what quick settings show and change: the sound (plasma-pa), the
     // screen's brightness (PowerDevil's, where the screen has one: a laptop
@@ -775,24 +778,10 @@ Item {
         onDone: watchSearch.active ? watchSearch.forceActiveFocus() : home.forceActiveFocus()
     }
 
-    // a download started (a magnet opened anywhere) or finished
-    Downloads.DownloadToast {
-        id: toast
-        anchors.fill: parent
-        z: 10
-    }
-    Connections {
-        target: PlaypexClient
-        function onDownloadAdded(d) {
-            if (d.intent === "download") {
-                toast.show(i18n("Downloading %1", PlaypexClient.downloadTitle(d)), false);
-            }
-        }
-        function onDownloadFinished(d) {
-            if (d.intent === "download") {
-                toast.show(i18n("%1 finished downloading", PlaypexClient.downloadTitle(d)), true);
-            }
-        }
+    // what Playpex tells (downloads, the server, plugins, a film playing
+    // here): notifications at the top right (notify/)
+    PlaypexFeed {
+        translate: (s) => i18n(s)
     }
 
     // ── "Choose a profile": over the home, at start and when asked ──

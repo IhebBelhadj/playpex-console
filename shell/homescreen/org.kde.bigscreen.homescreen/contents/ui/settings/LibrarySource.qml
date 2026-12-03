@@ -17,6 +17,8 @@ Item {
     property var askText: null
     property var pickFolder: null
     signal message(string text)
+    // the same, for what went wrong (a red dot before it)
+    signal failed(string text)
 
     readonly property var categories: [{ key: "folders", name: t("Folders") }]
 
@@ -81,7 +83,7 @@ Item {
                 PlaypexClient.post("/admin/library/folders", { path: path, kind: "mixed" }).then(() => {
                     root.message(t("Added: looking through it"));
                     root.load();
-                }).catch(e => root.message(e && e.status === 409 ? t("It's in the library already, or inside a folder that is")
+                }).catch(e => root.failed(e && e.status === 409 ? t("It's in the library already, or inside a folder that is")
                                                                  : t("That isn't a folder the server can read")));
             });
             return true;
@@ -89,7 +91,7 @@ Item {
         if (r.kind === "scanAll" || r.kind === "folder") {
             const body = r.kind === "folder" ? { folderId: r.folder.id } : {};
             PlaypexClient.post("/admin/library/scan", body).then(() => { root.message(t("Looking through it…")); root.load(); })
-                .catch(() => root.message(t("The server didn't take that")));
+                .catch(() => root.failed(t("The server didn't take that")));
             return true;
         }
         return false;
@@ -99,7 +101,7 @@ Item {
         const i = Math.max(0, kinds.findIndex(k => k.value === r.folder.kind));
         const next = kinds[(i + d + kinds.length) % kinds.length].value;
         PlaypexClient.patch("/admin/library/folders/" + r.folder.id, { kind: next }).then(() => root.load())
-            .catch(() => root.message(t("The server didn't take that")));
+            .catch(() => root.failed(t("The server didn't take that")));
         return true;
     }
     function extra(r) {
@@ -107,7 +109,7 @@ Item {
         PlaypexClient.del("/admin/library/folders/" + r.folder.id).then(() => {
             root.message(t("Taken out of the library: nothing on disk was touched"));
             root.load();
-        }).catch(() => root.message(t("The server didn't take that")));
+        }).catch(() => root.failed(t("The server didn't take that")));
         return true;
     }
     function aLabel(r) {

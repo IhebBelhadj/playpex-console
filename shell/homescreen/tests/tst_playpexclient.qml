@@ -108,4 +108,16 @@ TestCase {
         compare(PlaypexClient.watchRows.length, 1);
         PlaypexClient.watchSection = "home";
     }
+
+    // console notifications plan, Task 5: a download gone wrong, said once
+    SignalSpy { id: failedSpy; target: PlaypexClient; signalName: "downloadFailed" }
+    function test_download_failed_signal() {
+        failedSpy.clear();
+        PlaypexClient.downloads = [];
+        PlaypexClient.merge({ infoHash: "h1", state: "downloading" });
+        PlaypexClient.merge({ infoHash: "h1", state: "error" });
+        compare(failedSpy.count, 1);
+        PlaypexClient.merge({ infoHash: "h1", state: "error" });
+        compare(failedSpy.count, 1);
+    }
 }

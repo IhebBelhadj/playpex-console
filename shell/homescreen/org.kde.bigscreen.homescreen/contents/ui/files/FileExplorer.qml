@@ -17,6 +17,7 @@ import Qt.labs.folderlistmodel
 import "../theme"
 import "../profiles" as Profiles
 import "../ps" as Ps
+import "../notify" as NotifyUi
 
 FocusScope {
     id: root
@@ -44,10 +45,17 @@ FocusScope {
     // a .playpex-theme opened here is installed, not opened: HomeScreen hands
     // the installer (playpex-themes install): installTheme(path, (reply) => ...)
     property var installTheme: null
-    // a short word after something done here ("Mine installed"), for a while
+    // a short word after something done here ("Mine installed"), for a
+    // while, at the bottom (notify/ActionToast.qml)
     property string message: ""
-    Timer { id: messageTimer; interval: 4000; onTriggered: root.message = "" }
-    onMessageChanged: if (message) messageTimer.restart()
+    property bool messageIsError: false
+    // said, then let go: the same words again are said again
+    onMessageChanged: {
+        if (!root.message) return;
+        toast.show(root.message, root.messageIsError);
+        root.messageIsError = false;
+        root.message = "";
+    }
     property string pendingTheme: ""
 
     readonly property string home: String(StandardPaths.writableLocation(StandardPaths.HomeLocation)).replace(/^file:\/\//, "")
@@ -513,6 +521,7 @@ FocusScope {
                 const path = root.pendingTheme;
                 root.message = t("Installing…");
                 root.installTheme(path, (r) => {
+                    root.messageIsError = !(r && r.ok);
                     root.message = r && r.ok ? t("%1 installed").replace("%1", r.name)
                                              : t("Not installed: %1").replace("%1", r && r.reason ? r.reason : t("the file couldn't be read"));
                 });
@@ -521,27 +530,9 @@ FocusScope {
     }
 
     // ── what was just done (a theme installed) ──
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 120 * root.u
-        visible: opacity > 0
-        opacity: root.message ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        width: note.implicitWidth + 64 * root.u
-        height: 64 * root.u
-        radius: height / 2
-        color: Qt.rgba(0.11, 0.11, 0.11, 0.94)
-        border.width: Math.max(1, root.u)
-        border.color: Qt.rgba(1, 1, 1, 0.12)
-        Text {
-            id: note
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: root.message
-            color: PlaypexTheme.white
-            font.family: ConsoleTheme.displayFont
-            font.pixelSize: Math.round(26 * root.u)
-        }
+    NotifyUi.ActionToast {
+        id: toast
+        anchors.fill: parent
+        z: 50
     }
 }

@@ -28,6 +28,7 @@ import "../playpex"
 import "../keyboard" as Kb
 import "../ps" as Ps
 import "../games" as GamesUi
+import "../notify" as NotifyUi
 
 FocusScope {
     id: root
@@ -56,8 +57,8 @@ FocusScope {
     Ps.PsSounds { id: sounds; enabled: root.soundsEnabled }
 
     // ── the sources of the native sections ──
-    NetworkSource { id: network; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
-    BluetoothSource { id: bluetooth; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
+    NetworkSource { id: network; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
+    BluetoothSource { id: bluetooth; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
     DeviceSource {
         id: device
         translate: root.translate
@@ -66,10 +67,10 @@ FocusScope {
         onPageRequested: (kcm) => root.systemSettingsRequested(kcm)
         onGalleryRequested: gallery.open()
     }
-    PlayerSource { id: player; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m }
-    LibrarySource { id: library; translate: root.translate; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
-    ServerSource { id: downloads; part: "downloads"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
-    ServerSource { id: server; part: "server"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m }
+    PlayerSource { id: player; translate: root.translate; askText: root.askText; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
+    LibrarySource { id: library; translate: root.translate; pickFolder: root.pickFolder; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
+    ServerSource { id: downloads; part: "downloads"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
+    ServerSource { id: server; part: "server"; translate: root.translate; askText: root.askText; pickFolder: root.pickFolder; onMessage: (m) => root.message = m; onFailed: (m) => root.fail(m) }
 
     // Files' folder chooser, the focus back here after it
     function pickFolder(opts, cb) {
@@ -127,7 +128,21 @@ FocusScope {
     property var plugins: []
     property var serverSettings: null
     property var pluginSettings: null
+    // what a press answered: shown at the bottom (notify/ActionToast.qml)
     property string message: ""
+    property bool messageIsError: false
+    // said, then let go: the same words again are said again
+    onMessageChanged: {
+        if (!root.message) return;
+        toast.show(root.message, root.messageIsError);
+        root.messageIsError = false;
+        root.message = "";
+    }
+    function fail(text) {
+        root.message = "";
+        root.messageIsError = true;
+        root.message = text;
+    }
 
     function open() {
         root.active = true;
@@ -208,7 +223,7 @@ FocusScope {
         root.pluginSettings = null;
         PlaypexClient.get("/admin/plugins/" + id + "/settings").then(r => {
             if (root.pluginId === id) root.pluginSettings = r;
-        }).catch(() => root.message = root.translate("This plugin's options couldn't be read"));
+        }).catch(() => root.fail(root.translate("This plugin's options couldn't be read")));
     }
 
     // ── the rows of what's shown ──
@@ -292,13 +307,13 @@ FocusScope {
         body[group] = {};
         body[group][key] = value;
         PlaypexClient.put("/admin/settings", body).then(() => root.load())
-            .catch(() => root.message = root.translate("The server didn't take that"));
+            .catch(() => root.fail(root.translate("The server didn't take that")));
     }
     function setOption(d, value) {
         const values = {};
         values[d.key] = value;
         PlaypexClient.put("/admin/plugins/" + root.pluginId + "/settings", { values: values }).then(() => root.loadPlugin(root.pluginId))
-            .catch(e => root.message = (e.body && e.body.errors && e.body.errors[0] && e.body.errors[0].message) || root.translate("The plugin didn't take that"));
+            .catch(e => root.fail((e.body && e.body.errors && e.body.errors[0] && e.body.errors[0].message) || root.translate("The plugin didn't take that")));
     }
     function step(r, d) {
         if (!r) return false;
@@ -338,7 +353,7 @@ FocusScope {
         if (r.kind === "plugin") {
             const on = !r.on;
             PlaypexClient.patch("/admin/plugins/" + r.plugin.id, { enabled: on }).then(() => root.load())
-                .catch(() => root.message = root.translate("The server didn't take that"));
+                .catch(() => root.fail(root.translate("The server didn't take that")));
         } else if (r.kind === "switch") {
             root.setServer(r.path, !r.on);
         } else if (r.kind === "option") {
@@ -348,7 +363,7 @@ FocusScope {
             else if (def.type === "action") {
                 PlaypexClient.post("/admin/plugins/" + root.pluginId + "/settings/" + def.key + "/run")
                     .then(res => root.message = (res && res.message) || root.translate("Done"))
-                    .catch(() => root.message = root.translate("That didn't work"));
+                    .catch(() => root.fail(root.translate("That didn't work")));
             } else if (def.type === "text" || def.type === "url" || def.type === "secret") {
                 keyboard.purpose = "";
                 keyboard.def = def;
@@ -675,14 +690,6 @@ FocusScope {
                 }
             }
         }
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: heading.verticalCenter
-            text: root.message
-            color: ConsoleTheme.accent
-            font.family: PlaypexTheme.fontBook
-            font.pixelSize: Math.round(22 * root.u)
-        }
 
         Item {
             y: heading.height + (tabs.visible ? tabs.height + 34 * root.u : 22 * root.u)
@@ -865,5 +872,11 @@ FocusScope {
         onApplied: (id) => Themes.choose(id)
         onRemoveRequested: (id) => root.themeRemoveRequested(id)
         onClosed: main.forceActiveFocus()
+    }
+
+    NotifyUi.ActionToast {
+        id: toast
+        anchors.fill: parent
+        z: 50
     }
 }

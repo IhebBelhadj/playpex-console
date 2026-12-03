@@ -6,7 +6,7 @@ A living-room console on Linux (Arch, Plasma Bigscreen, Wayland), **forked from 
 
 | Folder | What |
 |---|---|
-| `shell/` | The console itself on Plasma Bigscreen: the home (`shell/homescreen/org.kde.bigscreen.homescreen/`, QML: `ui/ps/` the home and the Home overlay, `ui/profiles/` "Choose a profile", `ui/playpex/PlaypexClient.qml` the link to the server, `ui/theme/` the look), the boot sequence and global theme (`shell/look-and-feel/`), the games (`shell/games/play-game`), sounds, the installer (`shell/install.sh`) |
+| `shell/` | The console itself on Plasma Bigscreen: the home (`shell/homescreen/org.kde.bigscreen.homescreen/`, QML: `ui/ps/` the home and the Home overlay, `ui/profiles/` "Choose a profile", `ui/playpex/PlaypexClient.qml` the link to the server, `ui/theme/` the look, `ui/notify/` the notifications at the top right and their feeds), the boot sequence and global theme (`shell/look-and-feel/`), the games (`shell/games/play-game`), sounds, the installer (`shell/install.sh`) |
 | `shell/themes/` | Console themes: `playpex-themes` (lists, checks, installs, packs, removes themes), the template (`template/`). The built-in themes (Eclipse, Classic) are in the home's `contents/themes/`; `ui/theme/Themes.qml` is the chosen one. Guide for theme makers: [`docs/themes.md`](docs/themes.md) |
 | `apps/server` | The Playpex Media Server, forked: profiles, catalog, rows, search, downloads, plugins, and the console's routes (`lib/routes/console.js`). Its guide: [`apps/server/CLAUDE.md`](apps/server/CLAUDE.md) |
 | `apps/tv` | Playpex TV, forked (Angular in Electron): opened from the console, in console mode (`src/app/console-mode.ts`). Its guide: [`apps/tv/src/app/CLAUDE.md`](apps/tv/src/app/CLAUDE.md). Its design tokens (`src/styles/_tokens.scss`) are the source of the console's look |
@@ -39,6 +39,7 @@ tools/fake-server.py &               # a stand-in server for the shell's harness
 /usr/lib/qt6/bin/qml shell/homescreen/profiles-harness.qml -- <shots dir>   # "Choose a profile"
 /usr/lib/qt6/bin/qml shell/homescreen/downloads-harness.qml -- <shots dir>  # Downloads
 /usr/lib/qt6/bin/qml shell/homescreen/watch-harness.qml -- <shots dir>      # Watch, against the real server (reads only)
+/usr/lib/qt6/bin/qml shell/homescreen/notify-harness.qml -- <shots dir>     # the notifications: one of each
 npm run console:build                # the dashboard + Playpex TV's AppImage (into ~/.local/opt/playpex-tv/)
 sudo shell/server/install-server.sh  # the server as a system service, from this repo's source
 sudo shell/install.sh                # onto the TV user (log it out first)

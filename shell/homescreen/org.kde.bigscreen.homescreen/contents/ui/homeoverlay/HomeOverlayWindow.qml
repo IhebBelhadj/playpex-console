@@ -23,6 +23,7 @@ import org.kde.plasma.private.volume as Volume
 
 import "../ps" as Ps
 import "../playpex"
+import "../notify"
 import "cards.js" as Cards
 
 Window {
@@ -43,6 +44,7 @@ Window {
     signal downloadsRequested()
 
     property bool _pendingScreenshot: false
+    signal screenshotTaken()
 
     flags: Qt.FramelessWindowHint
     color: "transparent"
@@ -146,7 +148,17 @@ Window {
     Timer {
         id: screenshotTimer
         interval: 500
-        onTriggered: Bigscreen.Global.takeScreenshot()
+        onTriggered: {
+            Bigscreen.Global.takeScreenshot();
+            shotSaid.restart();
+        }
+    }
+
+    // said once the picture is surely taken, so the card isn't in it
+    Timer {
+        id: shotSaid
+        interval: 1200
+        onTriggered: window.screenshotTaken()
     }
 
     // ── the running apps ──
@@ -222,6 +234,8 @@ Window {
         // the profile on the console: Switch profile (Playpex's profiles)
         { key: "profile", name: PlaypexClient.profile ? i18n("%1 · Switch profile", PlaypexClient.profile.name) : i18n("Choose a profile"),
           avatar: PlaypexClient.profile ? PlaypexClient.profile.avatar : "", icon: "system-switch-user-symbolic" },
+        // the recent notifications (notify/), with how many are unread
+        { key: "notifications", name: i18n("Notifications"), icon: "notifications-symbolic" },
         { key: "search", name: i18n("Search"), icon: "system-search-symbolic" },
         { key: "controller", name: i18n("Controller"), icon: "input-gamepad-symbolic",
           on: !ControllerHandler.ControllerHandlerStatus.inputManuallySuppressed, hidden: !window.controllerShown },
@@ -334,6 +348,17 @@ Window {
         brightness: window.brightness
         onBrightnessRequested: (v) => window.brightnessChangeRequested(v)
         onControlActivated: (key) => window.control(key)
+
+        // the recent notifications: read once they're opened; one chosen does
+        // what it's about (main.qml: a download's opens Downloads)
+        notifications: Notify.history
+        unread: Notify.unread
+        onNotificationsOpened: Notify.markAllRead()
+        onNotificationsCleared: Notify.clear()
+        onNotificationActivated: (n) => {
+            window.hideOverlay();
+            Notify.activate(n);
+        }
 
         // the Downloads card: the first one running, and how far they all are
         readonly property var firstDownload: PlaypexClient.downloading.find(d => d.state === "downloading")

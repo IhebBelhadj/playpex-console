@@ -19,12 +19,14 @@ Item {
     // asks for text on the screen's keys: askText({ title, password }, cb)
     property var askText: null
     signal message(string text)
+    // the same, for what went wrong (a red dot before it)
+    signal failed(string text)
 
     readonly property var categories: [{ key: "wifi", name: t("Wi-Fi") }]
 
     PlasmaNM.Handler {
         id: handler
-        onConnectionActivationFailed: (path, msg) => root.message(msg || root.t("Couldn't connect"))
+        onConnectionActivationFailed: (path, msg) => root.failed(msg || root.t("Couldn't connect"))
     }
     PlasmaNM.EnabledConnections { id: enabled }
     PlasmaNM.NetworkModel { id: networkModel }
