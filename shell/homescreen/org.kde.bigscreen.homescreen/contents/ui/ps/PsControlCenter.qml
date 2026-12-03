@@ -20,6 +20,7 @@
 import QtQuick
 import "../theme"
 import "../profiles" as Profiles
+import "../notify" as NotifyUi
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -53,6 +54,26 @@ FocusScope {
     signal brightnessRequested(real value)
     signal downloadsRequested()
 
+    // the recent notifications (notify/Notify.qml's history), newest first,
+    // and how many are unread: the Notifications control opens them, at the
+    // top right where they came in
+    property var notifications: []
+    property int unread: 0
+    signal notificationActivated(var n)
+    signal notificationsCleared()
+    signal notificationsOpened()
+    property bool listOpen: false
+    function openNotifications() {
+        root.listOpen = true;
+        notifList.index = 0;
+        notifList.forceActiveFocus();
+        root.notificationsOpened();
+    }
+    function closeNotifications() {
+        root.listOpen = false;
+        controlRow.forceActiveFocus();
+    }
+
     readonly property real u: height / 1080
     readonly property real side: 120 * u
     readonly property var shownControls: controls.filter(c => !c.hidden)
@@ -78,6 +99,7 @@ FocusScope {
         cardRow.index = cards.length > 1 ? 1 : 0;    // the app you came from, else Home
         controlRow.index = 0;
         options.index = 0;
+        root.listOpen = false;
         state = "open";
         cardRow.forceActiveFocus();
     }
@@ -107,7 +129,13 @@ FocusScope {
     readonly property var hints: {
         const h = [];
         const t = translate;
-        if (tray.activeFocus) {
+        if (root.listOpen) {
+            if (root.notifications.length) {
+                h.push({ button: "A", label: t("Open") });
+                h.push({ button: "X", label: t("Clear all") });
+            }
+            h.push({ button: "B", label: t("Back") });
+        } else if (tray.activeFocus) {
             h.push({ button: "A", label: tray.onDownloads ? t("Open downloads") : tray.adjusting ? t("Done")
                 : root.trayThing === "brightness" ? t("Change brightness") : t("Change volume") });
             h.push({ button: "B", label: tray.adjusting ? t("Done") : t("Back") });
@@ -153,6 +181,11 @@ FocusScope {
     // On the cards there is none: the menu closes. The overlay's window-wide
     // Back handler asks this first (it sees B before any item here).
     function back() {
+        if (root.listOpen) {
+            sounds.play(sounds.back);
+            root.closeNotifications();
+            return true;
+        }
         if (tray.adjusting) {
             sounds.play(sounds.back);
             tray.adjusting = false;
@@ -868,7 +901,8 @@ FocusScope {
             Keys.onReturnPressed: (event) => {
                 if (!event.isAutoRepeat && current) {
                     sounds.play(sounds.select);
-                    root.controlActivated(current.key);
+                    if (current.key === "notifications") root.openNotifications();
+                    else root.controlActivated(current.key);
                 }
             }
 
@@ -916,6 +950,33 @@ FocusScope {
                                 avatar: control.modelData.avatar || ""
                                 radius: width / 2
                             }
+                            // Notifications: how many are unread
+                            Loader {
+                                active: control.modelData.key === "notifications"
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: -6 * root.u
+                                sourceComponent: Rectangle {
+                                    objectName: "notifBadge"
+                                    visible: root.unread > 0
+                                    width: Math.max(28 * root.u, badgeText.implicitWidth + 14 * root.u)
+                                    height: 28 * root.u
+                                    radius: height / 2
+                                    color: root.amber
+                                    border.width: Math.max(1, Math.round(2.5 * root.u))
+                                    border.color: root.ink
+                                    Text {
+                                        id: badgeText
+                                        objectName: "notifBadgeText"
+                                        anchors.centerIn: parent
+                                        text: root.unread > 99 ? "99+" : String(root.unread)
+                                        color: root.ink
+                                        font.family: PlaypexTheme.fontBold
+                                        font.weight: PlaypexTheme.fontBoldWeight
+                                        font.pixelSize: Math.round(18 * root.u)
+                                    }
+                                }
+                            }
                             // a switch that is on: amber means "on"
                             Rectangle {
                                 visible: control.isSwitch && control.modelData.on
@@ -949,7 +1010,8 @@ FocusScope {
                             onClicked: {
                                 controlRow.index = control.index;
                                 controlRow.forceActiveFocus();
-                                root.controlActivated(control.modelData.key);
+                                if (control.modelData.key === "notifications") root.openNotifications();
+                                else root.controlActivated(control.modelData.key);
                             }
                         }
                     }
@@ -972,6 +1034,102 @@ FocusScope {
             }
             Component.onCompleted: tick()
             Timer { interval: 10000; running: root.shown; repeat: true; triggeredOnStart: true; onTriggered: clock.tick() }
+        }
+    }
+
+    // ── the recent notifications: at the top right, above the panel ──
+    FocusScope {
+        id: notifList
+        objectName: "notifList"
+        visible: root.listOpen
+        x: root.width - root.side * 0.6 - 560 * root.u
+        y: 56 * root.u
+        width: 560 * root.u
+        height: panel.y - y - 24 * root.u
+
+        property int index: 0
+        // as many as fit above the panel, the focused one always among them
+        readonly property int fits: 4
+        readonly property int first: Math.max(0, Math.min(index - fits + 1, root.notifications.length - fits))
+        readonly property var window: root.notifications.slice(Math.max(0, first), Math.max(0, first) + fits)
+        readonly property int shownCount: window.length
+
+        Keys.onUpPressed: {
+            if (index > 0) { sounds.play(sounds.move); index--; } else sounds.play(sounds.edge);
+        }
+        Keys.onDownPressed: {
+            if (index < root.notifications.length - 1) { sounds.play(sounds.move); index++; } else sounds.play(sounds.edge);
+        }
+        Keys.onLeftPressed: sounds.play(sounds.edge)
+        Keys.onRightPressed: sounds.play(sounds.edge)
+        Keys.onReturnPressed: (event) => {
+            const n = root.notifications[index];
+            if (event.isAutoRepeat || !n) return;
+            sounds.play(sounds.select);
+            root.notificationActivated(n);
+        }
+        Keys.onPressed: (event) => {
+            if (event.key === Qt.Key_X && !event.isAutoRepeat && root.notifications.length) {
+                sounds.play(sounds.back);
+                root.notificationsCleared();
+                notifList.index = 0;
+                event.accepted = true;
+            }
+        }
+
+        Column {
+            spacing: 12 * root.u
+            Repeater {
+                model: notifList.window
+                Item {
+                    required property var modelData
+                    required property int index
+                    readonly property bool focused: notifList.first + index === notifList.index && notifList.activeFocus
+                    width: entry.width
+                    height: entry.height
+                    NotifyUi.NotifyBanner {
+                        id: entry
+                        u: root.u
+                        still: true
+                        notification: parent.modelData
+                        opacity: parent.focused ? 1 : 0.72
+                    }
+                    // the focus: a white ring just outside the card
+                    Rectangle {
+                        visible: parent.focused
+                        anchors.fill: entry
+                        anchors.margins: -7 * root.u
+                        radius: 18 * root.u + 7 * root.u
+                        color: "transparent"
+                        border.width: 3 * root.u
+                        border.color: PlaypexTheme.white
+                    }
+                    MouseArea {
+                        anchors.fill: entry
+                        onClicked: root.notificationActivated(parent.modelData)
+                    }
+                }
+            }
+        }
+
+        // nothing yet
+        Rectangle {
+            objectName: "notifEmpty"
+            visible: root.notifications.length === 0
+            width: parent.width
+            height: 112 * root.u
+            radius: 18 * root.u
+            color: PlaypexTheme.surfacePaneSolid
+            border.width: Math.max(1, Math.round(root.u))
+            border.color: PlaypexTheme.colorLine
+            Text {
+                anchors.centerIn: parent
+                text: root.translate("No notifications")
+                color: PlaypexTheme.colorTextMuted
+                font.family: PlaypexTheme.fontBook
+                font.weight: PlaypexTheme.fontBookWeight
+                font.pixelSize: Math.round(24 * root.u)
+            }
         }
     }
 }

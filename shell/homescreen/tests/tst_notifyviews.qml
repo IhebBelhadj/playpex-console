@@ -59,5 +59,12 @@ Item {
             compare(findChild(l, "levelValue").text, "Muted");
             compare(findChild(l, "levelBar").opacity, 0.4);
         }
-    }
+    
+        // Task 9: the control center's list makes them with their notification
+        function test_still_shows_at_creation() {
+            const b = createTemporaryObject(bannerC, stage, { still: true, notification: { key: "k", kind: "info", title: "Kept" } });
+            compare(findChild(b, "card").opacity, 1);
+            compare(findChild(b, "title").text, "Kept");
+        }
+}
 }

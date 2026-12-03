@@ -1,10 +1,11 @@
 // Tries the notifications without Plasma: qml notify-harness.qml -- <dir for screenshots>
 // One of each: news, done, gone wrong, an app's with a long text, the volume,
-// muted, a card under the volume.
+// muted, a card under the volume; the control center's list of them.
 import QtQuick
 import QtQuick.Window
 import "org.kde.bigscreen.homescreen/contents/ui/notify"
 import "org.kde.bigscreen.homescreen/contents/ui/theme"
+import "org.kde.bigscreen.homescreen/contents/ui/ps" as Ps
 import "harness-theme.js" as HarnessTheme
 Window {
     id: w
@@ -21,8 +22,27 @@ Window {
         () => banner.notification = { key: "d", kind: "app", icon: "kdeconnect", source: "KDE Connect", title: "Mum", text: "Are you coming for dinner on Sunday? We could watch the film after, the one you said about last week, bring the controller ".repeat(2) },
         () => { banner.notification = null; level.showing = true; level.value = 0.45; },
         () => { level.muted = true; },
-        () => { level.muted = false; level.value = 0.7; banner.notification = { key: "e", kind: "success", icon: "check", title: "Screenshot taken" }; }
+        () => { level.muted = false; level.value = 0.7; banner.notification = { key: "e", kind: "success", icon: "check", title: "Screenshot taken" }; },
+        () => { level.showing = false; banner.notification = null; center.visible = true; center.open(); center.openNotifications(); }
     ]
+    Ps.PsControlCenter {
+        id: center
+        anchors.fill: parent
+        visible: false
+        soundsEnabled: false
+        cards: [{ key: "home", name: "Home", icon: "" }, { key: "task:0", name: "Dune", icon: "", glyph: "video", running: true }]
+        controls: [{ key: "profile", name: "Switch profile", icon: "system-switch-user-symbolic" },
+                   { key: "notifications", name: "Notifications", icon: "notifications-symbolic" },
+                   { key: "settings", name: "Settings", icon: "settings-configure-symbolic" }]
+        unread: 3
+        notifications: [
+            { key: "1", kind: "success", icon: "sys-downloads", title: "Download finished", text: "Dune: Part Two (2024) 2160p" },
+            { key: "2", kind: "app", icon: "kdeconnect", source: "KDE Connect", title: "Mum", text: "Are you coming for dinner on Sunday?" },
+            { key: "3", kind: "info", icon: "sys-gamepad", title: "Controller connected", text: "DualSense Wireless Controller" },
+            { key: "4", kind: "error", icon: "sys-wifi", title: "No internet connection" },
+            { key: "5", kind: "info", icon: "sys-speaker", title: "Sound output", text: "TV speakers" }
+        ]
+    }
     property int n: 0
     Component.onCompleted: HarnessTheme.load(Themes, Qt.resolvedUrl("org.kde.bigscreen.homescreen/contents/"), "classic")
     Timer { interval: 900; running: true; repeat: true

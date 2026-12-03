@@ -169,6 +169,16 @@ ContainmentItem {
         soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
     }
+    // a notification chosen in the control center's list: what it's about
+    Connections {
+        target: Notify
+        function onActivated(action) {
+            if (action === "downloads") {
+                tasksModel.minimizeAllTasks();
+                homeScreen.openDownloads();
+            }
+        }
+    }
     // apps' notifications (and the phone's, through KDE Connect)
     AppFeed {}
     DeviceFeed {

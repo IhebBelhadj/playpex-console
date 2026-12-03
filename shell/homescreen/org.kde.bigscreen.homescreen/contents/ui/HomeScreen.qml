@@ -783,12 +783,6 @@ Item {
     PlaypexFeed {
         translate: (s) => i18n(s)
     }
-    Connections {
-        target: Notify
-        function onActivated(action) {
-            if (action === "downloads") root.openDownloads();
-        }
-    }
 
     // ── "Choose a profile": over the home, at start and when asked ──
     Profiles.ProfilePicker {

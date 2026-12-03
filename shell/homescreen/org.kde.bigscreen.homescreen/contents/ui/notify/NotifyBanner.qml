@@ -44,6 +44,9 @@ Item {
         }
     }
 
+    // a still one is drawn as it's made (the list's)
+    Component.onCompleted: if (root.still && root.notification) { root.shown = root.notification; card.opacity = 1; }
+
     function glyph(name, ink) {
         return Qt.resolvedUrl("../../icons/ui/" + name + (ink ? "-ink" : "") + ".svg");
     }
