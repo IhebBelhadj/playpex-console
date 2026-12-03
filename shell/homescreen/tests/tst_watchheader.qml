@@ -59,6 +59,17 @@ Item {
             verify(t.font.pixelSize < 72 || t.truncated, "smaller or cut");
             verify(h.height <= 320, "header " + h.height);
         }
+        // a name that fits once smaller is never cut
+        function test_shrunk_title_is_whole() {
+            const words = "Pirates of the Caribbean: Dead Man's Chest and more words to make it long".split(" ");
+            const h = createTemporaryObject(hc, stage, { entry: stage.movie });
+            const t = findChild(h, "headerTitle");
+            for (let n = 4; n <= words.length; n++) {
+                h.entry = Object.assign({}, stage.movie, { key: "k" + n, title: words.slice(0, n).join(" ") });
+                if (t.font.pixelSize > 48)
+                    verify(!t.truncated, n + " words at " + t.font.pixelSize + "px cut");
+            }
+        }
         function test_header_accent_with_progress() {
             const h = createTemporaryObject(hc, stage, { entry: Object.assign({}, stage.movie, { progress: 0.4 }) });
             verify(h.accent);

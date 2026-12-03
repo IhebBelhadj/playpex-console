@@ -191,12 +191,28 @@ Item {
             compare(s.page, 0);
         }
         // nothing scrolled: the chips stay
-        function test_no_spotlight_keeps_chips() {
+        // no spotlight: the header takes the chips' place, the first row below it
+        function test_no_spotlight_rows_below_the_header() {
             PlaypexClient.watchRows = [{ id: "a", title: "Bare", kind: "titles", items: [stage.bare(1), stage.bare(2)] }];
             const v = make();
             compare(v.area, "rows");
-            wait(400);
-            compare(findChild(v, "chips").opacity, 1);
+            verify(v.headerShown);
+            tryCompare(findChild(v, "chips"), "opacity", 0, 1000);
+            tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
+            const t = v.currentTile();
+            verify(t.mapToItem(v, 0, 0).y >= 480, "row 0 under the header: " + t.mapToItem(v, 0, 0).y);
+            keyClick(Qt.Key_Up);                         // the chips: back, the header gone
+            compare(v.area, "chips");
+            tryCompare(findChild(v, "chips"), "opacity", 1, 1000);
+            verify(!v.headerShown);
+        }
+        // a failed details request is asked again at the next rest
+        function test_details_failure_retried() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10 (the server isn't there)
+            wait(1500);
+            verify(v.details["movie:10"] === undefined, "not stuck: " + JSON.stringify(v.details["movie:10"]));
         }
         // the same profile again: where you were stays
         function test_same_profile_again_keeps_focus() {

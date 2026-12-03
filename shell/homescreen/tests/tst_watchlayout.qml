@@ -37,8 +37,9 @@ TestCase {
         compare(Scroll.offset({ area: "rows", row: 0 }, [0, 300], 760, 214), 546);
         compare(Scroll.offset({ area: "rows", row: 1 }, [0, 300], 760, 214), 846);
     }
-    function test_offset_never_negative() {
-        compare(Scroll.offset({ area: "rows", row: 0 }, [0], 150, 214), 0);
+    // rows that start above the anchor (no spotlight) come down to it
+    function test_offset_rows_come_down_to_anchor() {
+        compare(Scroll.offset({ area: "rows", row: 0 }, [0], 214, 480), -266);
     }
 
     // watch/cover.js: the part of a picture that covers its frame

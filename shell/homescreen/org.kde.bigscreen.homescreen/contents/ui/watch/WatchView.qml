@@ -196,7 +196,12 @@ FocusScope {
                 const m = Object.assign({}, root.details);
                 m[k] = { overview: d.overview || "", genres: d.genres || [], runtime: d.runtime || null };
                 root.details = m;
-            }).catch(() => {});
+            }).catch(() => {
+                // not answered (the server starting, away): asked again at the next rest
+                const m = Object.assign({}, root.details);
+                delete m[k];
+                root.details = m;
+            });
         }
     }
 
@@ -378,8 +383,8 @@ FocusScope {
             ]
             current: PlaypexClient.watchSection
             focused: root.activeFocus && root.area === "chips"
-            // scrolled to the rows they've gone up, with the spotlight
-            opacity: root.scrolled > 0 ? 0 : 1
+            // in the rows they leave, the header in their place
+            opacity: root.area === "rows" ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onChosen: (key) => {
                 root.forceActiveFocus();
@@ -401,7 +406,7 @@ FocusScope {
             items: root.featured
             focused: root.activeFocus && root.area === "spotlight"
             running: root.visible && root.awake && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
-            opacity: root.scrolled > 0 ? 0 : 1
+            opacity: root.area === "rows" ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
             onActivated: (entry) => {
                 root.forceActiveFocus();

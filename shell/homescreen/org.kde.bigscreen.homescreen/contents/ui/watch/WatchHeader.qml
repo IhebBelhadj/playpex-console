@@ -46,8 +46,9 @@ Item {
         Text {
             id: title
             objectName: "headerTitle"
-            readonly property real size: Math.round(Math.max(48 * header.u,
-                Math.min(72 * header.u, 72 * header.u * width / Math.max(1, titleAt72.implicitWidth))))
+            // floored, with a little room: glyphs don't scale exactly
+            readonly property real size: Math.floor(Math.max(48 * header.u,
+                Math.min(72 * header.u, 0.98 * 72 * header.u * width / Math.max(1, titleAt72.implicitWidth))))
             width: parent.width
             text: header.entry ? header.entry.title || "" : ""
             color: PlaypexTheme.white
