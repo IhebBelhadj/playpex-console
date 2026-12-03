@@ -21,6 +21,8 @@ Item {
     signal clicked()
 
     readonly property real radius: 12 * u
+    property bool imageFailed: false
+    onImageChanged: imageFailed = false
     function ms(d) { return PlaypexTheme.reduceMotion ? 0 : d; }
 
     width: 320 * u
@@ -43,8 +45,9 @@ Item {
             Image {
                 id: picture
                 anchors.fill: parent
-                // the landscape picture, else the poster
-                source: tile.image != "" && status !== Image.Error ? tile.image : tile.fallbackImage
+                // the landscape picture, else (none, or it failed) the poster
+                source: tile.image != "" && !tile.imageFailed ? tile.image : tile.fallbackImage
+                onStatusChanged: if (status === Image.Error && source == tile.image) tile.imageFailed = true
                 visible: false
                 asynchronous: true
                 cache: true

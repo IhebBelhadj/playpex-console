@@ -1,17 +1,22 @@
-// Watch (plan P4): the home's Watch tab, a native client of the Playpex
-// server. The profile's rows of the server's Home (as Playpex TV's: Continue
-// watching, For you, Because you watched…, My list, trending, plugins' rows).
-// Above them, the focused title: its name, what it is, its story; behind it,
-// its backdrop (PsHome draws it, from `backdrop`, with Playpex's slow drift).
-// (Media Manager itself is an app of Apps.)
+// Watch (plan P4; laid out as a TV home since the Watch as a TV home plan):
+// the home's Watch tab, a native client of the Playpex server. From the top:
+// the server's sections as chips (For you, Movies, Shows); the spotlight, a
+// few titles on a large banner that turns by itself; then the section's rows
+// (Continue watching, For you, Because you watched…, trending, plugins'
+// rows) as landscape tiles: the focused one grows, rings and names itself.
+// Going down into the rows, the chips and the spotlight leave upward.
+// No backdrop behind Watch: the home's plain ground.
 //
-// Left / Right move in a row, Up / Down between rows; Up from the first: the
-// top bar (`exitUp`). A opens a title's page (`titleRequested`).
+// Up / Down between the chips, the spotlight and the rows; Left / Right in
+// them; Up from the chips: the top bar (`exitUp`). A opens a title's page
+// (`titleRequested`).
 
 import QtQuick
 import "../theme"
 import "../playpex"
 import "episodes.js" as Episodes
+import "featured.js" as Featured
+import "scroll.js" as Scroll
 
 FocusScope {
     id: root
@@ -24,34 +29,33 @@ FocusScope {
     signal exitUp()
     signal titleRequested(var title)
 
-    // what PsHome draws behind: the focused title's, once the focus rests
-    // (moving along a row doesn't start a download per card)
-    property url backdrop: ""
-    readonly property url wantedBackdrop: current && current.backdrop ? current.backdrop : ""
-    onWantedBackdropChanged: backdropRest.restart()
-    Timer {
-        id: backdropRest
-        interval: 220
-        onTriggered: root.backdrop = root.wantedBackdrop
-    }
+    // nothing behind Watch: the plain home (kept for PsHome, always empty)
+    readonly property url backdrop: ""
     readonly property color tint: current && current.tint ? current.tint : Qt.rgba(1, 1, 1, 0.2)
-    // Back: to the first row's first card first
-    readonly property bool canGoBack: railIndex > 0 || (rails.length > 0 && itemIndexOf(0) > 0)
+    // Back: from the rows to the spotlight, the spotlight to its first page
+    readonly property bool canGoBack: area === "rows"
+        ? hasSpotlight || railIndex > 0 || (rails.length > 0 && itemIndexOf(0) > 0)
+        : area === "spotlight" && spotlight.page > 0
 
     // another profile: its rows, from the start
     Connections {
         target: PlaypexClient
-        function onProfileChanged() {
-            root.touched = false;
-            root.itemIndexes = {};
-            root.railIndex = 0;
-        }
+        function onProfileChanged() { root.restart(); }
+        function onWatchSectionChanged() { root.restart(); }
     }
 
     // shown again (the tab chosen): where the profile is now
     onVisibleChanged: {
         PlaypexClient.watchViewShown = visible;
         if (visible) PlaypexClient.watchSoon.restart();
+    }
+
+    // another profile or section: from the top
+    function restart() {
+        touched = false;
+        itemIndexes = {};
+        railIndex = 0;
+        if (area !== "chips") area = hasSpotlight ? "spotlight" : "rows";
     }
 
     function play(s) {
@@ -80,8 +84,9 @@ FocusScope {
             return {
                 key: row.id + ":" + it.mediaType + it.tmdbId, kind: "title", wide: true,
                 mediaType: it.mediaType, tmdbId: it.tmdbId, title: it.title, item: it,
-                image: PlaypexClient.tmdb(it.backdropPath || it.posterPath, "backdrop", 440 * root.u),
-                backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1920),
+                image: PlaypexClient.tmdb(it.backdropPath, "backdrop", 400 * root.u),
+                fallbackImage: PlaypexClient.tmdb(it.posterPath, "poster", 342 * root.u),
+                backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1280),
                 subtitle: subtitle, meta: subtitle,
                 progress: it.kind === "next" ? -1 : (it.ratio || 0),
                 season: tv ? ep.season : undefined, episode: tv ? ep.episode : undefined
@@ -95,7 +100,7 @@ FocusScope {
             return {
                 key: row.id + ":" + it.key, kind: titled ? "title" : "card", wide: row.variant === "landscape",
                 mediaType: intent.screen === "core.movie" ? "movie" : "tv", tmdbId: id, title: it.title || "",
-                image: it.image ? PlaypexClient.url(it.image) : "", backdrop: "",
+                image: it.image ? PlaypexClient.url(it.image) : "", fallbackImage: "", backdrop: "",
                 subtitle: it.subtitle || "", meta: it.subtitle || "", overview: "", progress: -1
             };
         }
@@ -103,10 +108,11 @@ FocusScope {
         const meta = [year, it.mediaType === "tv" ? root.translate("Show") : root.translate("Movie")]
             .concat(it.voteAverage ? ["★ " + it.voteAverage.toFixed(1)] : []).filter(Boolean).join("  ·  ");
         return {
-            key: row.id + ":" + it.mediaType + it.tmdbId, kind: "title", wide: false,
+            key: row.id + ":" + it.mediaType + it.tmdbId, kind: "title", wide: true,
             mediaType: it.mediaType, tmdbId: it.tmdbId, title: it.title, item: it,
-            image: PlaypexClient.tmdb(it.posterPath, "poster", 200 * root.u),
-            backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1920),
+            image: PlaypexClient.tmdb(it.backdropPath, "backdrop", 400 * root.u),
+            fallbackImage: PlaypexClient.tmdb(it.posterPath, "poster", 342 * root.u),
+            backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1280),
             subtitle: "", meta: meta, overview: it.overview || "", progress: -1
         };
     }
@@ -117,7 +123,7 @@ FocusScope {
             const items = (row.items || []).map(it => root.entry(row, it))
                 .filter(e => e.kind !== "title" || (e.tmdbId > 0 && !!e.title));
             if (items.length > 0) {
-                out.push({ id: row.id, title: row.title, wide: row.kind === "progress" || row.variant === "landscape", items: items });
+                out.push({ id: row.id, title: row.title, kind: row.kind, wide: true, items: items });
             }
         }
         return out;
@@ -205,7 +211,7 @@ FocusScope {
         const r = railIndex + step;
         if (r < 0) {
             play(sounds && sounds.row);
-            root.exitUp();
+            area = hasSpotlight ? "spotlight" : "chips";
             return;
         }
         if (r >= rails.length) {
@@ -218,21 +224,35 @@ FocusScope {
     }
 
     function back() {
-        if (railIndex > 0) {
-            railIndex = 0;
-            return true;
+        if (area === "rows") {
+            if (hasSpotlight) {
+                area = "spotlight";
+                return true;
+            }
+            if (railIndex > 0) {
+                railIndex = 0;
+                return true;
+            }
+            if (rails.length > 0 && itemIndexOf(0) > 0) {
+                const m = Object.assign({}, itemIndexes);
+                m[rails[0].id] = 0;
+                itemIndexes = m;
+                return true;
+            }
+            return false;
         }
-        if (rails.length > 0 && itemIndexOf(0) > 0) {
-            const m = Object.assign({}, itemIndexes);
-            m[rails[0].id] = 0;
-            itemIndexes = m;
+        if (area === "spotlight" && spotlight.page > 0) {
+            spotlight.setPage(0);
             return true;
         }
         return false;
     }
 
     function activate() {
-        const e = current;
+        if (area === "spotlight") spotlight.activate();
+        else if (area === "rows") openEntry(current);
+    }
+    function openEntry(e) {
         if (!e) return;
         if (e.kind === "title") {
             play(sounds && sounds.select);
@@ -247,196 +267,220 @@ FocusScope {
         }
     }
 
-    Keys.onLeftPressed: moveItem(-1)
-    Keys.onRightPressed: moveItem(1)
-    Keys.onUpPressed: moveRail(-1)
-    Keys.onDownPressed: moveRail(1)
+    // ── where the focus is: "chips", "spotlight" or "rows" ──
+    property string area: "spotlight"
+    readonly property var featured: Featured.pick(rails, 6)
+    readonly property bool hasSpotlight: featured.length > 0
+    // no spotlight (yet): the rows; one coming before anyone moved: the spotlight
+    onHasSpotlightChanged: {
+        if (!hasSpotlight && area === "spotlight") area = "rows";
+        else if (hasSpotlight && area === "rows" && !touched) area = "spotlight";
+    }
+    Component.onCompleted: if (!hasSpotlight && area === "spotlight") area = "rows"
+
+    function ms(d) { return PlaypexTheme.reduceMotion ? 0 : d; }
+
+    function down() {
+        if (area === "chips") {
+            if (hasSpotlight) area = "spotlight";
+            else if (rails.length > 0) area = "rows";
+            else { play(sounds && sounds.edge); return; }
+            play(sounds && sounds.row);
+        } else if (area === "spotlight") {
+            if (rails.length === 0) { play(sounds && sounds.edge); return; }
+            play(sounds && sounds.row);
+            touched = true;
+            area = "rows";
+            railIndex = 0;
+        } else {
+            moveRail(1);
+        }
+    }
+    function up() {
+        if (area === "chips") {
+            play(sounds && sounds.row);
+            root.exitUp();
+        } else if (area === "spotlight") {
+            play(sounds && sounds.row);
+            area = "chips";
+        } else {
+            moveRail(-1);
+        }
+    }
+    function sideways(step) {
+        if (area === "chips") {
+            if (chips.move(step)) play(sounds && sounds.move);
+            else play(sounds && sounds.edge);
+        } else if (area === "spotlight") {
+            play(sounds && sounds.move);
+            if (step > 0) spotlight.next(); else spotlight.previous();
+        } else {
+            moveItem(step);
+        }
+    }
+
+    Keys.onPressed: (event) => { spotlight.restartTimer(); event.accepted = false; }
+    Keys.onLeftPressed: sideways(-1)
+    Keys.onRightPressed: sideways(1)
+    Keys.onUpPressed: up()
+    Keys.onDownPressed: down()
     Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
     Keys.onEnterPressed: (event) => { if (!event.isAutoRepeat) root.activate(); }
 
-    // ── the focused title, above the rows ──
-    Item {
-        id: hero
-        x: root.leftMargin
-        y: 168 * root.u
-        width: Math.min(root.width - root.leftMargin * 2, 1100 * root.u)
-        height: 330 * root.u
+    // the focused tile's name shows once the focus rests on it
+    property bool textShown: false
+    readonly property string restKey: area === "rows" && current ? current.key : ""
+    onRestKeyChanged: {
+        textShown = false;
+        if (restKey) textRest.restart();
+    }
+    Timer { id: textRest; interval: 250; onTriggered: root.textShown = true }
 
-        property string shownKey: root.current ? root.current.key : ""
-        onShownKeyChanged: heroAnim.restart()
-        ParallelAnimation {
-            id: heroAnim
-            NumberAnimation { target: heroContent; property: "opacity"; from: 0; to: 1; duration: 320; easing.type: Easing.OutCubic }
-            NumberAnimation { target: heroContent; property: "y"; from: 14 * root.u; to: 0; duration: 380; easing.type: Easing.OutCubic }
-        }
-
-        Column {
-            id: heroContent
-            width: parent.width
-            spacing: 14 * root.u
-
-            Image {
-                id: heroLogo
-                source: root.current && root.current.logo ? root.current.logo : ""
-                visible: status === Image.Ready
-                asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                horizontalAlignment: Image.AlignLeft
-                width: Math.min(520 * root.u, parent.width)
-                height: Math.round(130 * root.u)
-            }
-            Text {
-                visible: !heroLogo.visible
-                width: parent.width
-                text: root.current ? root.current.title : ""
-                color: PlaypexTheme.white
-                elide: Text.ElideRight
-                font.family: ConsoleTheme.displayFont
-                font.weight: Font.ExtraBold
-                font.variableAxes: ({ "wght": 800 })
-                font.pixelSize: Math.round(76 * root.u)
-                font.letterSpacing: -0.035 * Math.round(76 * root.u)
-            }
-            Text {
-                visible: text.length > 0
-                text: root.current ? root.current.meta || "" : ""
-                color: root.current && root.current.progress >= 0 ? ConsoleTheme.accent : PlaypexTheme.colorTextMuted
-                font.family: PlaypexTheme.fontBook
-                font.weight: PlaypexTheme.fontBookWeight
-                font.pixelSize: Math.round(24 * root.u)
-                font.features: { "tnum": 1 }
-            }
-            Text {
-                width: Math.min(parent.width, 860 * root.u)
-                visible: text.length > 0
-                text: root.storyOf(root.current)
-                color: PlaypexTheme.colorTextSecondary
-                wrapMode: Text.WordWrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                lineHeight: 1.15
-                font.family: PlaypexTheme.fontBook
-                font.weight: PlaypexTheme.fontBookWeight
-                font.pixelSize: Math.round(24 * root.u)
-            }
-        }
+    function currentTile() {
+        const r = railRepeater.itemAt(root.railIndex);
+        return r ? r.cardAt(root.itemIndexOf(root.railIndex)) : null;
     }
 
-    // nothing yet: the server isn't answering, or no profile
-    Text {
-        x: root.leftMargin
-        y: 560 * root.u
-        visible: root.rails.length === 0
-        text: !PlaypexClient.online ? root.translate("The Playpex server isn't answering")
-            : !PlaypexClient.profile ? root.translate("Choose a profile to see what's on")
-            : PlaypexClient.watchLoading ? "" : root.translate("Nothing to watch yet")
-        color: PlaypexTheme.colorTextMuted
-        font.family: PlaypexTheme.fontBook
-        font.pixelSize: Math.round(28 * root.u)
-    }
+    // ── the page: one column that scrolls to the focused row ──
+    readonly property real anchorY: 214 * u
+    readonly property real rowsTop: (hasSpotlight ? 214 + 500 + 48 : 214) * u
+    readonly property real rowH: (52 + 180 + 72 + 40) * u
+    readonly property var rowTops: rails.map((r, i) => i * rowH)
 
-    // ── the rows: the focused one at the top of their area, the next below it ──
     Item {
-        id: railView
-        y: 540 * root.u
+        id: column
+        objectName: "column"
         width: root.width
-        height: root.height - y
+        height: root.height
+        y: -Scroll.offset({ area: root.area, row: root.railIndex }, root.rowTops, root.rowsTop, root.anchorY)
+        Behavior on y { NumberAnimation { duration: root.ms(360); easing.type: Easing.OutCubic } }
 
-        readonly property real titleH: 52 * root.u
-        readonly property real gap: 64 * root.u
-        function railHeight(rail) {
-            return titleH + (rail.wide ? 225 : 270) * root.u + gap;
-        }
-        readonly property var offsets: {
-            const o = [];
-            let y = 0;
-            for (const rail of root.rails) {
-                o.push(y);
-                y += railHeight(rail);
+        // the sections
+        WatchChips {
+            id: chips
+            x: root.leftMargin
+            y: 150 * root.u
+            u: root.u
+            chips: [
+                { key: "home", label: root.translate("For you") },
+                { key: "movies", label: root.translate("Movies") },
+                { key: "shows", label: root.translate("Shows") }
+            ]
+            current: PlaypexClient.watchSection
+            focused: root.activeFocus && root.area === "chips"
+            // in the rows they've gone up, with the spotlight
+            opacity: root.area === "rows" ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
+            onChosen: (key) => {
+                root.forceActiveFocus();
+                root.area = "chips";
+                PlaypexClient.watchSection = key;
             }
-            return o;
-        }
-        function currentCard() {
-            const r = railRepeater.itemAt(root.railIndex);
-            return r ? r.cardAt(root.itemIndexOf(root.railIndex)) : null;
         }
 
-        Item {
-            id: railStack
-            width: parent.width
-            y: -(railView.offsets[root.railIndex] || 0)
-            Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        // the spotlight
+        WatchSpotlight {
+            id: spotlight
+            objectName: "spotlight"
+            x: root.leftMargin
+            y: 214 * root.u
+            width: root.width - root.leftMargin * 2
+            height: 500 * root.u
+            u: root.u
+            translate: root.translate
+            items: root.featured
+            focused: root.activeFocus && root.area === "spotlight"
+            running: root.visible && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
+            opacity: root.area === "rows" ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: root.ms(250) } }
+            onActivated: (entry) => {
+                root.forceActiveFocus();
+                root.area = "spotlight";
+                root.openEntry(entry);
+            }
+        }
 
-            Repeater {
-                id: railRepeater
-                model: root.rails
+        // nothing yet: the server isn't answering, or no profile
+        Text {
+            x: root.leftMargin
+            y: root.rowsTop
+            visible: root.rails.length === 0
+            text: !PlaypexClient.online ? root.translate("The Playpex server isn't answering")
+                : !PlaypexClient.profile ? root.translate("Choose a profile to see what's on")
+                : PlaypexClient.watchLoading ? "" : root.translate("Nothing to watch yet")
+            color: PlaypexTheme.colorTextMuted
+            font.family: PlaypexTheme.fontBook
+            font.pixelSize: Math.round(28 * root.u)
+        }
 
+        // ── the rows ──
+        Repeater {
+            id: railRepeater
+            model: root.rails
+
+            Item {
+                id: rail
+                required property var modelData
+                required property int index
+                readonly property bool focusedRail: index === root.railIndex
+                readonly property int currentItem: root.itemIndexOf(index)
+                readonly property real cardW: 320 * root.u
+                readonly property real cardH: 180 * root.u
+                readonly property real gap: 24 * root.u
+                function cardAt(i) { return cards.itemAt(i); }
+
+                y: root.rowsTop + (root.rowTops[index] || 0)
+                width: root.width
+                height: root.rowH
+                // the rows above the focused one have gone up
+                opacity: root.area === "rows" && index < root.railIndex ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: root.ms(260) } }
+
+                Text {
+                    x: root.leftMargin
+                    text: rail.modelData.title
+                    color: PlaypexTheme.colorText
+                    font.family: PlaypexTheme.fontBold
+                    font.weight: PlaypexTheme.fontBoldWeight
+                    font.pixelSize: Math.round(28 * root.u)
+                }
+
+                // the focused tile stays at the left margin; the one before peeks in
                 Item {
-                    id: rail
-                    required property var modelData
-                    required property int index
-                    readonly property bool focusedRail: index === root.railIndex
-                    readonly property int currentItem: root.itemIndexOf(index)
-                    readonly property real cardW: (modelData.wide ? 400 : 180) * root.u
-                    readonly property real cardH: (modelData.wide ? 225 : 270) * root.u
-                    readonly property real gap: (modelData.wide ? 22 : 18) * root.u
-                    function cardAt(i) { return cards.itemAt(i); }
+                    id: strip
+                    y: 52 * root.u
+                    height: rail.cardH
+                    x: root.leftMargin - rail.currentItem * (rail.cardW + rail.gap)
+                    Behavior on x { NumberAnimation { duration: root.ms(260); easing.type: Easing.OutCubic } }
 
-                    y: railView.offsets[index] || 0
-                    width: railView.width
-                    height: railView.railHeight(modelData)
-                    // the rows above the focused one go under the title
-                    opacity: index < root.railIndex ? 0 : index === root.railIndex ? 1 : 0.6
-                    Behavior on opacity { NumberAnimation { duration: 260 } }
-
-                    Text {
-                        x: root.leftMargin
-                        text: rail.modelData.title
-                        color: PlaypexTheme.colorText
-                        opacity: rail.focusedRail ? 1 : 0.7
-                        font.family: PlaypexTheme.fontBold
-                        font.weight: PlaypexTheme.fontBoldWeight
-                        font.pixelSize: Math.round(28 * root.u)
-                    }
-
-                    // the focused card stays at the left margin; the one before peeks in
-                    Item {
-                        id: strip
-                        y: railView.titleH
-                        height: rail.cardH
-                        x: root.leftMargin - rail.currentItem * (rail.cardW + rail.gap)
-                        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-
-                        Repeater {
-                            id: cards
-                            model: rail.modelData.items
-                            WatchCard {
-                                required property var modelData
-                                required property int index
-                                // only what can be on screen draws its picture
-                                readonly property bool near: index >= rail.currentItem - 2 && index <= rail.currentItem + 12
-                                u: root.u
-                                x: index * (rail.cardW + rail.gap)
-                                wide: rail.modelData.wide
-                                width: rail.cardW
-                                height: rail.cardH
-                                image: near ? modelData.image : ""
-                                iconSource: modelData.iconSource || ""
-                                title: modelData.title
-                                subtitle: modelData.subtitle || ""
-                                progress: modelData.progress === undefined ? -1 : modelData.progress
-                                focused: root.activeFocus && rail.focusedRail && index === rail.currentItem
-                                dimmed: !rail.focusedRail
-                                opacity: index < rail.currentItem - 1 ? 0 : index === rail.currentItem - 1 ? 0.5 : 1
-                                Behavior on opacity { NumberAnimation { duration: 200 } }
-                                onClicked: {
-                                    root.forceActiveFocus();
-                                    if (rail.focusedRail && index === rail.currentItem) {
-                                        root.activate();
-                                    } else {
-                                        root.railIndex = rail.index;
-                                        root.setItem(index);
-                                    }
+                    Repeater {
+                        id: cards
+                        model: rail.modelData.items
+                        WatchTile {
+                            required property var modelData
+                            required property int index
+                            // only what can be on screen draws its picture
+                            readonly property bool near: index >= rail.currentItem - 2 && index <= rail.currentItem + 8
+                            u: root.u
+                            x: index * (rail.cardW + rail.gap)
+                            image: near ? modelData.image : ""
+                            fallbackImage: near ? modelData.fallbackImage || "" : ""
+                            title: modelData.title
+                            subtitle: modelData.subtitle || modelData.meta || ""
+                            progress: modelData.progress === undefined ? -1 : modelData.progress
+                            focused: root.activeFocus && root.area === "rows" && rail.focusedRail && index === rail.currentItem
+                            showText: focused && root.textShown
+                            opacity: index < rail.currentItem - 1 ? 0 : index === rail.currentItem - 1 ? 0.5 : 1
+                            Behavior on opacity { NumberAnimation { duration: root.ms(200) } }
+                            onClicked: {
+                                root.forceActiveFocus();
+                                if (root.area === "rows" && rail.focusedRail && index === rail.currentItem) {
+                                    root.activate();
+                                } else {
+                                    root.touched = true;
+                                    root.area = "rows";
+                                    root.railIndex = rail.index;
+                                    root.setItem(index);
                                 }
                             }
                         }

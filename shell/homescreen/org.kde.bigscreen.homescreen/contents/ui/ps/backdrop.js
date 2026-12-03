@@ -6,7 +6,7 @@
 // s: { watching, watchBackdrop, category, current: {backdrop?}, onTabs }
 function sourceFor(s) {
     if (s.onTabs) return "";
-    if (s.watching) return s.watchBackdrop || "";
+    if (s.watching) return "";
     if (s.category === "apps") return "";
     return s.current && s.current.backdrop ? s.current.backdrop : "";
 }
