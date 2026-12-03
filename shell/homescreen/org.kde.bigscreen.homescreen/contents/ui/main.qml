@@ -18,6 +18,8 @@ import org.kde.private.biglauncher
 import org.kde.bigscreen.controllerhandler as ControllerHandler
 import org.kde.bigscreen.shell as BigscreenShell
 import org.kde.bigscreen as Bigscreen
+import org.kde.plasma.private.volume as Volume
+import org.kde.plasma.networkmanagement as PlasmaNM
 
 import "launcher"
 import "homeoverlay"
@@ -166,6 +168,33 @@ ContainmentItem {
         id: notifyWindow
         soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
+    }
+    DeviceFeed {
+        id: deviceFeed
+        translate: (s) => i18n(s)
+        controlCenterOpen: homeOverlayWindow.visible
+    }
+    // the sound: its volume as it changes, and another output taking it (the
+    // first sink, and the values it comes with, say nothing)
+    readonly property var notifySink: Volume.PreferredDevice.sink
+    property var notifySinkBefore: null
+    onNotifySinkChanged: {
+        const s = root.notifySink;
+        if (s && root.notifySinkBefore && s !== root.notifySinkBefore && s.name !== "auto_null") {
+            deviceFeed.outputChanged(s.description || s.name);
+        }
+        if (s) root.notifySinkBefore = s;
+    }
+    Connections {
+        target: root.notifySink
+        function onVolumeChanged() { deviceFeed.volumeChanged(root.notifySink.volume / Volume.PulseAudio.NormalVolume, root.notifySink.muted); }
+        function onMutedChanged() { deviceFeed.volumeChanged(root.notifySink.volume / Volume.PulseAudio.NormalVolume, root.notifySink.muted); }
+    }
+    // the internet
+    PlasmaNM.NetworkStatus {
+        id: networkStatus
+        onConnectivityChanged: deviceFeed.connectivityChanged(networkStatus.connectivity)
+        Component.onCompleted: deviceFeed.connectivityChanged(networkStatus.connectivity)
     }
     // Playpex: while a game runs, play-game has the input handler suppress the
     // controller (only Home gets through, to open the overlay). That holds only

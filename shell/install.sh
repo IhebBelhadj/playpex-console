@@ -184,6 +184,11 @@ kw --file kdeglobals --group General --key menuFont "$FONT"
 kw --file kdeglobals --group General --key toolBarFont "$FONT"
 kw --file kdeglobals --group General --key smallestReadableFont "Netflix Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 kw --file kdeglobals --group WM --key activeFont "Netflix Sans,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1"
+# the volume's level is the console's own (the home's notifications, ui/notify/):
+# Plasma's pop-ups for the volume, muting and the output go
+kw --file plasmaparc --group General --key VolumeOsd false
+kw --file plasmaparc --group General --key MuteOsd false
+kw --file plasmaparc --group General --key DefaultOutputDeviceOsd false
 
 kw --file ksplashrc --group KSplash --key Engine KSplashQML
 kw --file ksplashrc --group KSplash --key Theme tv.playpex.bigscreen
