@@ -13,6 +13,8 @@ like a small singing bowl.
   open.wav     the Home overlay coming up: a small bowl struck softly
   switch.wav   going from one app to another: a breath of air, a bell note
   launch.wav   starting a game or an app: a low bowl, swelling, a high note
+  notify.wav   a notification at the top right: two soft notes, D then A,
+               a fifth apart, gentle enough to sit under a film
   boot.wav     the console starting (the boot sequence): a slow, warm D chord
                swelling in under the mark, a far high shimmer as it lights
 
@@ -127,6 +129,9 @@ def launch(t):
     return bowl(t, D4, 0.05, 0.9) + 0.45 * bowl(t - 0.16, A4, 0.06, 0.7) \
         + 0.12 * sine(t - 0.32, D6) * env(t - 0.32, 0.02, 0.4)
 
+def notify(t):
+    return sine(t, D5) * env(t, 0.006, 0.3) * 0.8 + sine(t - 0.09, A5) * env(t - 0.09, 0.006, 0.3)
+
 def boot(t):
     # D3, A3, D4, F#4 swelling in one after another (a slow strum), one bowl
     # an octave up as the mark is lit, then a far shimmer that fades
@@ -147,5 +152,6 @@ write(f'{out}/edge.wav', render(0.16, edge, 0.14))
 write(f'{out}/open.wav', room(render(1.1, open_, 0.15), length=0.4))
 write(f'{out}/switch.wav', room(render(0.7, switch, 0.13)))
 write(f'{out}/launch.wav', room(render(2.0, launch, 0.17), length=0.5))
+write(f'{out}/notify.wav', room(render(0.8, notify, 0.11)))
 write(f'{out}/boot.wav', room(render(4.2, boot, 0.2), length=0.8))
 print('wrote', out)
