@@ -16,6 +16,8 @@ Item {
     function t(s) { return root.translate(s); }
     property var askText: null
     signal message(string text)
+    // the same, for what went wrong (a red dot before it)
+    signal failed(string text)
 
     readonly property var categories: [
         { key: "devices", name: t("Your devices") },
@@ -114,7 +116,7 @@ Item {
             const d = r.device;
             const call = d.connected ? d.disconnectFromDevice() : d.connectToDevice();
             if (!d.connected) root.message(t("Connecting to %1…").replace("%1", d.name));
-            if (call) call.finished.connect(c => { if (c.error) root.message(c.errorText || t("That didn't work")); });
+            if (call) call.finished.connect(c => { if (c.error) root.failed(c.errorText || t("That didn't work")); });
             return true;
         }
         if (r.kind === "found") {
@@ -124,7 +126,7 @@ Item {
             const call = d.pair();
             if (call) call.finished.connect(c => {
                 root.pairing = "";
-                if (c.error) { root.message(c.errorText || t("Pairing didn't work")); return; }
+                if (c.error) { root.failed(c.errorText || t("Pairing didn't work")); return; }
                 d.trusted = true;
                 d.connectToDevice();
                 root.message(t("Paired with %1").replace("%1", d.name));

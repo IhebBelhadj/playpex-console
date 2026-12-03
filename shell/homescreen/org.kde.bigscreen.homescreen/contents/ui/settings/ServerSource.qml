@@ -25,6 +25,8 @@ Item {
     // pickFolder({ title, folder }, cb): Files' folder chooser
     property var pickFolder: null
     signal message(string text)
+    // the same, for what went wrong (a red dot before it)
+    signal failed(string text)
 
     // GET /admin/settings: { settings, sources, env, logLevels, engines, engine }
     property var view: null
@@ -209,7 +211,7 @@ Item {
                 root.message(t("Saved, but the server's environment still sets it"));
             }
             root.load();
-        }).catch(e => root.message((e && e.body && e.body.errors && e.body.errors[0]) || t("The server didn't take that")));
+        }).catch(e => root.failed((e && e.body && e.body.errors && e.body.errors[0]) || t("The server didn't take that")));
     }
 
     function activate(r) {
@@ -218,7 +220,7 @@ Item {
             PlaypexClient.post("/admin/restart").then(() => {
                 root.pending = [];
                 reload.start();
-            }).catch(() => root.message(t("The server didn't restart")));
+            }).catch(() => root.failed(t("The server didn't restart")));
             return true;
         }
         if (r.kind !== "server") return false;
@@ -234,7 +236,7 @@ Item {
                 if (typed === null || typed === undefined) return;
                 if (def.digits) {
                     const n = parseInt(typed, 10);
-                    if (!(n >= 1024 && n <= 65535)) { root.message(t("A port is a number from 1024 to 65535")); return; }
+                    if (!(n >= 1024 && n <= 65535)) { root.failed(t("A port is a number from 1024 to 65535")); return; }
                     root.save(def, n);
                 } else root.save(def, typed);
             });

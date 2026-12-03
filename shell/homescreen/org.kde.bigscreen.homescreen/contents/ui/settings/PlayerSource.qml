@@ -15,6 +15,8 @@ Item {
     function t(s) { return root.translate(s); }
     property var askText: null
     signal message(string text)
+    // the same, for what went wrong (a red dot before it)
+    signal failed(string text)
 
     readonly property var categories: [
         { key: "playback", name: t("Playback") },
@@ -107,7 +109,7 @@ Item {
         if (def.scope === "profile") copy.profile[key] = v; else copy.device[key] = v;
         root.values = copy;
         PlaypexClient.patch(path, body).then(() => root.load())
-            .catch(() => { root.message(t("The server didn't take that")); root.load(); });
+            .catch(() => { root.failed(t("The server didn't take that")); root.load(); });
     }
 
     function activate(r) {

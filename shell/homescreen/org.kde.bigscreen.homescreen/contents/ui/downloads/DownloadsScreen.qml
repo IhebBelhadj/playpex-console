@@ -21,6 +21,7 @@ import "../theme"
 import "../playpex"
 import "../keyboard" as Kb
 import "../ps" as Ps
+import "../notify" as NotifyUi
 
 FocusScope {
     id: root
@@ -152,14 +153,12 @@ FocusScope {
     function report(p) {
         p.catch(e => root.notice(e && e.status === 401
             ? t("Turn on Settings on Playpex Console in the dashboard to do this here")
-            : t("The server didn't do it") + (e && e.body && e.body.message ? ": " + e.body.message : "")));
+            : t("The server didn't do it") + (e && e.body && e.body.message ? ": " + e.body.message : ""), true));
     }
-    property string noticeText: ""
-    function notice(text) {
-        root.noticeText = text;
-        noticeTimer.restart();
+    // a word on what happened: at the bottom (notify/ActionToast.qml)
+    function notice(text, isError) {
+        toast.show(text, isError);
     }
-    Timer { id: noticeTimer; interval: 4500; onTriggered: root.noticeText = "" }
 
     function optionsFor(d) {
         if (!d) return [];
@@ -214,7 +213,7 @@ FocusScope {
     function addLink(link) {
         link = (link || "").trim();
         if (!/^magnet:|^[0-9a-fA-F]{40}$|^[A-Za-z2-7]{32}$|^https?:\/\//.test(link)) {
-            root.notice(t("That isn't a magnet link, an info hash or a .torrent address"));
+            root.notice(t("That isn't a magnet link, an info hash or a .torrent address"), true);
             return;
         }
         PlaypexClient.addDownload(link).then(d => {
@@ -222,7 +221,7 @@ FocusScope {
             root.notice(t("Added"));
             root.filterIndex = 0;
             root.focusedHash = d && d.infoHash ? d.infoHash : root.focusedHash;
-        }).catch(e => root.notice(t("The server couldn't add it") + (e && e.body && e.body.message ? ": " + e.body.message : "")));
+        }).catch(e => root.notice(t("The server couldn't add it") + (e && e.body && e.body.message ? ": " + e.body.message : ""), true));
     }
     TextEdit { id: clipboard; visible: false }
     function pasteLink() {
@@ -930,20 +929,11 @@ FocusScope {
         }
     }
 
-    // a word on what happened (bottom left)
-    Text {
-        x: root.side
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 52 * root.u
-        width: parent.width / 2
-        wrapMode: Text.WordWrap
-        visible: opacity > 0
-        opacity: root.noticeText ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        text: root.noticeText
-        color: PlaypexTheme.white
-        font.family: PlaypexTheme.fontBook
-        font.pixelSize: Math.round(23 * root.u)
+    // a word on what happened
+    NotifyUi.ActionToast {
+        id: toast
+        anchors.fill: parent
+        z: 50
     }
 
     // the options of a download, the ways to add a link
