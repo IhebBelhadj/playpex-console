@@ -17,7 +17,6 @@
 
 import QtQuick
 import "../theme"
-import "../world" as World
 import "../profiles" as Profiles
 import "../watch" as WatchUi
 import "glyphs.js" as Glyphs
@@ -359,8 +358,6 @@ FocusScope {
 
     // a running app is switched to at once; another opens through the launch screen
     function launch(app, rect) {
-        // a launch: the strongest ripple, from the tile
-        if (rect) world.pulseAt(Qt.point((rect.x + rect.width / 2) / root.width, (rect.y + rect.height) / root.height), 2);
         // the console's own apps (Downloads, Files) are screens of the home
         if (app.builtin) {
             sounds.play(sounds.select);
@@ -395,24 +392,19 @@ FocusScope {
     property string currentId: ""
     onCurrentIndexChanged: { currentId = current ? current.id : ""; leanLater.restart(); }
 
-    // ── the world answers the UI (ui/world): the rim's light leans toward
-    // what has the focus, and brightens a little on each move ──
-    function uv(r) {
-        return Qt.rect(r.x / root.width, r.y / root.height, r.width / root.width, r.height / root.height);
-    }
-    function lean(ripple) {
+    // ── the theme's ground answers the controller (docs/themes.md): the
+    // light leans toward what has the focus, with a small pulse on each move ──
+    Binding { target: Themes; property: "tab"; value: Math.max(0, root.categoryIndex); when: root.visible }
+    function lean() {
         const w = root.Window.window;
         let item = w ? w.activeFocusItem : null;
         // in the row the focus stays on the row: the current tile is the one
         if (item && (item === row || row.activeFocus) && !root.watching) item = tileRepeater.itemAt(root.currentIndex) || item;
         if (!item || !root.visible || root.width <= 0) return;
-        const r = item.mapToItem(root, 0, 0, item.width, item.height);
-        world.focusRect = root.uv(r);
-        if (ripple !== false) world.pulseAt(Qt.point((r.x + r.width / 2) / root.width, (r.y + r.height) / root.height), 1);
+        const c = item.mapToItem(root, item.width / 2, item.height / 2);
+        Themes.focusAt = Qt.point(Math.max(0, Math.min(1, c.x / root.width)), Math.max(0, Math.min(1, c.y / root.height)));
+        Themes.nudge();
     }
-    onWidthChanged: leanQuiet.restart()
-    onHeightChanged: leanQuiet.restart()
-    Timer { id: leanQuiet; interval: 16; onTriggered: root.lean(false) }
     // after the layout has moved (the row slides as the focus moves)
     Timer { id: leanLater; interval: 16; onTriggered: root.lean() }
     Connections {
@@ -459,8 +451,7 @@ FocusScope {
     Item {
         id: ambience
         anchors.fill: parent
-        // the world has its own light: the colour wash stays off
-        visible: false
+        visible: !Themes.current.ground
         // on the tabs it rests, as the backdrop does
         property color tint: Backdrop.tintFor({ onTabs: tabs.activeFocus || root.quickOpen }, root.currentTint)
         Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
@@ -488,27 +479,17 @@ FocusScope {
         }
     }
 
-    // ── what the glass sees: the world, and the art over it ──
+    // ── what the glass sees: the theme's ground, and the art over it ──
     Item {
         id: glassScene
         anchors.fill: parent
 
-    // the console's world (ui/world), asleep while an app or a game is in front
-    World.World {
-        id: world
+    // the theme's ground (docs/themes.md), still while an app or a game is in front
+    ThemeGround {
+        id: ground
         anchors.fill: parent
+        theme: Themes.current
         running: root.visible && root.Window.active
-        // the black hole owns the background unless the art has a picture;
-        // between the two, it draws the art through its horizon
-        cover: art.cover
-        handing: art.handing
-        wake: art.wake
-        artSource: art
-        // depth: a step back on the tabs, two in quick settings
-        zone: root.quickOpen ? "quick" : (tabs.activeFocus || utilities.activeFocus) ? "tabs" : "content"
-        artRect: root.width > 0 && root.height > 0
-            ? Qt.rect(backdrop.x / root.width, backdrop.y / root.height, backdrop.width / root.width, backdrop.height / root.height)
-            : Qt.rect(0, 0, 0, 0)
     }
 
     // ── the focused app's wide art, behind the top of the home ──
@@ -535,6 +516,12 @@ FocusScope {
             anchors.fill: parent
             source: backdrop.source
             mask: fade
+            // the theme's morph point is on the screen; the backdrop is the top band
+            theme: Themes.current
+            morphPoint: Themes.current.morph
+                ? Qt.point(Themes.current.morph.x, Themes.current.morph.y * root.height / Math.max(1, backdrop.height))
+                : Qt.point(0.9, 0.5)
+            morphRadius: Themes.current.morph ? Themes.current.morph.radius * root.height / Math.max(1, backdrop.height) : 0.3
         }
 
         // the fade: a left-to-right ramp, cut by a top-to-bottom one
@@ -920,8 +907,7 @@ FocusScope {
             id: row
             focus: true
             visible: !root.watching
-            // on the tabs it waits, toned down: the tabs lead
-            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.6 * depth.quiet)
+            opacity: library.open || root.loadingRow ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: 0
             y: 180 * root.u
@@ -1069,7 +1055,7 @@ FocusScope {
         Item {
             id: hero
             visible: !root.watching
-            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.8 * depth.quiet)
+            opacity: (library.open || root.loadingRow ? 0 : 1) * (1 - 0.65 * depth.quiet)
             Behavior on opacity { NumberAnimation { duration: 200 } }
             x: root.leftMargin
             y: row.y + row.height + 150 * root.u
@@ -1391,7 +1377,6 @@ FocusScope {
         u: root.u
         translate: root.translate
         displayFont: root.displayFont
-        focusRect: world.focusRect
     }
 
     // More: how an app looks, off the home, added to its row

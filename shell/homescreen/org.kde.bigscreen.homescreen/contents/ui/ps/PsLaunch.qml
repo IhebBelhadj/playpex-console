@@ -4,16 +4,13 @@
 // name) where the home showed it. While the app starts, the art drifts
 // slowly closer and a small amber ring turns beside "Starting". The app's
 // window covers it when it appears; the home closes it when it gets the
-// focus back. An app with no art opens from inside the black hole: the
-// home steps aside, the world alone stays, and it grows over the whole
-// screen (ui/world, `engulf`).
+// focus back.
 
 import QtQuick
 import "../theme"
 import QtQuick.Window
 import Qt5Compat.GraphicalEffects as GE
 import org.kde.kirigami as Kirigami
-import "../world" as World
 
 FocusScope {
     id: root
@@ -26,8 +23,6 @@ FocusScope {
     property var app: null
     readonly property bool open: state !== ""
     readonly property bool hasArt: !!(app && app.backdrop)
-    // the home's focus, in uv: the world here lights as the home's did
-    property rect focusRect: Qt.rect(0, 0, 0, 0)
 
     // where the tile was (kept for the caller; the screen no longer grows from it)
     property rect from: Qt.rect(0, 0, 0, 0)
@@ -69,12 +64,6 @@ FocusScope {
     // ── the one moment: the art comes up, the logo settles ──
     ParallelAnimation {
         id: enter
-        // no art: the home fades to the world alone, which then swallows the screen
-        SequentialAnimation {
-            ScriptAction { script: { hole.engulf = 0; hole.opacity = 0; } }
-            NumberAnimation { target: hole; property: "opacity"; from: 0; to: 1; duration: PlaypexTheme.reduceMotion ? 0 : 240; easing.type: Easing.OutCubic }
-            NumberAnimation { target: hole; property: "engulf"; from: 0; to: 1; duration: PlaypexTheme.reduceMotion ? 0 : 560; easing.type: Easing.InQuart }
-        }
         NumberAnimation { target: stage; property: "opacity"; from: 0; to: 1; duration: 320; easing.type: Easing.OutCubic }
         // the art drifts closer the whole time the app starts
         NumberAnimation { target: stage; property: "scale"; from: 1; to: 1.06; duration: 10000; easing.type: Easing.OutSine }
@@ -104,16 +93,7 @@ FocusScope {
     // ── the ground ──
     Rectangle {
         anchors.fill: parent
-        visible: root.hasArt
         color: PlaypexTheme.ink
-    }
-    World.World {
-        id: hole
-        anchors.fill: parent
-        visible: !root.hasArt
-        running: root.visible && !root.hasArt
-        focusRect: root.focusRect
-        opacity: 0
     }
 
     Item {
@@ -136,7 +116,6 @@ FocusScope {
         // darker towards the bottom, where the logo and the words are
         Rectangle {
             anchors.fill: parent
-            visible: root.hasArt
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.alpha(PlaypexTheme.ink, 0.25) }
                 GradientStop { position: 0.6; color: Qt.alpha(PlaypexTheme.ink, 0.7) }

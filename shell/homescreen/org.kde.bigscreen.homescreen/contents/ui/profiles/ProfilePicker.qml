@@ -1,25 +1,19 @@
 // "Choose a profile": the console's profiles at start and from the Home
 // overlay, in the manner of a console's user screen: round pictures in a
 // row, the focused one large and ringed with its name and what's particular
-// about it; Playpex's type. It stands on the console's world (ui/world): the
-// black hole sits behind the focused profile, wider than it, and slides
-// sideways with the focus (never up or down); choosing a profile, it swallows
-// it, swells, and leans back to its place at the right edge, where the home
-// has it, so the home comes in on the same picture. The profiles
+// about it, lit from below in its own colour; Playpex's ink and type. The profiles
 // are the Playpex server's: choosing one signs it in on the console
 // (PlaypexClient.signIn: the server checks the PIN), so Playpex TV and every
 // part of the console open with it.
 //
-//   open(from)        shows it, focused on the profile on the console or the last used;
-//                     from: the boot's black hole ({ x, y, r, wake }, px), taken
-//                     where it is; none: it comes from its place at the right edge
+//   open()            shows it, focused on the profile on the console or the last used
 //   done(profile)     a profile signed in; null: going on without one (no server)
 
 import QtQuick
+import QtQuick.Shapes
 import "../theme"
 import "../playpex"
 import "../ps" as Ps
-import "../world" as World
 
 FocusScope {
     id: root
@@ -47,23 +41,18 @@ FocusScope {
 
     visible: opacity > 0
     opacity: active ? 1 : 0
-    // from the boot it is there at once: the same picture
-    property bool instant: false
-    Behavior on opacity { enabled: !root.instant; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
 
     Ps.PsSounds { id: sounds; enabled: root.soundsEnabled }
 
-    function open(from) {
-        root.instant = !!from;
+    function open() {
         root.active = true;
-        root.instant = false;
         root.panel = "";
         root.choosingId = "";
         root.waitedLong = false;
         offlineTimer.restart();
         PlaypexClient.refreshProfiles().catch(() => {});
         root.focusDefault();
-        root.arrive(from);
         entrance.restart();
         main.forceActiveFocus();
     }
@@ -111,7 +100,8 @@ FocusScope {
         PlaypexClient.signIn(p.id, pin).then(profile => {
             root.panel = "";
             sounds.play(sounds.open);
-            root.leaveWith(profile, root.profiles.findIndex(q => q.id === profile.id));
+            leave.profile = profile;
+            leave.restart();
         }).catch(err => {
             root.choosingId = "";
             if (root.panel === "pin") {
@@ -122,7 +112,8 @@ FocusScope {
 
     function goOnWithout() {
         sounds.play(sounds.select);
-        root.leaveWith(null, -1);
+        leave.profile = null;
+        leave.restart();
     }
 
     // Back (B, Escape). Nothing behind it at start; opened from the overlay,
@@ -137,7 +128,8 @@ FocusScope {
         root.lastBack = now;
         if (PlaypexClient.profile) {
             sounds.play(sounds.back);
-            root.leaveWith(PlaypexClient.profile, -1);
+            leave.profile = PlaypexClient.profile;
+            leave.restart();
         } else {
             sounds.play(sounds.edge);
         }
@@ -155,137 +147,6 @@ FocusScope {
         }
         sounds.play(sounds.move);
         root.index = i;
-    }
-
-    // ── the black hole ──
-    // the line of the pictures' centres (tiles at 430, the large picture 250
-    // high; the boot's black hole is born on it)
-    readonly property real lineY: (430 + 125) * root.u
-    readonly property real bigTile: 250 * root.u
-    readonly property real smallTile: 150 * root.u
-    readonly property real gap: 56 * root.u
-    readonly property real pickR: 0.34 * root.height
-    // where profile i's picture centre is once the row has settled with i focused
-    function tileCentreX(i) {
-        const n = Math.max(1, root.count);
-        const w = j => j === root.index ? root.bigTile : root.smallTile;
-        let x = (root.width - (root.bigTile + (n - 1) * root.smallTile + (n - 1) * root.gap)) / 2;
-        for (let j = 0; j < i; j++) x += w(j) + root.gap;
-        return x + w(i) / 2;
-    }
-    // the home's black hole, at rest half off the right edge (world.frag at depth 0)
-    function restHole() {
-        const t = world.time, H = root.height;
-        return {
-            x: root.width / 2 + (root.width / H * 0.5 + 0.12) * H,
-            y: H / 2 - (0.02 + 0.006 * Math.sin(t * 0.37)) * H,
-            r: 0.62 * H * (1 + 0.006 * Math.sin(t * 0.57))
-        };
-    }
-
-    property real holeX: width / 2
-    property real holeY: lineY
-    property real holeR: pickR
-    property real holeWake: 1
-    // it glides to each pick, easing out of where it was and into where it goes
-    NumberAnimation { id: glide; target: root; property: "holeX"; duration: 550; easing.type: Easing.InOutCubic }
-    function follow() {
-        if (root.leaving || arriving.running) return;
-        const x = root.tileCentreX(root.index);
-        if (PlaypexTheme.reduceMotion || !root.visible) { glide.stop(); root.holeX = x; return; }
-        glide.stop();
-        glide.to = x;
-        glide.start();
-    }
-    onIndexChanged: follow()
-    onCountChanged: follow()
-    onWidthChanged: if (!root.leaving) { glide.stop(); root.holeX = root.tileCentreX(root.index); }
-
-    // in: from the boot, where it left it, opening out to frame the row; from
-    // the home, back from its place at the right edge
-    ParallelAnimation {
-        id: arriving
-        property real fromX
-        property real fromY
-        property real fromR
-        NumberAnimation { target: root; property: "holeX"; from: arriving.fromX; to: root.tileCentreX(root.index); duration: 700; easing.type: Easing.InOutCubic }
-        NumberAnimation { target: root; property: "holeY"; from: arriving.fromY; to: root.lineY; duration: 700; easing.type: Easing.InOutCubic }
-        NumberAnimation { target: root; property: "holeR"; from: arriving.fromR; to: root.pickR; duration: 600; easing.type: Easing.OutCubic }
-    }
-    NumberAnimation { id: settle; target: root; property: "holeWake"; to: 1; easing.type: Easing.Linear }
-    function arrive(from) {
-        goAway.stop();
-        root.leaving = false;
-        root.leaveT = 0;
-        root.chosenIndex = -1;
-        glide.stop();
-        settle.stop();
-        const rest = from || root.restHole();
-        root.holeX = rest.x; root.holeY = from ? root.lineY : rest.y; root.holeR = rest.r;
-        root.holeWake = from ? from.wake : 1;
-        if (from && from.wake < 1) {
-            settle.from = from.wake;
-            settle.duration = 900 * (1 - from.wake);
-            settle.start();
-        }
-        if (PlaypexTheme.reduceMotion) {
-            root.holeX = root.tileCentreX(root.index); root.holeY = root.lineY; root.holeR = root.pickR;
-            return;
-        }
-        arriving.fromX = rest.x; arriving.fromY = root.holeY; arriving.fromR = rest.r;
-        arriving.restart();
-    }
-
-    // out: the chosen profile falls into the black hole (it turns, shrinks,
-    // goes), the rest fades; the black hole swells and gulps, then leans back
-    // to its place at the right edge, and the home comes in on it
-    property bool leaving: false
-    property real leaveT: 0
-    property int chosenIndex: -1
-    property var leavingProfile: null
-    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
-    function seg(a, d) { return root.clamp01((root.leaveT - a) / d); }
-    function inQuart(x) { return x * x * x * x; }
-    function outCubic(x) { return 1 - Math.pow(1 - x, 3); }
-    function inOutCubic(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
-    readonly property real chosenScale: leaving ? 1 - inQuart(seg(0.05, 0.45)) : 1
-    readonly property real leaveFade: leaving ? outCubic(seg(0, 0.35)) : 0
-    readonly property real travel: leaving ? inOutCubic(seg(0.62, 1.0)) : 0
-    property var leaveFrom: ({ x: 0, y: 0, r: 0 })
-    readonly property var leaveHole: {
-        if (!root.leaving) return null;
-        const rest = root.restHole(), f = root.leaveFrom;
-        const r0 = f.r * (1 + 0.12 * root.outCubic(root.seg(0.2, 0.35)));
-        return {
-            x: f.x + (rest.x - f.x) * root.travel,
-            y: f.y + (rest.y - f.y) * root.travel,
-            r: r0 * Math.pow(rest.r / r0, root.travel),
-            wake: root.leaveT >= 0.5 ? root.seg(0.5, 0.7) : 1
-        };
-    }
-    function leaveWith(profile, tileIndex) {
-        glide.stop(); arriving.stop(); settle.stop();
-        root.leavingProfile = profile;
-        root.chosenIndex = tileIndex;
-        root.leaveFrom = { x: root.holeX, y: root.holeY, r: root.holeR };
-        root.leaveT = 0;
-        root.leaving = true;
-        if (PlaypexTheme.reduceMotion) { root.leaveT = 1.62; root.finishLeave(); return; }
-        leave.restart();
-    }
-    NumberAnimation { id: leave; target: root; property: "leaveT"; from: 0; to: 1.62; duration: 1620; onFinished: root.finishLeave() }
-    // the home comes in over the same picture, then this goes
-    function finishLeave() {
-        const h = root.leaveHole;
-        root.holeX = h.x; root.holeY = h.y; root.holeR = h.r;
-        root.done(root.leavingProfile);
-        goAway.restart();
-    }
-    Timer {
-        id: goAway
-        interval: PlaypexTheme.reduceMotion ? 0 : 400
-        // (what left stays gone while this fades: open() resets it)
-        onTriggered: root.active = false
     }
 
     // the keys of the screen itself; a panel (PIN pad, editor) takes the
@@ -315,23 +176,85 @@ FocusScope {
         }
     }
 
-    // ── the ground: the console's world, its black hole placed here ──
-    readonly property var focusedProfile: root.index < root.profiles.length ? root.profiles[root.index] : null
-    World.World {
-        id: world
-        objectName: "pickerWorld"
+    // ── the ground: the theme's (docs/themes.md: the eclipse, the same one the
+    // boot handed over), else Playpex's ink; lit from below by the focused profile ──
+    readonly property bool themed: !!Themes.current.ground
+    Rectangle {
+        objectName: "pickerInk"
         anchors.fill: parent
+        visible: !root.themed
+        color: PlaypexTheme.surfaceBg
+    }
+    ThemeGround {
+        objectName: "pickerGround"
+        anchors.fill: parent
+        visible: root.themed
+        theme: Themes.current
         running: root.visible
-        placed: true
-        holeCentre: root.leaveHole ? Qt.point(root.leaveHole.x, root.leaveHole.y) : Qt.point(root.holeX, root.holeY)
-        holeRadius: root.leaveHole ? root.leaveHole.r : root.holeR
-        wake: root.leaveHole ? root.leaveHole.wake : root.holeWake
+    }
+
+    // the focused profile's colour, a wide soft light rising behind the row
+    // and following the focus (the one bold thing here; it breathes slowly)
+    readonly property var focusedProfile: root.index < root.profiles.length ? root.profiles[root.index] : null
+    Item {
+        id: aura
+        anchors.fill: parent
+        property color tint: root.state_ === "offline" ? PlaypexTheme.grey4
+            : root.focusedProfile ? ConsoleTheme.avatarColor(root.focusedProfile.avatar) : ConsoleTheme.accent
+        Behavior on tint { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
+        property real centerX: {
+            const t = tileRepeater.count >= 0 ? root.tileAt(root.index) : null;
+            return t ? tiles.x + t.x + t.width / 2 : root.width / 2;
+        }
+        Behavior on centerX { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        property real breath: 1
+        // over a theme's ground the aura is half as strong: light from the
+        // avatar, not a second wash
+        readonly property real strength: root.themed ? 0.5 : 1
+        SequentialAnimation on breath {
+            running: root.visible && !PlaypexTheme.reduceMotion
+            loops: Animation.Infinite
+            NumberAnimation { to: 1.08; duration: 5200; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 5200; easing.type: Easing.InOutSine }
+        }
+
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: 0
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: aura.centerX
+                    centerY: root.height * 0.78
+                    centerRadius: root.width * 0.42 * aura.breath
+                    focalX: centerX
+                    focalY: centerY
+                    GradientStop { objectName: "auraFirstStop"; position: 0; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.42 * aura.strength) }
+                    GradientStop { position: 0.45; color: Qt.rgba(aura.tint.r, aura.tint.g, aura.tint.b, 0.12 * aura.strength) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                startX: 0; startY: 0
+                PathLine { x: root.width; y: 0 }
+                PathLine { x: root.width; y: root.height }
+                PathLine { x: 0; y: root.height }
+                PathLine { x: 0; y: 0 }
+            }
+        }
+        // the top stays ink, so the words read
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: PlaypexTheme.surfaceBg }
+                GradientStop { position: 0.35; color: Qt.rgba(0.078, 0.078, 0.078, 0.6) }
+                GradientStop { position: 0.6; color: "transparent" }
+            }
+        }
     }
 
     // ── top: the mark, the clock ──
     Image {
         id: mark
-        opacity: 1 - root.leaveFade
         x: 120 * root.u
         y: 64 * root.u
         height: 40 * root.u
@@ -342,7 +265,6 @@ FocusScope {
     }
     Text {
         id: clock
-        opacity: 1 - root.leaveFade
         anchors.right: parent.right
         anchors.rightMargin: 120 * root.u
         anchors.verticalCenter: mark.verticalCenter
@@ -370,7 +292,6 @@ FocusScope {
 
         Column {
             id: heading
-            opacity: 1 - root.leaveFade
             anchors.horizontalCenter: parent.horizontalCenter
             y: 210 * root.u
             spacing: 18 * root.u
@@ -489,10 +410,8 @@ FocusScope {
         width: size
         height: big + 150 * root.u
         Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        readonly property bool chosen: root.leaving && root.chosenIndex === tileIndex
-        opacity: root.leaving && !chosen ? 0.25 * (1 - root.leaveFade)
-            : root.choosingId !== "" && !choosing ? 0.25 : 1
-        Behavior on opacity { enabled: !root.leaving; NumberAnimation { duration: 260 } }
+        opacity: root.choosingId !== "" && !choosing ? 0.25 : 1
+        Behavior on opacity { NumberAnimation { duration: 260 } }
 
         Item {
             id: picture
@@ -500,12 +419,9 @@ FocusScope {
             y: (tile.big - height) / 2
             width: tile.size
             height: width
-            // chosen: it falls into the black hole, turning as it goes
-            scale: tile.chosen ? 1.1 * root.chosenScale : tile.choosing ? 1.1 : 1
-            rotation: tile.chosen ? -120 * (1 - root.chosenScale) : 0
-            opacity: tile.chosen ? 1 - Math.pow(1 - root.chosenScale, 2) : 1
+            scale: tile.choosing ? 1.1 : 1
             Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-            Behavior on scale { enabled: !root.leaving; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
             // the ring: white, a little away from the picture
             Rectangle {
@@ -557,7 +473,6 @@ FocusScope {
 
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            opacity: tile.chosen ? 1 - root.outCubic(root.seg(0, 0.2)) : 1
             y: tile.big + 36 * root.u
             spacing: 10 * root.u
 
@@ -598,13 +513,6 @@ FocusScope {
 
         MouseArea {
             anchors.fill: parent
-            // the pointer picks as the arrows do
-            hoverEnabled: true
-            onEntered: {
-                if (root.leaving || root.choosingId !== "" || root.panel !== "" || root.index === tile.tileIndex) return;
-                sounds.play(sounds.move);
-                root.index = tile.tileIndex;
-            }
             onClicked: {
                 main.forceActiveFocus();
                 if (root.index === tile.tileIndex) root.choose(tile.tileIndex);
@@ -646,5 +554,19 @@ FocusScope {
         id: entrance
         NumberAnimation { target: rise; property: "y"; from: 30 * root.u; to: 0; duration: 600; easing.type: Easing.OutCubic }
         NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: 500; easing.type: Easing.OutCubic }
+        NumberAnimation { target: aura; property: "opacity"; from: 0; to: 1; duration: 1200; easing.type: Easing.OutCubic }
+    }
+    // out: the chosen picture grows (Tile.choosing), then everything fades
+    SequentialAnimation {
+        id: leave
+        property var profile: null
+        PauseAnimation { duration: 420 }
+        ScriptAction {
+            script: {
+                root.active = false;
+                root.choosingId = "";
+                root.done(leave.profile);
+            }
+        }
     }
 }
