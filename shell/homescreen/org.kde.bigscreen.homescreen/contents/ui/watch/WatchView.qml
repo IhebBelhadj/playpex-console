@@ -7,7 +7,8 @@
 // the rows, the chips and the spotlight leave upward and the focused title is
 // told at the top left (WatchHeader: its name, what it is, its genres, its
 // story, as Playpex TV's title info), the rows below it.
-// No backdrop behind Watch: the home's plain ground.
+// Behind the header, the title's backdrop (PsHome draws it); on the chips and
+// the spotlight, the home's plain ground.
 //
 // Up / Down between the chips, the spotlight and the rows; Left / Right in
 // them; Up from the chips: the top bar (`exitUp`). A opens a title's page
@@ -33,8 +34,8 @@ FocusScope {
     signal exitUp()
     signal titleRequested(var title)
 
-    // nothing behind Watch: the plain home (kept for PsHome, always empty)
-    readonly property url backdrop: ""
+    // behind the header in the rows: the focused title's backdrop (PsHome draws it)
+    readonly property url backdrop: headerShown && current && current.backdrop ? current.backdrop : ""
     readonly property color tint: current && current.tint ? current.tint : Qt.rgba(1, 1, 1, 0.2)
     // Back: from the rows to the spotlight, the spotlight to its first page
     readonly property bool canGoBack: area === "rows"

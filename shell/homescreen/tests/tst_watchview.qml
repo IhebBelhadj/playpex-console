@@ -130,6 +130,18 @@ Item {
             verify(!v.headerShown);
             tryCompare(h, "opacity", 0, 1000);
         }
+        // the focused title's backdrop behind the header, only in the rows
+        function test_backdrop_only_in_the_rows() {
+            const v = make();
+            compare(String(v.backdrop), "");
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10
+            compare(String(v.backdrop), String(v.current.backdrop));
+            verify(String(v.backdrop).length > 0);
+            keyClick(Qt.Key_Up);
+            keyClick(Qt.Key_Up);
+            compare(String(v.backdrop), "");
+        }
         // details are kept by title: one arriving for another never shows here
         function test_header_details_by_key() {
             const v = make();
