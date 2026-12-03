@@ -69,3 +69,21 @@ function remember(history, n, max) {
     var entry = Object.assign({}, n, { at: Date.now(), unread: true });
     return [entry].concat(history.filter(function (h) { return h.key !== n.key; })).slice(0, max);
 }
+
+// an app's notification (freedesktop: apps, KDE Connect's phone ones), as a
+// card: {id, summary, body, appName, appIcon, critical}. Its body may carry
+// a little markup: the words only.
+function fromApp(a) {
+    var body = String(a.body || "").replace(/<[^>]*>/g, "")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"")
+        .replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
+    return normalize({
+        key: "app:" + a.id,
+        kind: "app",
+        title: a.summary || a.appName || "",
+        text: body,
+        source: a.appName || "",
+        icon: a.appIcon || "",
+        important: !!a.critical
+    });
+}

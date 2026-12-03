@@ -169,6 +169,8 @@ ContainmentItem {
         soundEnabled: BigscreenShell.Settings.navigationSoundEnabled
         translate: (s) => i18n(s)
     }
+    // apps' notifications (and the phone's, through KDE Connect)
+    AppFeed {}
     DeviceFeed {
         id: deviceFeed
         translate: (s) => i18n(s)

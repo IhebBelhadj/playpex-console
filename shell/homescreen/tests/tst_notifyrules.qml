@@ -56,4 +56,24 @@ TestCase {
         g = Rules.remember(g, { key: "k" }, 30);
         compare(g.length, 1);
     }
+
+    // Task 7: an app's notification (freedesktop: apps, KDE Connect)
+    function test_from_app_strips_markup() {
+        const n = Rules.fromApp({ id: 7, summary: "Mum", body: "<b>Mum</b>: dinner &amp; film?", appName: "KDE Connect", appIcon: "kdeconnect", critical: false });
+        compare(n.text, "Mum: dinner & film?");
+        compare(n.kind, "app");
+        compare(n.key, "app:7");
+        compare(n.source, "KDE Connect");
+        compare(n.icon, "kdeconnect");
+    }
+    function test_from_app_critical_is_important() {
+        verify(Rules.fromApp({ id: 1, summary: "A", critical: true }).important);
+        verify(!Rules.fromApp({ id: 1, summary: "A", critical: false }).important);
+    }
+    function test_from_app_falls_back_to_app_name() {
+        compare(Rules.fromApp({ id: 1, summary: "", appName: "KDE Connect" }).title, "KDE Connect");
+    }
+    function test_from_app_trims() {
+        compare(Rules.fromApp({ id: 1, summary: "A", body: "No room left\n" }).text, "No room left");
+    }
 }
