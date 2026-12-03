@@ -7,6 +7,7 @@
 // stops for `grace`: a restart, or the session's first seconds, say nothing.
 
 import QtQuick
+import QtWebSockets
 import "../playpex"
 
 Item {
@@ -41,6 +42,7 @@ Item {
 
     function onlineChanged(isOnline) {
         feed.answering = isOnline;
+        if (!isOnline) feed.setPlaying({});
         if (isOnline) {
             lost.stop();
             feed.onlineSince = Date.now();
@@ -63,10 +65,30 @@ Item {
         }
     }
 
+    // the films playing here, by session id: session.started carries the
+    // address, session.ended only the id. Quiet while any plays; the server
+    // gone or the events' socket reopened forgets them (an "ended" may have
+    // been missed meanwhile), so the console is never left quiet for good
     readonly property var here: ["127.0.0.1", "::1", "::ffff:127.0.0.1"]
+    property var playingHere: ({})
+    function setPlaying(map) {
+        feed.playingHere = map;
+        Notify.quiet = Object.keys(map).length > 0;
+    }
+    function socketReopened() { feed.setPlaying({}); }
     function event(topic, data) {
-        if (topic === "session.started" || topic === "session.ended") {
-            if (data && feed.here.indexOf(data.address) >= 0) Notify.quiet = topic === "session.started";
+        if (topic === "session.started") {
+            if (data && data.id && feed.here.indexOf(data.address) >= 0) {
+                const m = Object.assign({}, feed.playingHere);
+                m[data.id] = true;
+                feed.setPlaying(m);
+            }
+        } else if (topic === "session.ended") {
+            if (data && data.id && feed.playingHere[data.id]) {
+                const m = Object.assign({}, feed.playingHere);
+                delete m[data.id];
+                feed.setPlaying(m);
+            }
         } else if (topic === "plugin.notification") {
             const p = PlaypexClient.profile;
             if (!p || !data || data.profileId !== p.id) return;
@@ -87,6 +109,7 @@ Item {
         feed.onlineSince = 0;
         feed.answering = false;
         feed.lostSaid = false;
+        feed.playingHere = ({});
     }
 
     Connections {
@@ -97,5 +120,10 @@ Item {
         function onDownloadFailed(d) { feed.downloadFailed(d); }
         function onOnlineChanged() { feed.onlineChanged(PlaypexClient.online); }
         function onEvent(topic, data) { feed.event(topic, data); }
+    }
+    Connections {
+        target: PlaypexClient.socket
+        enabled: feed.wired
+        function onStatusChanged() { if (PlaypexClient.socket.status === WebSocket.Open) feed.socketReopened(); }
     }
 }

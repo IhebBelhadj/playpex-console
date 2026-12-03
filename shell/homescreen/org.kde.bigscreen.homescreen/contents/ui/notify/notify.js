@@ -35,6 +35,7 @@ function enqueue(queue, n) {
 }
 
 function coalesce(queue, t) {
+    // a card already merged carries its members: they count, not the card
     var out = [], firstOf = {}, members = {};
     queue.forEach(function (q) {
         if (!q.group) { out.push(q); return; }
@@ -43,7 +44,7 @@ function coalesce(queue, t) {
             members[q.group] = [];
             out.push(q);
         }
-        members[q.group].push(q);
+        members[q.group] = members[q.group].concat(q.members || [q]);
     });
     Object.keys(members).forEach(function (g) {
         var m = members[g];
@@ -52,6 +53,7 @@ function coalesce(queue, t) {
         merged.title = t.groupTitle(g, m.length);
         merged.text = m.map(function (x) { return x.text || x.title; }).join(", ");
         merged.key = "group:" + g;
+        merged.members = m;
         out[firstOf[g]] = merged;
     });
     return out;

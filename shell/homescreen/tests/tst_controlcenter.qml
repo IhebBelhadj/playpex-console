@@ -156,7 +156,7 @@ Item {
             compare(openedSpy.count, 1);
             const list = findChild(cc, "notifList");
             verify(list.visible);
-            compare(list.shownCount, 4, "four fit above the panel");
+            compare(findChild(cc, "notifView").count, 5);
         }
 
         function test_activate_entry() {
@@ -173,6 +173,45 @@ Item {
             keyClick(Qt.Key_Return);
             keyClick(Qt.Key_X);
             compare(clearedSpy.count, 1);
+        }
+
+        // review I2: the controller's X comes in as the menu key
+        function test_clear_with_controller_x() {
+            const cc = openList();
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_MenuKB);
+            compare(clearedSpy.count, 1);
+        }
+
+        // review I3: long cards scroll inside the space above the panel
+        function test_long_cards_stay_above_the_panel() {
+            const long = [];
+            for (let i = 0; i < 6; i++)
+                long.push({ key: "k" + i, kind: "app", source: "KDE Connect", title: "Mum " + i, text: "word ".repeat(60) });
+            const cc = openList({ notifications: long });
+            keyClick(Qt.Key_Return);
+            wait(400);
+            const list = findChild(cc, "notifList"), view = findChild(cc, "notifView");
+            verify(list.y + list.height <= cc.height - 500 + 1, "bottom " + (list.y + list.height));
+            verify(view.clip);
+            for (let i = 0; i < 5; i++) keyClick(Qt.Key_Down);
+            wait(400);
+            const it = view.currentItem;
+            compare(view.currentIndex, 5);
+            verify(it.y - view.contentY >= -1, "top in view");
+            verify(it.y + it.height - view.contentY <= view.height + 1, "bottom in view");
+        }
+
+        // review I4: a card with nothing to open stays in the list
+        function test_no_action_stays() {
+            const cc = openList();
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Return);          // "Controller connected": no action
+            compare(notifSpy.count, 0);
+            verify(cc.listOpen);
+            verify(!cc.hints.some(h => h.label === "Open"), "no Open hint for it");
+            keyClick(Qt.Key_Down);            // "Download finished": opens Downloads
+            verify(cc.hints.some(h => h.label === "Open"));
         }
 
         function test_back_from_list() {

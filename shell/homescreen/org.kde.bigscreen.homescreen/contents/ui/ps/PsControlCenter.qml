@@ -130,10 +130,9 @@ FocusScope {
         const h = [];
         const t = translate;
         if (root.listOpen) {
-            if (root.notifications.length) {
-                h.push({ button: "A", label: t("Open") });
-                h.push({ button: "X", label: t("Clear all") });
-            }
+            const n = root.notifications[notifList.index];
+            if (n && n.action) h.push({ button: "A", label: t("Open") });
+            if (root.notifications.length) h.push({ button: "X", label: t("Clear all") });
             h.push({ button: "B", label: t("Back") });
         } else if (tray.activeFocus) {
             h.push({ button: "A", label: tray.onDownloads ? t("Open downloads") : tray.adjusting ? t("Done")
@@ -1048,11 +1047,6 @@ FocusScope {
         height: panel.y - y - 24 * root.u
 
         property int index: 0
-        // as many as fit above the panel, the focused one always among them
-        readonly property int fits: 4
-        readonly property int first: Math.max(0, Math.min(index - fits + 1, root.notifications.length - fits))
-        readonly property var window: root.notifications.slice(Math.max(0, first), Math.max(0, first) + fits)
-        readonly property int shownCount: window.length
 
         Keys.onUpPressed: {
             if (index > 0) { sounds.play(sounds.move); index--; } else sounds.play(sounds.edge);
@@ -1062,14 +1056,20 @@ FocusScope {
         }
         Keys.onLeftPressed: sounds.play(sounds.edge)
         Keys.onRightPressed: sounds.play(sounds.edge)
-        Keys.onReturnPressed: (event) => {
+        // A: what it's about (a download's: Downloads); one with nothing to
+        // open stays where it is
+        function activate() {
             const n = root.notifications[index];
-            if (event.isAutoRepeat || !n) return;
+            if (!n || !n.action) {
+                sounds.play(sounds.edge);
+                return;
+            }
             sounds.play(sounds.select);
             root.notificationActivated(n);
         }
+        Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) activate(); }
         Keys.onPressed: (event) => {
-            if (event.key === Qt.Key_X && !event.isAutoRepeat && root.notifications.length) {
+            if ((InputMode.isX(event.key) || event.key === Qt.Key_X) && !event.isAutoRepeat && root.notifications.length) {
                 sounds.play(sounds.back);
                 root.notificationsCleared();
                 notifList.index = 0;
@@ -1077,37 +1077,51 @@ FocusScope {
             }
         }
 
-        Column {
+        // as many as fit above the panel; the rest scroll, the focused one
+        // always in view (the ring sits 7u outside its card: room kept for it)
+        ListView {
+            id: view
+            objectName: "notifView"
+            anchors.fill: parent
+            anchors.margins: -8 * root.u
+            topMargin: 8 * root.u
+            bottomMargin: 8 * root.u
+            clip: true
+            interactive: false
             spacing: 12 * root.u
-            Repeater {
-                model: notifList.window
-                Item {
-                    required property var modelData
-                    required property int index
-                    readonly property bool focused: notifList.first + index === notifList.index && notifList.activeFocus
-                    width: entry.width
-                    height: entry.height
-                    NotifyUi.NotifyBanner {
-                        id: entry
-                        u: root.u
-                        still: true
-                        notification: parent.modelData
-                        opacity: parent.focused ? 1 : 0.72
-                    }
-                    // the focus: a white ring just outside the card
-                    Rectangle {
-                        visible: parent.focused
-                        anchors.fill: entry
-                        anchors.margins: -7 * root.u
-                        radius: 18 * root.u + 7 * root.u
-                        color: "transparent"
-                        border.width: 3 * root.u
-                        border.color: PlaypexTheme.white
-                    }
-                    MouseArea {
-                        anchors.fill: entry
-                        onClicked: root.notificationActivated(parent.modelData)
-                    }
+            model: root.notifications
+            currentIndex: notifList.index
+            highlightFollowsCurrentItem: false
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            Behavior on contentY { enabled: !PlaypexTheme.reduceMotion; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            delegate: Item {
+                required property var modelData
+                required property int index
+                readonly property bool focused: index === notifList.index && notifList.activeFocus
+                width: view.width
+                height: entry.height
+                NotifyUi.NotifyBanner {
+                    id: entry
+                    x: 8 * root.u
+                    u: root.u
+                    still: true
+                    notification: parent.modelData
+                    opacity: parent.focused ? 1 : 0.72
+                }
+                // the focus: a white ring just outside the card
+                Rectangle {
+                    visible: parent.focused
+                    anchors.fill: entry
+                    anchors.margins: -7 * root.u
+                    radius: 18 * root.u + 7 * root.u
+                    color: "transparent"
+                    border.width: 3 * root.u
+                    border.color: PlaypexTheme.white
+                }
+                MouseArea {
+                    anchors.fill: entry
+                    onClicked: { notifList.index = parent.index; notifList.activate(); }
                 }
             }
         }

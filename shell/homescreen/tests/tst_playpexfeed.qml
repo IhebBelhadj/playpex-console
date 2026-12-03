@@ -65,12 +65,35 @@ Item {
             compare(Notify.history.length, 0);
         }
 
+        // the server's real payloads: session.started carries the address,
+        // session.ended only {id, deviceId, infoHash, ref}
         function test_playing_here_is_quiet() {
-            feed.event("session.started", { address: "127.0.0.1" });
+            feed.event("session.started", { id: "s1", address: "127.0.0.1" });
             verify(Notify.quiet);
-            feed.event("session.ended", { address: "127.0.0.1" });
+            feed.event("session.ended", { id: "s1", deviceId: "d", infoHash: null, ref: "x" });
             verify(!Notify.quiet);
-            feed.event("session.started", { address: "192.168.1.5" });
+            feed.event("session.started", { id: "s2", address: "192.168.1.5" });
+            verify(!Notify.quiet);
+        }
+
+        function test_overlapping_sessions() {
+            feed.event("session.started", { id: "s1", address: "::1" });
+            feed.event("session.started", { id: "s2", address: "::1" });
+            feed.event("session.ended", { id: "s1" });
+            verify(Notify.quiet, "the next episode still plays");
+            feed.event("session.ended", { id: "s2" });
+            verify(!Notify.quiet);
+        }
+
+        function test_server_gone_ends_quiet() {
+            feed.event("session.started", { id: "s1", address: "127.0.0.1" });
+            feed.onlineChanged(false);
+            verify(!Notify.quiet);
+        }
+
+        function test_socket_reopen_ends_quiet() {
+            feed.event("session.started", { id: "s1", address: "127.0.0.1" });
+            feed.socketReopened();
             verify(!Notify.quiet);
         }
 

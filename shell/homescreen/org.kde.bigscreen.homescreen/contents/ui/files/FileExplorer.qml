@@ -49,9 +49,12 @@ FocusScope {
     // while, at the bottom (notify/ActionToast.qml)
     property string message: ""
     property bool messageIsError: false
+    // said, then let go: the same words again are said again
     onMessageChanged: {
-        if (root.message) toast.show(root.message, root.messageIsError);
+        if (!root.message) return;
+        toast.show(root.message, root.messageIsError);
         root.messageIsError = false;
+        root.message = "";
     }
     property string pendingTheme: ""
 

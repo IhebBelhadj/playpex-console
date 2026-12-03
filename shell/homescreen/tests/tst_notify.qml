@@ -76,4 +76,14 @@ TestCase {
         Notify.markAllRead();
         compare(Notify.unread, 0);
     }
+
+    // review I1: finished downloads coming one by one while a card shows
+    function test_group_grows_one_by_one() {
+        Notify.post({ title: "Busy" });
+        for (const t of ["A", "B", "C", "D"])
+            Notify.post({ key: "dl:" + t, group: "dl-done", title: "Download finished", text: t });
+        compare(Notify.queue.length, 1);
+        compare(Notify.queue[0].title, "4 downloads finished");
+        compare(Notify.queue[0].text, "A, B, C, D");
+    }
 }
