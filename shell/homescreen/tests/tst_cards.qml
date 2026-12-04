@@ -3,6 +3,7 @@
 import QtQuick
 import QtTest
 import "../org.kde.bigscreen.homescreen/contents/ui/homeoverlay/cards.js" as Cards
+import "../org.kde.bigscreen.homescreen/contents/ui/ps/glyphs.js" as Glyphs
 
 TestCase {
     name: "Cards"
@@ -40,6 +41,38 @@ TestCase {
 
     function test_console_app_keeps_its_glyph() {
         compare(Cards.cardFor({ appId: "playpex-tv", name: "Playpex TV", pid: 6 }, entries, "").glyph, "media");
+    }
+
+    // apps show their line icon as on the home's Apps row, not the old art
+    // with the name drawn in it; a look the user chose, and games, keep theirs
+    function test_apps_never_show_their_old_poster() {
+        const art = [
+            { id: "playpex-tv.desktop", name: "Media Manager", category: "apps", poster: "file:///art/playpex-tv/poster.jpg" },
+            { id: "playpex-files", name: "Files", category: "apps", poster: "file:///art/playpex-files/poster.jpg" },
+            { id: "vacuumtube.desktop", name: "YouTube", category: "apps", poster: "file:///art/vacuumtube/poster.jpg" },
+            { id: "steam.desktop", name: "Steam", category: "games", poster: "file:///art/steam/poster.jpg" },
+            { id: "my-app.desktop", name: "Mine", category: "apps", poster: "file:///mine.jpg", customLook: true }
+        ];
+        let c = Cards.cardFor({ appId: "playpex-tv", name: "Playpex TV", pid: 1 }, art, "");
+        compare(c.poster, "");
+        compare(c.glyph, "media");
+        compare(c.name, "Media Manager");
+        c = Cards.cardFor({ appId: "playpex-files", name: "Files", pid: 2 }, art, "");
+        compare(c.poster, "");
+        compare(c.glyph, "files");
+        c = Cards.cardFor({ appId: "vacuumtube", name: "VacuumTube", pid: 3 }, art, "");
+        compare(c.poster, "");
+        compare(c.glyph, "video");
+        compare(Cards.cardFor({ appId: "steam", name: "Steam", pid: 4 }, art, "").poster, "file:///art/steam/poster.jpg");
+        compare(Cards.cardFor({ appId: "my-app", name: "Mine", pid: 5 }, art, "").poster, "file:///mine.jpg");
+    }
+
+    // the Library's tiles and the overlay's cards share it (ps/glyphs.js face)
+    function test_face_app_icon_game_picture() {
+        compare(Glyphs.face({ id: "playpex-downloads", category: "apps", poster: "file:///p.jpg" }), { poster: "", glyph: "downloads" });
+        compare(Glyphs.face({ id: "org.kde.dolphin.desktop", name: "Dolphin", category: "apps", poster: "" }), { poster: "", glyph: "folder" });
+        compare(Glyphs.face({ id: "celeste", category: "games", poster: "file:///c.jpg" }), { poster: "file:///c.jpg", glyph: "" });
+        compare(Glyphs.face({ id: "playpex-tv.desktop", category: "apps", poster: "file:///m.jpg", customLook: true }), { poster: "file:///m.jpg", glyph: "" });
     }
 
     function test_unknown_app_gets_glyph() {

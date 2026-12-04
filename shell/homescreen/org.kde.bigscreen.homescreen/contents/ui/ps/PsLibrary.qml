@@ -5,6 +5,7 @@
 // closes (the home asks back()).
 
 import QtQuick
+import "glyphs.js" as Glyphs
 import "../theme"
 import org.kde.kirigami as Kirigami
 
@@ -267,8 +268,11 @@ FocusScope {
                     height: width
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: grid.cellHeight * 0.08
+                    // an app's line icon on glass, a game's picture (ps/glyphs.js)
+                    readonly property var face: Glyphs.face(cell.modelData)
                     iconSource: cell.modelData.icon
-                    poster: cell.modelData.poster || ""
+                    poster: face.poster
+                    glyph: face.glyph
                     running: !!cell.modelData.running
                     current: cell.current
                     scale: cell.current ? 1.08 : 1

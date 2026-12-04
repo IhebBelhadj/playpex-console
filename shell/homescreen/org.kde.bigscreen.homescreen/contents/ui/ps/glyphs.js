@@ -36,3 +36,12 @@ function appGlyph(app) {
 function glyphFor(app) {
     return own(app.id) || appGlyph(app);
 }
+
+// what an app's tile shows outside the home's rows (the Library, the Home
+// overlay): a game, or a look the user chose, its picture; any other app its
+// line icon, as on the Apps row (an app's built-in art is an old picture with
+// its name drawn in it, the name already written beside the tile)
+function face(app) {
+    const picture = !!app.poster && (!!app.customLook || (app.category !== "apps" && !own(app.id)));
+    return picture ? { poster: app.poster, glyph: "" } : { poster: "", glyph: glyphFor(app) };
+}

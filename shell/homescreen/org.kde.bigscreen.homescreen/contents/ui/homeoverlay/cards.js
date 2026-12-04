@@ -47,9 +47,6 @@ function cardFor(task, entries, slug) {
         const own = Glyphs.own(String(task.appId || "")) || Glyphs.own(bare(task.appId));
         return { name: task.name, poster: "", glyph: own || Glyphs.appGlyph({ id: task.appId, icon: "", name: task.name }) };
     }
-    return {
-        name: entry.name || task.name,
-        poster: entry.poster || "",
-        glyph: entry.poster ? "" : Glyphs.glyphFor(entry)
-    };
+    const f = Glyphs.face(entry);
+    return { name: entry.name || task.name, poster: f.poster, glyph: f.glyph };
 }
