@@ -19,4 +19,6 @@ install -m644 "$TV/assets/icons/logo.svg" "$PKG/brand/mark.svg"
 for icon in lock plus edit keyboardDelete spacebar tick back download pause play folder film; do
     [ -f "$TV/assets/icons/$icon.svg" ] && install -m644 "$TV/assets/icons/$icon.svg" "$PKG/icons/"
 done
+# the IMDb logo Playpex TV draws its IMDb ratings with (px-score): Watch's too
+install -m644 "$TV/assets/icons/imdbsvg.svg" "$PKG/icons/imdb.svg"
 echo "copied $(ls "$PKG/avatars" | wc -l) avatars, $(ls "$PKG/icons" | wc -l) icons and the mark"
