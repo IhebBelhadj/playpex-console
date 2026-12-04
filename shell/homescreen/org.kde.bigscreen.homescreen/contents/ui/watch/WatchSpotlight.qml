@@ -1,10 +1,12 @@
 // Watch's spotlight, in the TV home layout: a few titles, one at a time, on a
 // large rounded banner: the backdrop, a dark ramp from the left, the name,
-// what it is, its story, and the page dots. It turns the page by itself
+// what it is (its score as the header's: IMDb's once known), its story told
+// short, and the page dots. It turns the page by itself
 // (`interval`, while `running`); Left / Right turn it (WatchView); A opens it.
 
 import QtQuick
 import "cover.js" as Cover
+import "header.js" as Header
 import "../theme"
 
 Item {
@@ -17,6 +19,7 @@ Item {
     property bool running: false
     property int interval: 8000
     property var translate: function (s) { return s; }
+    property var ratings: ({})          // WatchView's IMDb ratings, by title (header.js key)
 
     signal activated(var entry)
 
@@ -151,30 +154,29 @@ Item {
             font.family: ConsoleTheme.displayFont
             font.weight: Font.ExtraBold
             font.variableAxes: ({ "wght": 800 })
-            font.pixelSize: Math.round(64 * spot.u)
-            font.letterSpacing: -0.03 * Math.round(64 * spot.u)
+            font.pixelSize: Math.round(56 * spot.u)
+            font.letterSpacing: -0.03 * Math.round(56 * spot.u)
+        }
+        WatchMeta {
+            objectName: "spotlightMeta"
+            logoName: "spotlightImdb"
+            u: spot.u
+            parts: Header.metaParts(spot.shown, null, spot.translate, spot.shown ? spot.ratings[Header.key(spot.shown)] || null : null)
+            pixelSize: Math.round(22 * spot.u)
         }
         Text {
+            objectName: "spotlightStory"
+            width: Math.min(parent.width, 780 * spot.u)
             visible: text.length > 0
-            text: spot.shown ? spot.shown.meta || "" : ""
-            color: PlaypexTheme.colorTextMuted
-            font.family: PlaypexTheme.fontBook
-            font.weight: PlaypexTheme.fontBookWeight
-            font.pixelSize: Math.round(24 * spot.u)
-            font.features: { "tnum": 1 }
-        }
-        Text {
-            width: Math.min(parent.width, 820 * spot.u)
-            visible: text.length > 0
-            text: spot.shown ? spot.shown.overview || "" : ""
+            text: Header.shortStory(spot.shown ? spot.shown.overview || "" : "", Header.STORY_CHARS)
             color: PlaypexTheme.colorTextSecondary
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            lineHeight: 1.15
+            lineHeight: 1.2
             font.family: PlaypexTheme.fontBook
             font.weight: PlaypexTheme.fontBookWeight
-            font.pixelSize: Math.round(24 * spot.u)
+            font.pixelSize: Math.round(22 * spot.u)
         }
         Item { width: 1; height: 12 * spot.u }
         // the page dots

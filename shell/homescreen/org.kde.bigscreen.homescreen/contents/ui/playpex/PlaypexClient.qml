@@ -363,6 +363,10 @@ QtObject {
     function title(mediaType, tmdbId) {
         return get("/catalog/titles/" + mediaType + "/" + tmdbId);
     }
+    // a title's IMDb rating ({id, rating, votes}; rating null when unrated)
+    function imdb(imdbId) {
+        return get("/imdb/" + imdbId);
+    }
     function season(tmdbId, number) {
         return get("/catalog/titles/tv/" + tmdbId + "/seasons/" + number);
     }
