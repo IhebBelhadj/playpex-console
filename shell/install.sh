@@ -243,6 +243,12 @@ cp -r "$HERE/homescreen/org.kde.bigscreen.homescreen" "$HOME_PKG"
 chown -R "$TV_USER:$TV_USER" "$HOME_PKG"
 rm -rf "$TV_HOME/.cache/plasmashell/qmlcache"
 
+step "Notifications: the console's own, at the top right (no other daemon's)"
+# other desktops' notification daemons (swaync, dunst, mako) would take the
+# name first; for $TV_USER it waits for the home (shell/notify/claim-notifications.sh)
+"$HERE/notify/claim-notifications.sh" "$TV_HOME"
+chown -R "$TV_USER:$TV_USER" "$TV_HOME/.local/share/dbus-1" "$TV_HOME/.config/systemd"
+
 step "Downloads: the Playpex server opens magnet links and .torrent files (for $TV_USER and $OWNER)"
 install -m755 "$HERE/downloads/playpex-open-torrent" /usr/local/bin/playpex-open-torrent
 install -m644 "$HERE/downloads/playpex-open-torrent.desktop" /usr/share/applications/playpex-open-torrent.desktop
