@@ -12,7 +12,7 @@ Item {
     height: 1080
 
     function title(id, type) {
-        return { mediaType: type || "movie", tmdbId: id, title: "Title " + id, year: 2024, overview: "Story " + id,
+        return { mediaType: type || "movie", tmdbId: id, title: "Title " + id, year: 2024, overview: "Story " + id, voteAverage: 7.5,
                  posterPath: "http://127.0.0.1:9/p" + id + ".jpg", backdropPath: "http://127.0.0.1:9/b" + id + ".jpg" };
     }
     function bare(id) { return { mediaType: "movie", tmdbId: id, title: "Bare " + id, posterPath: "http://127.0.0.1:9/p" + id + ".jpg" }; }
@@ -155,6 +155,61 @@ Item {
             keyClick(Qt.Key_Right);                      // Title 11: its own now
             compare(findChild(h, "headerGenres").text, "War");
         }
+        // the TMDB star until IMDb's rating is known, kept by title like the details
+        function test_header_imdb_by_key() {
+            const v = make();
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10
+            const h = findChild(v, "watchHeader");
+            compare(findChild(h, "headerMeta").text, "2024  ·  Movie  ·  ★ 7.5");
+            const r = Object.assign({}, v.ratings);
+            r["movie:11"] = { rating: 8.4 };
+            v.ratings = r;
+            compare(findChild(h, "headerMeta").text, "2024  ·  Movie  ·  ★ 7.5");
+            keyClick(Qt.Key_Right);                      // Title 11: its own now
+            compare(findChild(h, "headerMeta").text, "2024  ·  Movie  ·  IMDb 8.4");
+            tryVerify(() => findChild(h, "headerImdb").visible, 1000, "the logo shown");
+        }
+        // known details with an IMDb id: its rating is asked for, and asked again when unanswered
+        function test_rating_asked_and_retried() {
+            const v = make();
+            const d = Object.assign({}, v.details);
+            d["movie:10"] = { overview: "", genres: [], runtime: 100, imdbId: "tt0000010" };
+            v.details = d;
+            PlaypexClient.online = true;
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);                       // Trending, Title 10 (the server isn't there)
+            tryCompare(PlaypexClient, "online", false, 2000);   // asked
+            wait(200);
+            verify(v.ratings["movie:10"] === undefined, "not stuck: " + JSON.stringify(v.ratings["movie:10"]));
+        }
+        // the spotlight is told its titles' ratings
+        function test_spotlight_gets_ratings() {
+            const v = make();
+            const s = findChild(v, "spotlight");
+            const r = {};
+            r[s.current.mediaType + ":" + s.current.tmdbId] = { rating: 9.1 };
+            v.ratings = r;
+            tryCompare(findChild(s, "spotlightMeta"), "text", "2024  ·  Movie  ·  IMDb 9.1", 1500);
+        }
+        // the header ends above the focused row, whatever it says
+        function test_header_above_the_row() {
+            const long = "Dr. Sleech and Dr. Klak, aliens, best friends and intergalactically renowned surgeons, tackle anxiety-eating parasites, illegal time loops and deep-space STIs while their hospital falls apart around them";
+            PlaypexClient.watchRows = [{ id: "a", title: "Long", kind: "titles", items: [
+                Object.assign(stage.title(1), { title: "The Second Best Hospital in the Galaxy and Some More Words", overview: long })] }];
+            const v = make();
+            const d = {};
+            d["movie:1"] = { overview: "", genres: [{ name: "Animation" }, { name: "Comedy" }], runtime: 25, imdbId: "tt1" };
+            v.details = d;
+            v.ratings = { "movie:1": { rating: 7.9 } };
+            keyClick(Qt.Key_Down);                       // the spotlight to the row
+            compare(v.area, "rows");
+            tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
+            const h = findChild(v, "watchHeader");
+            const t = v.currentTile();
+            const rowTitleY = t.mapToItem(v, 0, 0).y - 52;
+            verify(h.y + h.height + 32 <= rowTitleY, "header ends " + (h.y + h.height) + ", the row's title at " + rowTitleY);
+        }
         // the rows sit below the header, the last one whole on screen
         function test_last_row_on_screen() {
             const v = make();
@@ -166,7 +221,7 @@ Item {
             tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
             const t = v.currentTile();
             const p = t.mapToItem(v, 0, 0);
-            verify(p.y >= 480, "below the header: " + p.y);
+            verify(p.y >= v.anchorY, "below the header: " + p.y);
             verify(p.y + t.height <= v.height, "whole on screen: " + (p.y + t.height));
         }
 
@@ -200,13 +255,18 @@ Item {
             tryCompare(findChild(v, "chips"), "opacity", 0, 1000);
             tryCompare(findChild(v, "column"), "y", -v.scrolled, 2000);
             const t = v.currentTile();
-            verify(t.mapToItem(v, 0, 0).y >= 480, "row 0 under the header: " + t.mapToItem(v, 0, 0).y);
+            verify(t.mapToItem(v, 0, 0).y >= v.anchorY, "row 0 under the header: " + t.mapToItem(v, 0, 0).y);
             keyClick(Qt.Key_Up);                         // the chips: back, the header gone
             compare(v.area, "chips");
             tryCompare(findChild(v, "chips"), "opacity", 1, 1000);
             verify(!v.headerShown);
         }
         // a failed details request is asked again at the next rest
+        // the rows come up closer to the smaller header
+        function test_anchor_under_the_header() {
+            const v = make();
+            compare(v.anchorY, 440);
+        }
         function test_details_failure_retried() {
             const v = make();
             keyClick(Qt.Key_Down);

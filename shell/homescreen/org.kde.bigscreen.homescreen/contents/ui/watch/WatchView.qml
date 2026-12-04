@@ -6,7 +6,9 @@
 // rows) as landscape tiles: the focused one grows and rings. Going down into
 // the rows, the chips and the spotlight leave upward and the focused title is
 // told at the top left (WatchHeader: its name, what it is, its genres, its
-// story, as Playpex TV's title info), the rows below it.
+// story, as Playpex TV's title info), the rows below it. A title's score is
+// IMDb's once the server has told it (its logo, as Playpex TV), TMDB's
+// star until then.
 // Behind the header, the title's backdrop (PsHome draws it); on the chips and
 // the spotlight, the home's plain ground.
 //
@@ -20,6 +22,7 @@ import "../playpex"
 import "episodes.js" as Episodes
 import "featured.js" as Featured
 import "scroll.js" as Scroll
+import "header.js" as Header
 
 FocusScope {
     id: root
@@ -92,7 +95,7 @@ FocusScope {
                 image: PlaypexClient.tmdb(it.backdropPath, "backdrop", 400 * root.u),
                 fallbackImage: PlaypexClient.tmdb(it.posterPath, "poster", 342 * root.u),
                 backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1280),
-                subtitle: subtitle, meta: subtitle,
+                subtitle: subtitle, meta: subtitle, vote: 0,
                 progress: it.kind === "next" ? -1 : (it.ratio || 0),
                 season: tv ? ep.season : undefined, episode: tv ? ep.episode : undefined
             };
@@ -106,19 +109,20 @@ FocusScope {
                 key: row.id + ":" + it.key, kind: titled ? "title" : "card", wide: row.variant === "landscape",
                 mediaType: intent.screen === "core.movie" ? "movie" : "tv", tmdbId: id, title: it.title || "",
                 image: it.image ? PlaypexClient.url(it.image) : "", fallbackImage: "", backdrop: "",
-                subtitle: it.subtitle || "", meta: it.subtitle || "", overview: "", progress: -1
+                subtitle: it.subtitle || "", meta: it.subtitle || "", vote: 0, overview: "", progress: -1
             };
         }
         const year = it.year || (it.releaseDate || "").slice(0, 4);
+        // the score apart (header.js score): IMDb's replaces it once known
         const meta = [year, it.mediaType === "tv" ? root.translate("Show") : root.translate("Movie")]
-            .concat(it.voteAverage ? ["★ " + it.voteAverage.toFixed(1)] : []).filter(Boolean).join("  ·  ");
+            .filter(Boolean).join("  ·  ");
         return {
             key: row.id + ":" + it.mediaType + it.tmdbId, kind: "title", wide: true,
             mediaType: it.mediaType, tmdbId: it.tmdbId, title: it.title, item: it,
             image: PlaypexClient.tmdb(it.backdropPath, "backdrop", 400 * root.u),
             fallbackImage: PlaypexClient.tmdb(it.posterPath, "poster", 342 * root.u),
             backdrop: PlaypexClient.tmdb(it.backdropPath, "backdrop", 1280),
-            subtitle: "", meta: meta, overview: it.overview || "", progress: -1
+            subtitle: "", meta: meta, vote: it.voteAverage || 0, overview: it.overview || "", progress: -1
         };
     }
 
@@ -173,36 +177,57 @@ FocusScope {
         detailsRest.restart();
     }
 
+    // the title being told: the focused one in the rows, else the spotlight's page
+    readonly property var told: area === "rows" ? current : spotlight.current
+    onToldChanged: detailsRest.restart()
+
     // the header's details (its story when the row has none, its genres, its
-    // runtime): asked for once the focus rests on a title, kept by title for
-    // the session, so a late answer is only ever shown for its own title
+    // runtime, its IMDb id), then its IMDb rating: asked for once the focus
+    // rests on a title, kept by title for the session, so a late answer is
+    // only ever shown for its own title
     property var details: ({})
-    function detailsKey(e) { return e.mediaType + ":" + e.tmdbId; }
+    property var ratings: ({})
+    function detailsKey(e) { return Header.key(e); }
     function detailsOf(e) {
         return e && e.kind === "title" ? details[detailsKey(e)] || null : null;
+    }
+    function ratingOf(e) {
+        return e && e.kind === "title" ? ratings[detailsKey(e)] || null : null;
+    }
+    // asked: null in the map, so not again; unanswered (the server starting,
+    // away): out of it, asked again at the next rest
+    function ask(map, k, request, keep) {
+        const m0 = Object.assign({}, root[map]);
+        m0[k] = null;
+        root[map] = m0;
+        request.then(a => {
+            const m = Object.assign({}, root[map]);
+            m[k] = keep(a);
+            root[map] = m;
+            lookup();
+        }).catch(() => {
+            const m = Object.assign({}, root[map]);
+            delete m[k];
+            root[map] = m;
+        });
+    }
+    function lookup() {
+        const e = root.told;
+        if (!e || e.kind !== "title" || !(e.tmdbId > 0)) return;
+        const k = detailsKey(e);
+        const next = Header.nextLookup(root.details, root.ratings, k);
+        if (next === "details") {
+            ask("details", k, PlaypexClient.title(e.mediaType, e.tmdbId),
+                d => ({ overview: d.overview || "", genres: d.genres || [], runtime: d.runtime || null, imdbId: d.imdbId || "" }));
+        } else if (next === "rating") {
+            ask("ratings", k, PlaypexClient.imdb(root.details[k].imdbId),
+                r => ({ rating: r && typeof r.rating === "number" ? r.rating : null }));
+        }
     }
     Timer {
         id: detailsRest
         interval: 350
-        onTriggered: {
-            const e = root.current;
-            if (!e || e.kind !== "title" || !(e.tmdbId > 0)) return;
-            const k = root.detailsKey(e);
-            if (root.details[k] !== undefined) return;
-            const m0 = Object.assign({}, root.details);
-            m0[k] = null;                           // asked: not again
-            root.details = m0;
-            PlaypexClient.title(e.mediaType, e.tmdbId).then(d => {
-                const m = Object.assign({}, root.details);
-                m[k] = { overview: d.overview || "", genres: d.genres || [], runtime: d.runtime || null };
-                root.details = m;
-            }).catch(() => {
-                // not answered (the server starting, away): asked again at the next rest
-                const m = Object.assign({}, root.details);
-                delete m[k];
-                root.details = m;
-            });
-        }
+        onTriggered: root.lookup()
     }
 
     function setItem(i) {
@@ -354,7 +379,7 @@ FocusScope {
 
     // ── the page: one column that scrolls to the focused row ──
     // a row's title, when focused: below the header
-    readonly property real anchorY: 480 * u
+    readonly property real anchorY: 440 * u
     readonly property real rowsTop: (hasSpotlight ? 214 + 500 + 48 : 214) * u
     readonly property real rowH: (52 + 180 + 48) * u
     readonly property var rowTops: rails.map((r, i) => i * rowH)
@@ -404,6 +429,7 @@ FocusScope {
             u: root.u
             translate: root.translate
             items: root.featured
+            ratings: root.ratings
             focused: root.activeFocus && root.area === "spotlight"
             running: root.visible && root.awake && !PlaypexClient.titleShown && !PlaypexTheme.reduceMotion
             opacity: root.area === "rows" ? 0 : 1
@@ -515,6 +541,7 @@ FocusScope {
         // kept while it fades out, so its words go with it
         entry: root.current
         details: root.detailsOf(root.current)
+        imdb: root.ratingOf(root.current)
         opacity: root.headerShown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: root.ms(250) } }

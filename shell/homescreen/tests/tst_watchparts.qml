@@ -90,6 +90,25 @@ Item {
             compare(findChild(s, "spotlightTitle").text, "Title 1");
             tryCompare(findChild(s, "spotlightTitle"), "text", "Title 2", 1000);
         }
+        // the page's score as the header's: IMDb's logo and rating once known, by title
+        function test_spotlight_imdb_score() {
+            const one = Object.assign(e(1), { vote: 7.4 });
+            const s = createTemporaryObject(spotComponent, stage, { items: [one, e(2)] });
+            compare(findChild(s, "spotlightMeta").text, "2024  ·  ★ 7.4");
+            verify(!findChild(s, "spotlightImdb"));
+            s.ratings = { "movie:2": { rating: 6.1 } };          // another title's
+            compare(findChild(s, "spotlightMeta").text, "2024  ·  ★ 7.4");
+            s.ratings = { "movie:1": { rating: 8.2 } };
+            compare(findChild(s, "spotlightMeta").text, "2024  ·  IMDb 8.2");
+            verify(findChild(s, "spotlightImdb").visible);
+        }
+        // its story told short, as the header's
+        function test_spotlight_story_short() {
+            const long = "Dr. Sleech and Dr. Klak, aliens, best friends and intergalactically renowned surgeons, tackle anxiety-eating parasites, illegal time loops and deep-space STIs while their hospital falls apart around them";
+            const s = createTemporaryObject(spotComponent, stage, { items: [Object.assign(e(1), { overview: long })] });
+            const story = findChild(s, "spotlightStory");
+            verify(story.text.length <= 141 && story.text.endsWith("…"), story.text);
+        }
         // two quick turns: the picture of the page shown ends up whole
         function test_quick_turns_settle() {
             const s = createTemporaryObject(spotComponent, stage, { items: [bd(1), bd(2), bd(3)] });
