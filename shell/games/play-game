@@ -9,7 +9,7 @@
 # Home, which still opens the Home overlay. The home screen lifts that while
 # the game's window isn't the active one (the overlay, the home, another app).
 #
-#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league
+#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub
 #   play-game --custom <slug>      a game added on the console (playpex-games)
 set -euo pipefail
 
@@ -105,8 +105,55 @@ sys.stdout.write("\0".join([d["working_directory"]] + argv) + "\0")
         run_game "${CMD[@]:1}"
         exit
         ;;
+    driveclub)
+        # DriveClub (PS4) through driveclub-recomp's native Linux AppImage (no
+        # Proton): 30 FPS, FSR 3.1 Quality (720p to 1080p) and 4x filtering,
+        # what holds a steady 30 on the GTX 1650 without filling its 4 GB.
+        # Each user has their own data folder (settings, saves, shader cache);
+        # the first start fills it from the owner's: the game folders, the
+        # add-on content files and the shader cache (same GPU, so no stutter).
+        NAME="DriveClub"
+        DC=/mnt/data/Games/DRIVECLUB
+        APPIMAGE="$DC/driveclub-recomp-0.4.2/driveclub-recomp-0.4.2-x86_64.AppImage"
+        OWNER_DATA="$DC/driveclub-recomp-0.4.2/data"
+        DATA="$HOME/.local/share/driveclub-recomp"
+        LOG="$HOME/.cache/play-game-driveclub.log"
+        mkdir -p "$DATA/user" "$DATA/mods" "$DATA/logs" "$(dirname "$LOG")"
+        exec >"$LOG" 2>&1
+        [ -x "$APPIMAGE" ] || { say "DriveClub isn't installed ($APPIMAGE)"; exit 1; }
+
+        if [ ! -f "$DATA/launcher.ini" ]; then
+            say "First start: preparing the game, this takes a minute"
+            printf '%s\n' "# DriveClub Recomp Linux launcher settings." \
+                "update=$DC/update" "base=$DC/game" "frame_rate=0" "aa=1" "upscale=1" \
+                "sharpness=80" "aniso=3" "mirror=1" "camera_patch=0" "dynres=1" \
+                "fullscreen=1" "show_fps=0" "dlc_unlock=1" > "$DATA/launcher.ini"
+            : > "$DATA/user/patches_enabled.txt"   # no 60 FPS patch: the 30 FPS mode
+            if [ -d "$OWNER_DATA/unlock" ]; then cp -r "$OWNER_DATA/unlock" "$DATA/"; fi
+            if [ -d "$OWNER_DATA/user/cache" ]; then cp -r "$OWNER_DATA/user/cache" "$DATA/user/"; fi
+        fi
+
+        export DRIVECLUB_DATA_DIR="$DATA"
+        export DRIVECLUB_UPDATE_DIR="$DC/update" DRIVECLUB_BASE_DIR="$DC/game"
+        export APPIMAGELAUNCHER_DISABLE=1
+        # the NVIDIA GPU, not the AMD one in the processor
+        export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only
+        # what the recomp's launcher would pass (its launch.env), for this data folder
+        export BB_AA=fsr3 BB_AA_SCALE=quality BB_FSR_SHARPNESS=0.80 BB_ANISO=4 \
+            BB_MIRROR_RATE=0 BB_FRAME_GEN=off BB_CAMERA_PATCH=0 BB_CAMERA_SHAKE=100 \
+            BB_LOCK_HORIZON=0 BB_FULLSCREEN=1 BB_LANGUAGE=1 BB_DMEM_MB=5056 BB_USER_NAME=Player \
+            BB_CONFIG="$DATA/user/driveclub.ini" BB_GPU_USER_DIR="$DATA/user" \
+            BB_CRASH_DIR="$DATA/logs" BB_TOGGLE_FILE="$DATA/user/toggles.txt" \
+            BB_SETTINGS_SUMMARY="play-game: frame_rate=0; aa=FSR 3.1; upscale=Quality; aniso=4x"
+        MODS=()
+        if [ -d "$DATA/unlock" ]; then MODS=(--mods "$DATA/unlock"); fi
+        GM=()
+        if command -v gamemoderun >/dev/null; then GM=(gamemoderun); fi
+        run_game "${GM[@]}" "$APPIMAGE" --play "${MODS[@]}"
+        exit
+        ;;
     *)
-        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league" >&2
+        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub" >&2
         exit 2
         ;;
 esac

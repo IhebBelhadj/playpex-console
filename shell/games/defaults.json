@@ -42,6 +42,15 @@
       "appid": 252950,
       "launch": ["/usr/local/bin/play-game", "rocket-league"],
       "art": "playpex-game-rocket-league"
+    },
+    {
+      "slug": "driveclub",
+      "name": "DriveClub",
+      "comment": "Club racing across the world's roads, in every weather",
+      "exe": "/mnt/data/Games/DRIVECLUB/driveclub-recomp-0.4.2/driveclub-recomp-0.4.2-x86_64.AppImage",
+      "compat": "native",
+      "launch": ["/usr/local/bin/play-game", "driveclub"],
+      "art": "playpex-game-driveclub"
     }
   ]
 }
