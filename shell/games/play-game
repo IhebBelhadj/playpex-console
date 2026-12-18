@@ -9,7 +9,7 @@
 # Home, which still opens the Home overlay. The home screen lifts that while
 # the game's window isn't the active one (the overlay, the home, another app).
 #
-#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins
+#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins | gta-iv
 #   play-game --custom <slug>      a game added on the console (playpex-games)
 set -euo pipefail
 
@@ -192,8 +192,23 @@ sys.stdout.write("\0".join([d["working_directory"]] + argv) + "\0")
         while running; do sleep 2; done
         exit
         ;;
+    gta-iv)
+        # The Complete Edition with Fusion Fix, Visual IV and a ReShade preset
+        # in its folder: their DLLs before Wine's (dinput8: the ASI loader;
+        # d3d9: ReShade, over GE-Proton's DXVK), and Microsoft's d3dx9_43,
+        # d3dcompiler_43 and d3dcompiler_47 beside the exe (Wine's can't
+        # compile the game's fx_2_0 effects: a black screen with sound). Not in
+        # the owner's Steam: a prefix of its own; the id is the game's Steam one
+        NAME="Grand Theft Auto IV"
+        ID=12210
+        DIR="/mnt/data/Games/Grand Theft Auto IV - The Complete Edition"
+        EXE="GTAIV.exe"
+        WRAP=(prime-run)
+        FRESH=1
+        export WINEDLLOVERRIDES="dinput8=n,b;d3d9=n,b;d3dx9_43=n,b;d3dcompiler_43=n,b;d3dcompiler_47=n,b"
+        ;;
     *)
-        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins" >&2
+        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins | gta-iv" >&2
         exit 2
         ;;
 esac
