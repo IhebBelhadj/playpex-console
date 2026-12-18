@@ -281,6 +281,36 @@ install -m755 "$HERE/games/play-game" /usr/local/bin/play-game
 # the games added on the console (Games › Add a game): their files, their art
 install -m755 "$HERE/games/playpex-games" /usr/local/bin/playpex-games
 
+step "Steam for $TV_USER, hidden (Paladins signs in through it: play-game paladins)"
+# Steam runs without a window only while the game does: play-game starts it
+# and closes it after (always on, it takes the controller's Home button, which
+# then opens Steam instead of the Home overlay); it asks Steam to start the
+# game from the owner's library (no second copy). /mnt/data is NTFS
+# (ntfs3): every file is the owner's, ACLs there aren't enforced, and Wine
+# won't use a prefix another user owns, so $TV_USER reads the game there and
+# keeps its prefix at home (the wrapper below). Updates come from the owner's
+# Steam on the desktop.
+STEAM_LIB=/mnt/data/SteamLibrary
+# no Steam from the session's start (an earlier install put it there)
+rm -f "$TV_HOME/.config/autostart/steam-silent.desktop"
+# the same GE-Proton the owner's Steam runs Paladins with, through a wrapper:
+# Wine won't use the library's prefix (the owner's), so $TV_USER's own
+# (games/steam-compat/proton: ~/.local/share/proton-prefixes/steam/<appid>)
+TV_STEAM_TOOLS="$TV_HOME/.local/share/Steam/compatibilitytools.d"
+TV_TOOL=Playpex-GE-Proton11-12
+install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.local/share/Steam" "$TV_STEAM_TOOLS" "$TV_STEAM_TOOLS/$TV_TOOL"
+install -m644 -o "$TV_USER" -g "$TV_USER" "$HERE"/games/steam-compat/*.vdf "$TV_STEAM_TOOLS/$TV_TOOL/"
+install -m755 -o "$TV_USER" -g "$TV_USER" "$HERE/games/steam-compat/proton" "$TV_STEAM_TOOLS/$TV_TOOL/"
+install -d -o "$TV_USER" -g "$TV_USER" "$TV_HOME/.local/share/proton-prefixes/steam"
+# the library in its storage and Paladins on GE-Proton, without Steam's window
+# (Steam is closed: $TV_USER is logged out)
+install -m755 "$HERE/games/playpex-steam-setup" /usr/local/bin/playpex-steam-setup
+if [ -d "$STEAM_LIB" ]; then
+    as_tv /usr/local/bin/playpex-steam-setup "$STEAM_LIB" "444090=$TV_TOOL" \
+        || echo "  Steam's storage not set up: run it again with $TV_USER logged out"
+fi
+echo "  once, on the TV: open Steam and sign in (Paladins then plays from the Games row)"
+
 step "Themes (playpex-themes; the console's in the home, others in the system and the TV user's folders)"
 install -m755 "$HERE/themes/playpex-themes" /usr/local/bin/playpex-themes
 install -d /usr/local/share/playpex-console/themes
@@ -355,6 +385,7 @@ done <<'GAMES'
 god-of-war 2323259945 /mnt/data/Games/God of War
 rdr2 3091634415 /mnt/data/Games/Red Dead Redemption 2
 black-ops-2 - /mnt/data/Games/Call of Duty - Black Ops 2
+gta-iv - /mnt/data/Games/Grand Theft Auto IV - The Complete Edition
 GAMES
 
 # Rocket League is an Epic game in the owner's Heroic: play-game runs it with

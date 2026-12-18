@@ -9,7 +9,7 @@
 # Home, which still opens the Home overlay. The home screen lifts that while
 # the game's window isn't the active one (the overlay, the home, another app).
 #
-#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub
+#   play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins
 #   play-game --custom <slug>      a game added on the console (playpex-games)
 set -euo pipefail
 
@@ -152,8 +152,48 @@ sys.stdout.write("\0".join([d["working_directory"]] + argv) + "\0")
         run_game "${GM[@]}" "$APPIMAGE" --play "${MODS[@]}"
         exit
         ;;
+    paladins)
+        # A Steam game that signs in through the Steam client (SteamAPI): it
+        # sits waiting without one. Steam runs hidden (steam -silent) only
+        # while the game does: running all the time, it takes the controller's
+        # Home button for itself (it opens Steam, over the Home overlay). Steam
+        # starts the game
+        # itself, from the owner's library (/mnt/data/SteamLibrary), through
+        # GE-Proton with this user's own prefix (Playpex-GE-Proton11-12:
+        # shell/games/steam-compat). Steam's launch
+        # returns at once: wait for the game's processes instead (Steam's
+        # reaper, AppId=444090, lives as long as the game).
+        NAME="Paladins"
+        APPID=444090
+        LOG="$HOME/.cache/play-game-paladins.log"
+        mkdir -p "$(dirname "$LOG")"
+        exec >"$LOG" 2>&1
+        running() { pgrep -u "$(id -u)" -f -- "AppId=$APPID|ShippingPC-ChaosGame\.exe|PaladinsEAC\.exe" >/dev/null; }
+
+        suppress_input true
+        trap 'suppress_input false' EXIT
+        trap 'exit 130' INT TERM HUP
+        if ! running; then
+            # Steam isn't up yet: this starts it hidden too, and it's closed
+            # again after the game (one opened by hand, to sign in, is left)
+            if ! pgrep -u "$(id -u)" -x steam >/dev/null; then
+                say "Starting Steam, one moment"
+                trap 'suppress_input false; steam -shutdown </dev/null >/dev/null 2>&1 || true' EXIT
+            fi
+            setsid steam -silent "steam://rungameid/$APPID" </dev/null >/dev/null 2>&1 &
+            # Steam may update the game first: give it time
+            for i in $(seq 600); do
+                running && break
+                [ "$i" -eq 60 ] && say "Still starting (Steam may be updating the game)"
+                sleep 1
+            done
+            running || { say "Paladins didn't start: open Steam on the TV and check it's signed in"; exit 1; }
+        fi
+        while running; do sleep 2; done
+        exit
+        ;;
     *)
-        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub" >&2
+        echo "usage: play-game god-of-war | rdr2 | black-ops-2 | rocket-league | driveclub | paladins" >&2
         exit 2
         ;;
 esac

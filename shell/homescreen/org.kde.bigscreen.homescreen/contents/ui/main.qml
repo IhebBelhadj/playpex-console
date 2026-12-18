@@ -243,6 +243,9 @@ ContainmentItem {
     // known at once
     property var unitCache: ({})
     property var unitWaiting: ({})
+    // games play-game has Steam start (Steam's app id: the game's slug): their
+    // processes are Steam's children, in its unit, so their SteamAppId tells
+    readonly property var steamGames: ({ "444090": "paladins" })
     function inGameUnit(pid, cb) {
         root.gameSlugOf(pid, slug => cb(slug !== ""));
     }
@@ -250,7 +253,9 @@ ContainmentItem {
     function gameSlugOf(pid, cb) {
         if (pid <= 0) { cb(""); return; }
         if (pid in root.unitCache) { cb(root.unitCache[pid]); return; }
-        const source = "cat /proc/" + pid + "/cgroup #" + Date.now() + "-" + Math.random();
+        // and its SteamAppId: a game Steam starts (steamGames) is in Steam's unit
+        const source = "cat /proc/" + pid + "/cgroup; tr '\\0' '\\n' </proc/" + pid + "/environ 2>/dev/null | grep -m1 '^SteamAppId=' #"
+                       + Date.now() + "-" + Math.random();
         root.unitWaiting[source] = { pid: pid, cb: cb };
         cgroupTool.connectSource(source);
     }
@@ -266,7 +271,8 @@ ContainmentItem {
             const out = String(data.stdout || "");
             // app-playpex-custom-<slug>@….service (systemd escapes - as \x2d)
             const m = out.match(/app-playpex(?:\\x2d|-)(?:game|custom)(?:\\x2d|-)([^@\s/]*?)(?:@[^\s/]*)?\.(?:service|scope)/);
-            const slug = m ? m[1].replace(/\\x2d/g, "-") : "";
+            const steam = m ? null : out.match(/^SteamAppId=(\d+)$/m);
+            const slug = m ? m[1].replace(/\\x2d/g, "-") : (steam && root.steamGames[steam[1]]) || "";
             // a process gone answers nothing: not remembered
             if (out) root.unitCache[w.pid] = slug;
             w.cb(slug);

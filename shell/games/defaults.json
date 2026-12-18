@@ -51,6 +51,16 @@
       "compat": "native",
       "launch": ["/usr/local/bin/play-game", "driveclub"],
       "art": "playpex-game-driveclub"
+    },
+    {
+      "slug": "paladins",
+      "name": "Paladins",
+      "comment": "Fantasy team shooter: pick a Champion, take the point",
+      "exe": "/mnt/data/SteamLibrary/steamapps/common/Paladins/Binaries/Win64/Paladins.exe",
+      "compat": "proton:/opt/ge-proton/GE-Proton11-12-x86_64",
+      "appid": 444090,
+      "launch": ["/usr/local/bin/play-game", "paladins"],
+      "art": "playpex-game-paladins"
     }
   ]
 }

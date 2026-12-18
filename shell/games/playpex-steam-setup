@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""playpex-steam-setup <library> [<appid>=<compat tool> ...]: the TV user's
+Steam, set up without its window: the owner's library added to its storage
+(libraryfolders.vdf, with the library's own contentid and the games in it),
+and each named game run with that compatibility tool (config.vdf's
+CompatToolMapping, as Properties › Compatibility does). Run as that user,
+with Steam closed: Steam writes both files back when it exits. A library or a
+mapping already there is left as it is.
+
+    playpex-steam-setup /mnt/data/SteamLibrary 444090=GE-Proton11-12-x86_64
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+STEAM = os.path.expanduser("~/.local/share/Steam")
+
+
+# ── Valve's KeyValues text (VDF): quoted keys, quoted values or { … } ─────────
+
+TOKEN = re.compile(r'\s*(?://[^\n]*\n\s*)*(?:"((?:[^"\\]|\\.)*)"|([{}]))')
+
+
+def parse(text):
+    pos, stack = 0, [{}]
+    key = None
+    while True:
+        m = TOKEN.match(text, pos)
+        if not m:
+            break
+        pos = m.end()
+        word, brace = m.group(1), m.group(2)
+        if brace == "{":
+            child = {}
+            stack[-1][key] = child
+            stack.append(child)
+            key = None
+        elif brace == "}":
+            stack.pop()
+        elif key is None:
+            key = word
+        else:
+            stack[-1][key] = word
+            key = None
+    return stack[0]
+
+
+def dump(node, depth=0):
+    out = []
+    for k, v in node.items():
+        if isinstance(v, dict):
+            out.append('%s"%s"\n%s{\n%s%s}\n' % ("\t" * depth, k, "\t" * depth, dump(v, depth + 1), "\t" * depth))
+        else:
+            out.append('%s"%s"\t\t"%s"\n' % ("\t" * depth, k, v))
+    return "".join(out)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return parse(f.read())
+    except FileNotFoundError:
+        return {}
+
+
+def write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".playpex"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(dump(data))
+    os.replace(tmp, path)
+
+
+def child(node, name):
+    """node[name], whatever its case (Steam writes Valve and valve), made if missing"""
+    for k in node:
+        if k.lower() == name.lower():
+            return node[k]
+    node[name] = {}
+    return node[name]
+
+
+# ── the two settings ──────────────────────────────────────────────────────────
+
+def add_library(library):
+    library = os.path.realpath(library)
+    path = os.path.join(STEAM, "steamapps/libraryfolders.vdf")
+    data = read(path)
+    folders = child(data, "libraryfolders")
+    if any(isinstance(v, dict) and os.path.realpath(v.get("path", "")) == library for v in folders.values()):
+        return "library already there"
+    own = read(os.path.join(library, "libraryfolder.vdf")).get("libraryfolder", {})
+    apps = {}
+    for manifest in glob.glob(os.path.join(library, "steamapps/appmanifest_*.acf")):
+        state = read(manifest).get("AppState", {})
+        if state.get("appid"):
+            apps[state["appid"]] = state.get("SizeOnDisk", "0")
+    # Steam's own folder is library 0
+    if not any(isinstance(v, dict) and os.path.realpath(v.get("path", "")) == os.path.realpath(STEAM) for v in folders.values()):
+        folders["0"] = {"path": STEAM, "label": "", "contentid": "0", "totalsize": "0", "apps": {}}
+    n = 0
+    while str(n) in folders:
+        n += 1
+    folders[str(n)] = {
+        "path": library,
+        "label": own.get("label", ""),
+        "contentid": own.get("contentid", "0"),
+        "totalsize": "0",
+        "update_clean_bytes_tally": "0",
+        "time_last_update_verified": "0",
+        "apps": apps,
+    }
+    write(path, data)
+    return "library added (%d game(s): %s)" % (len(apps), ", ".join(apps) or "none")
+
+
+def map_tools(pairs):
+    path = os.path.join(STEAM, "config/config.vdf")
+    data = read(path)
+    steam = child(child(child(child(data, "InstallConfigStore"), "Software"), "Valve"), "Steam")
+    mapping = child(steam, "CompatToolMapping")
+    said = []
+    for appid, tool in pairs:
+        if isinstance(mapping.get(appid), dict) and mapping[appid].get("name") == tool:
+            said.append("%s already on %s" % (appid, tool))
+            continue
+        mapping[appid] = {"name": tool, "config": "", "priority": "250"}
+        said.append("%s on %s" % (appid, tool))
+    write(path, data)
+    return ", ".join(said)
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 2
+    if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "steam"], stdout=subprocess.DEVNULL).returncode == 0:
+        print("playpex-steam-setup: Steam is running: quit it first (it writes its files back on exit)", file=sys.stderr)
+        return 1
+    if not os.path.isdir(os.path.join(argv[1], "steamapps")):
+        print("playpex-steam-setup: no Steam library in %s" % argv[1], file=sys.stderr)
+        return 1
+    print("  " + add_library(argv[1]))
+    pairs = [a.split("=", 1) for a in argv[2:] if "=" in a]
+    if pairs:
+        print("  " + map_tools(pairs))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

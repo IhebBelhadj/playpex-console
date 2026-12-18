@@ -1,0 +1,13 @@
+"compatibilitytools"
+{
+  "compat_tools"
+  {
+    "Playpex-GE-Proton11-12"
+    {
+      "install_path" "."
+      "display_name" "GE-Proton11-12 (Playpex: own prefix)"
+      "from_oslist"  "windows"
+      "to_oslist"    "linux"
+    }
+  }
+}

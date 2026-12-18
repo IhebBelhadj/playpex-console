@@ -1,0 +1,15 @@
+#!/bin/sh
+# Playpex-GE-Proton11-12: the TV user's Steam runs a game from the owner's
+# library (/mnt/data, NTFS: every file the owner's) with this user's own
+# prefix. Wine won't use a prefix another user owns, so the library's
+# compatdata/<appid> can't be shared: ~/.local/share/proton-prefixes/steam/<appid>
+# instead (GE-Proton's protonfixes takes the game's id from that last number).
+# Runs GE-Proton on the host, without Steam's runtime container, as play-game
+# runs the console's other games.
+GE=/opt/ge-proton/GE-Proton11-12-x86_64
+export STEAM_COMPAT_DATA_PATH="$HOME/.local/share/proton-prefixes/steam/${SteamAppId:-${SteamGameId:-0}}"
+mkdir -p "$STEAM_COMPAT_DATA_PATH"
+# Easy Anti-Cheat's Proton runtime: Steam's when it gives one, else the console's
+: "${PROTON_EAC_RUNTIME:=/opt/eac-runtime}"
+export PROTON_EAC_RUNTIME
+exec "$GE/proton" "$@"
