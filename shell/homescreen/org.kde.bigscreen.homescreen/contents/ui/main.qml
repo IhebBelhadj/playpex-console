@@ -291,8 +291,55 @@ ContainmentItem {
             required property int index
             readonly property int pid: model.AppPid ?? 0
             readonly property bool minimized: model.IsMinimized ?? false
+            readonly property string appId: String(model.AppId ?? "")
+            onAppIdChanged: root.updatePadApp()
         }
-        onObjectAdded: (index, object) => newWindows.check(object)
+        onObjectAdded: (index, object) => { newWindows.check(object); root.updatePadApp(); }
+        onObjectRemoved: root.updatePadApp()
+    }
+
+    // Apps that read the controller themselves, like a game: VacuumTube
+    // (YouTube's TV app) polls the pad through /dev/input/js*, so the input
+    // handler's own keys came on top of its presses and every press counted
+    // twice. The handler's automatic suppression doesn't see it (it watches
+    // only the event device it reads). So while such an app has a window,
+    // the controller is suppressed as play-game does for a game, and the
+    // focus logic below gives it back to the shell when the app isn't active.
+    function isPadApp(appId) { return /vacuumtube/i.test(appId); }
+    property bool padAppRunning: false
+    // the suppression is ours to lift (not play-game's, nor the overlay's toggle)
+    property bool padSuppressed: false
+    function updatePadApp() {
+        let running = false;
+        for (let i = 0; i < windows.count; i++) {
+            const o = windows.objectAt(i);
+            if (o && root.isPadApp(o.appId)) { running = true; break; }
+        }
+        root.padAppRunning = running;
+    }
+    onPadAppRunningChanged: applyPadSuppression()
+    function applyPadSuppression() {
+        const status = ControllerHandler.ControllerHandlerStatus;
+        if (root.padAppRunning) {
+            if (!status.inputSuppressed) {
+                root.padSuppressed = true;
+                status.inputSuppressed = true;
+            }
+        } else if (root.padSuppressed) {
+            root.padSuppressed = false;
+            // a game still running keeps its suppression
+            playGameCheck.connectSource("pgrep -x play-game #" + Date.now());
+        }
+    }
+    P5Support.DataSource {
+        id: playGameCheck
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            playGameCheck.disconnectSource(source);
+            if (!root.padAppRunning && String(data.stdout || "").trim() === "")
+                ControllerHandler.ControllerHandlerStatus.inputSuppressed = false;
+        }
     }
     Timer {
         id: newWindows
@@ -317,6 +364,7 @@ ContainmentItem {
         }
     }
     readonly property bool gameHasFocus: /^playpex-(game|custom)-/.test(root.activeAppId) || root.activeInGameUnit
+                                         || root.isPadApp(root.activeAppId)
     readonly property bool shellHasFocus: homeOverlayWindow.visible || homeScreen.hasFocus || !root.gameHasFocus
     onShellHasFocusChanged: applyControllerFocus()
     property bool ignoringSuppression: false
@@ -341,6 +389,8 @@ ContainmentItem {
         target: ControllerHandler.ControllerHandlerStatus
         function onServiceAvailableChanged() {
             root.applyControllerFocus(true);
+            // a restarted handler forgot the suppression
+            if (root.padSuppressed && ControllerHandler.ControllerHandlerStatus.serviceAvailable) { root.padSuppressed = false; root.applyPadSuppression(); }
         }
     }
 
