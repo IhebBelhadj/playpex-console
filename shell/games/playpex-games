@@ -520,7 +520,19 @@ def import_defaults(path, art_root):
         slug = d["slug"]
         folder = os.path.join(DATA, slug)
         if os.path.exists(os.path.join(folder, "game.json")):
-            desktop(slug, show(slug))       # its launcher, in case it went
+            game = show(slug)
+            # a game play-game starts: how it starts is the console's, kept in
+            # step with defaults.json (the art, profiles and order stay the user's)
+            if d.get("launch") and game.get("launch") != d["launch"]:
+                for k in ("exe", "compat", "options", "launch"):
+                    if k in d:
+                        game[k] = d[k]
+                    else:
+                        game.pop(k, None)
+                with open(os.path.join(folder, "game.json"), "w") as f:
+                    json.dump(game, f, indent=2)
+                done.append(slug)
+            desktop(slug, game)             # its launcher, in case it went
             continue
         os.makedirs(folder, exist_ok=True)
         game = {k: d[k] for k in ("name", "comment", "exe", "compat", "options", "appid", "launch") if k in d}
