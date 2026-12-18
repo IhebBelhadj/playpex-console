@@ -189,6 +189,7 @@ FocusScope {
         // ── right: the apps ──
         GridView {
             id: grid
+            objectName: "libraryGrid"
             readonly property int columns: 5
             x: 600 * root.u
             y: title.y + 6 * root.u
@@ -199,7 +200,10 @@ FocusScope {
             cellHeight: cellWidth * 1.16
             model: root.shown
             keyNavigationEnabled: false
-            highlightFollowsCurrentItem: false
+            // the range below scrolls to the highlight, which the view moves
+            // only while it follows the current item (no highlight is drawn:
+            // the tile shows its focus); with false the grid never scrolled
+            highlightFollowsCurrentItem: true
             preferredHighlightBegin: cellHeight * 0.1
             preferredHighlightEnd: height - cellHeight * 1.1
             highlightRangeMode: GridView.ApplyRange
